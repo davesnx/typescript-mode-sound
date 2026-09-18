@@ -1,0 +1,16 @@
+{
+    "name": "@sound-examples/effect",
+    "private": true,
+    "version": "0.0.0",
+    "type": "module",
+    "scripts": {
+        "check": "../../built/local/tsc -p tsconfig.json",
+        "run": "node --experimental-strip-types src/main.ts"
+    },
+    "dependencies": {
+        "effect": "^3.18.4"
+    },
+    "devDependencies": {
+        "@types/node": "^22.20.3"
+    }
+}

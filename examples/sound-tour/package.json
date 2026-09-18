@@ -1,0 +1,10 @@
+{
+    "name": "sound-tour",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "check": "../../built/local/tsc -p tsconfig.json",
+        "check:rejected": "../../built/local/tsc -p tsconfig.rejected.json",
+        "run": "node --experimental-strip-types index.ts"
+    }
+}
