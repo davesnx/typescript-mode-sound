@@ -1,0 +1,68 @@
+soundArrayInvariance.ts(14,13): error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+  Types of property 'concat' are incompatible.
+    Type '{ (...items: ConcatArray<Dog>[]): Dog[]; (...items: (ConcatArray<Dog> | Dog)[]): Dog[]; }' is not assignable to type '{ (...items: ConcatArray<Animal>[]): Animal[]; (...items: (Animal | ConcatArray<Animal>)[]): Animal[]; }'.
+      Types of parameters 'items' and 'items' are incompatible.
+        Type 'ConcatArray<Animal>' is not assignable to type 'ConcatArray<Dog>'.
+          The types returned by 'slice(...).pop()' are incompatible between these types.
+            Type 'Animal | undefined' is not assignable to type 'Dog | undefined'.
+              Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+soundArrayInvariance.ts(25,7): error TS2322: Type 'string[]' is not assignable to type '(string | number)[]'.
+  Types of property 'concat' are incompatible.
+    Type '{ (...items: ConcatArray<string>[]): string[]; (...items: (string | ConcatArray<string>)[]): string[]; }' is not assignable to type '{ (...items: ConcatArray<string | number>[]): (string | number)[]; (...items: (string | number | ConcatArray<string | number>)[]): (string | number)[]; }'.
+      Types of parameters 'items' and 'items' are incompatible.
+        Type 'ConcatArray<string | number>' is not assignable to type 'ConcatArray<string>'.
+          The types returned by 'slice(...).pop()' are incompatible between these types.
+            Type 'string | number | undefined' is not assignable to type 'string | undefined'.
+              Type 'number' is not assignable to type 'string'.
+
+
+==== soundArrayInvariance.ts (2 errors) ====
+    class Animal {}
+    class Dog extends Animal {
+        bark(): void {}
+    }
+    class Cat extends Animal {}
+    
+    // Mutable array covariance lets a write through a wider-typed parameter corrupt the narrower
+    // array a caller still holds a reference to (study 01 §2.3): `Dog[]` must be invariant in
+    // its element type, not covariant, once it can be written through.
+    function fillWithCat(animals: Animal[]) {
+        animals.push(new Cat());
+    }
+    const dogs: Dog[] = [new Dog()];
+    fillWithCat(dogs);
+                ~~~~
+!!! error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+!!! error TS2345:   Types of property 'concat' are incompatible.
+!!! error TS2345:     Type '{ (...items: ConcatArray<Dog>[]): Dog[]; (...items: (ConcatArray<Dog> | Dog)[]): Dog[]; }' is not assignable to type '{ (...items: ConcatArray<Animal>[]): Animal[]; (...items: (Animal | ConcatArray<Animal>)[]): Animal[]; }'.
+!!! error TS2345:       Types of parameters 'items' and 'items' are incompatible.
+!!! error TS2345:         Type 'ConcatArray<Animal>' is not assignable to type 'ConcatArray<Dog>'.
+!!! error TS2345:           The types returned by 'slice(...).pop()' are incompatible between these types.
+!!! error TS2345:             Type 'Animal | undefined' is not assignable to type 'Dog | undefined'.
+!!! error TS2345:               Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! related TS2728 soundArrayInvariance.ts:3:5: 'bark' is declared here.
+    
+    // A readonly view has no write position left to make unsound, so it stays covariant, exactly
+    // as today.
+    function readAll(animals: readonly Animal[]) {
+        return animals.length;
+    }
+    readAll(dogs);
+    
+    // Same rule for a plain array binding, not just a class hierarchy.
+    const s: string[] = ["a"];
+    const wide: (string | number)[] = s;
+          ~~~~
+!!! error TS2322: Type 'string[]' is not assignable to type '(string | number)[]'.
+!!! error TS2322:   Types of property 'concat' are incompatible.
+!!! error TS2322:     Type '{ (...items: ConcatArray<string>[]): string[]; (...items: (string | ConcatArray<string>)[]): string[]; }' is not assignable to type '{ (...items: ConcatArray<string | number>[]): (string | number)[]; (...items: (string | number | ConcatArray<string | number>)[]): (string | number)[]; }'.
+!!! error TS2322:       Types of parameters 'items' and 'items' are incompatible.
+!!! error TS2322:         Type 'ConcatArray<string | number>' is not assignable to type 'ConcatArray<string>'.
+!!! error TS2322:           The types returned by 'slice(...).pop()' are incompatible between these types.
+!!! error TS2322:             Type 'string | number | undefined' is not assignable to type 'string | undefined'.
+!!! error TS2322:               Type 'number' is not assignable to type 'string'.
+    
+    // A freshly built array literal has no other live binding to protect: nothing else aliases it
+    // yet, so widening it here is safe and this stays accepted under sound mode too.
+    const xs: (string | number)[] = ["a"];
+    

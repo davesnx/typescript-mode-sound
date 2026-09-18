@@ -1,0 +1,45 @@
+//// [tests/cases/compiler/soundCatchAny.ts] ////
+
+=== soundCatchAny.ts ===
+// An explicit `: any` annotation on a catch variable defeats every other sound-mode gate, since
+// `any` is assignable to and from everything. `--strict` already makes a bare `catch (e)`
+// `unknown` via useUnknownInCatchVariables; only the explicit `any` annotation still gets
+// through, and sound mode closes that.
+try {
+    // ...
+} catch (e: any) {
+>e : Symbol(e, Decl(soundCatchAny.ts, 6, 9))
+
+    console.log(e);
+>console.log : Symbol(Console.log, Decl(lib.dom.d.ts, --, --))
+>console : Symbol(console, Decl(lib.dom.d.ts, --, --))
+>log : Symbol(Console.log, Decl(lib.dom.d.ts, --, --))
+>e : Symbol(e, Decl(soundCatchAny.ts, 6, 9))
+}
+
+// `unknown` is the sound, recommended replacement, and stays accepted.
+try {
+    // ...
+} catch (e: unknown) {
+>e : Symbol(e, Decl(soundCatchAny.ts, 13, 9))
+
+    console.log(e);
+>console.log : Symbol(Console.log, Decl(lib.dom.d.ts, --, --))
+>console : Symbol(console, Decl(lib.dom.d.ts, --, --))
+>log : Symbol(Console.log, Decl(lib.dom.d.ts, --, --))
+>e : Symbol(e, Decl(soundCatchAny.ts, 13, 9))
+}
+
+// A bare, unannotated catch variable is already `unknown` under `--strict` and stays accepted.
+try {
+    // ...
+} catch (e) {
+>e : Symbol(e, Decl(soundCatchAny.ts, 20, 9))
+
+    console.log(e);
+>console.log : Symbol(Console.log, Decl(lib.dom.d.ts, --, --))
+>console : Symbol(console, Decl(lib.dom.d.ts, --, --))
+>log : Symbol(Console.log, Decl(lib.dom.d.ts, --, --))
+>e : Symbol(e, Decl(soundCatchAny.ts, 20, 9))
+}
+

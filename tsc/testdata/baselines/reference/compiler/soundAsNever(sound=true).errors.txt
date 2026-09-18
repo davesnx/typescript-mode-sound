@@ -1,0 +1,29 @@
+soundAsNever.ts(4,15): error TS100071: Sound mode: 'never' is not a valid type assertion target.
+
+
+==== soundAsNever.ts (1 errors) ====
+    // `never` is comparable to everything as a source, so `x as never` always type-checks today:
+    // a four-character universal cast, shorter than `as unknown as T`. Sound mode bans it outright.
+    function toNever(x: string) {
+        const n = x as never;
+                  ~~~~~~~~~~
+!!! error TS100071: Sound mode: 'never' is not a valid type assertion target.
+        return n;
+    }
+    
+    // The ordinary exhaustiveness-check idiom does not use `as never`, and stays accepted.
+    function assertNever(x: never): never {
+        throw new Error(String(x));
+    }
+    type Status = "a" | "b";
+    function handle(s: Status): number {
+        switch (s) {
+            case "a":
+                return 1;
+            case "b":
+                return 2;
+            default:
+                return assertNever(s);
+        }
+    }
+    

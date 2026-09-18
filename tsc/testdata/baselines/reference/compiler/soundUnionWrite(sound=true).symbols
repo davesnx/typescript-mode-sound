@@ -1,0 +1,122 @@
+//// [tests/cases/compiler/soundUnionWrite.ts] ////
+
+=== soundUnionWrite.ts ===
+// #33911: writing a common property of a union type is checked far too loosely today — the
+// checker permits the write as long as the assigned value is assignable to *some* member's
+// property type, rather than every member's. Sound mode requires the intersection instead.
+interface Cat {
+>Cat : Symbol(Cat, Decl(soundUnionWrite.ts, 0, 0))
+
+    type: "cat";
+>type : Symbol(Cat.type, Decl(soundUnionWrite.ts, 3, 15))
+
+    value: string;
+>value : Symbol(Cat.value, Decl(soundUnionWrite.ts, 4, 16))
+}
+interface Dog {
+>Dog : Symbol(Dog, Decl(soundUnionWrite.ts, 6, 1))
+
+    type: "dog";
+>type : Symbol(Dog.type, Decl(soundUnionWrite.ts, 7, 15))
+
+    value: number;
+>value : Symbol(Dog.value, Decl(soundUnionWrite.ts, 8, 16))
+}
+
+function set(entity: Cat | Dog) {
+>set : Symbol(set, Decl(soundUnionWrite.ts, 10, 1))
+>entity : Symbol(entity, Decl(soundUnionWrite.ts, 12, 13))
+>Cat : Symbol(Cat, Decl(soundUnionWrite.ts, 0, 0))
+>Dog : Symbol(Dog, Decl(soundUnionWrite.ts, 6, 1))
+
+    entity.value = "oops";
+>entity.value : Symbol(value, Decl(soundUnionWrite.ts, 4, 16), Decl(soundUnionWrite.ts, 8, 16))
+>entity : Symbol(entity, Decl(soundUnionWrite.ts, 12, 13))
+>value : Symbol(value, Decl(soundUnionWrite.ts, 4, 16), Decl(soundUnionWrite.ts, 8, 16))
+}
+
+// Once narrowed to a single member, this is an ordinary property write and never reaches the
+// union-write intersection rule at all: accepted under sound mode too.
+function narrowed(entity: Cat | Dog) {
+>narrowed : Symbol(narrowed, Decl(soundUnionWrite.ts, 14, 1))
+>entity : Symbol(entity, Decl(soundUnionWrite.ts, 18, 18))
+>Cat : Symbol(Cat, Decl(soundUnionWrite.ts, 0, 0))
+>Dog : Symbol(Dog, Decl(soundUnionWrite.ts, 6, 1))
+
+    if (entity.type === "cat") {
+>entity.type : Symbol(type, Decl(soundUnionWrite.ts, 3, 15), Decl(soundUnionWrite.ts, 7, 15))
+>entity : Symbol(entity, Decl(soundUnionWrite.ts, 18, 18))
+>type : Symbol(type, Decl(soundUnionWrite.ts, 3, 15), Decl(soundUnionWrite.ts, 7, 15))
+
+        entity.value = "ok";
+>entity.value : Symbol(Cat.value, Decl(soundUnionWrite.ts, 4, 16))
+>entity : Symbol(entity, Decl(soundUnionWrite.ts, 18, 18))
+>value : Symbol(Cat.value, Decl(soundUnionWrite.ts, 4, 16))
+    }
+}
+
+// Compound assignment routes through the same write-type computation, so it is covered too.
+// (Both members here are number-like so the numeric `+=` operator is itself valid; the
+// underlying literal ranges still don't overlap, so the write is unsound.)
+interface A {
+>A : Symbol(A, Decl(soundUnionWrite.ts, 22, 1))
+
+    kind: "a";
+>kind : Symbol(A.kind, Decl(soundUnionWrite.ts, 27, 13))
+
+    count: 1 | 2;
+>count : Symbol(A.count, Decl(soundUnionWrite.ts, 28, 14))
+}
+interface B {
+>B : Symbol(B, Decl(soundUnionWrite.ts, 30, 1))
+
+    kind: "b";
+>kind : Symbol(B.kind, Decl(soundUnionWrite.ts, 31, 13))
+
+    count: 3 | 4;
+>count : Symbol(B.count, Decl(soundUnionWrite.ts, 32, 14))
+}
+function bump(x: A | B) {
+>bump : Symbol(bump, Decl(soundUnionWrite.ts, 34, 1))
+>x : Symbol(x, Decl(soundUnionWrite.ts, 35, 14))
+>A : Symbol(A, Decl(soundUnionWrite.ts, 22, 1))
+>B : Symbol(B, Decl(soundUnionWrite.ts, 30, 1))
+
+    x.count += 1;
+>x.count : Symbol(count, Decl(soundUnionWrite.ts, 28, 14), Decl(soundUnionWrite.ts, 32, 14))
+>x : Symbol(x, Decl(soundUnionWrite.ts, 35, 14))
+>count : Symbol(count, Decl(soundUnionWrite.ts, 28, 14), Decl(soundUnionWrite.ts, 32, 14))
+}
+
+// A readonly member of the union is rejected by the pre-existing readonly rule, unrelated to
+// (and unaffected by) this gate.
+interface RO {
+>RO : Symbol(RO, Decl(soundUnionWrite.ts, 37, 1))
+
+    kind: "ro";
+>kind : Symbol(RO.kind, Decl(soundUnionWrite.ts, 41, 14))
+
+    readonly value: string;
+>value : Symbol(RO.value, Decl(soundUnionWrite.ts, 42, 15))
+}
+interface RW {
+>RW : Symbol(RW, Decl(soundUnionWrite.ts, 44, 1))
+
+    kind: "rw";
+>kind : Symbol(RW.kind, Decl(soundUnionWrite.ts, 45, 14))
+
+    value: string;
+>value : Symbol(RW.value, Decl(soundUnionWrite.ts, 46, 15))
+}
+function readonlyWrite(x: RO | RW) {
+>readonlyWrite : Symbol(readonlyWrite, Decl(soundUnionWrite.ts, 48, 1))
+>x : Symbol(x, Decl(soundUnionWrite.ts, 49, 23))
+>RO : Symbol(RO, Decl(soundUnionWrite.ts, 37, 1))
+>RW : Symbol(RW, Decl(soundUnionWrite.ts, 44, 1))
+
+    x.value = "z";
+>x.value : Symbol(value, Decl(soundUnionWrite.ts, 42, 15), Decl(soundUnionWrite.ts, 46, 15))
+>x : Symbol(x, Decl(soundUnionWrite.ts, 49, 23))
+>value : Symbol(value, Decl(soundUnionWrite.ts, 42, 15), Decl(soundUnionWrite.ts, 46, 15))
+}
+

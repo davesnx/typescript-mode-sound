@@ -148,6 +148,32 @@ func TestParseCommandLineTypeRootsRelativePath(t *testing.T) {
 	assert.Assert(t, strings.HasSuffix(typeRoots[0], "/t"), "typeRoots entry should end with '/t', got: %s", typeRoots[0])
 }
 
+func TestSoundOption(t *testing.T) {
+	t.Parallel()
+
+	host := tsoptionstest.NewVFSParseConfigHost(map[string]string{
+		"/home/project/index.ts": `let x = 1;`,
+	}, "/home/project", true)
+
+	cmdLine := tsoptions.ParseCommandLine([]string{"--sound", "index.ts"}, host)
+	assert.Assert(t, cmdLine.CompilerOptions().Sound.IsTrue(), "--sound should parse to TSTrue")
+
+	parsed := tsoptions.ParseJsonConfigFileContent(
+		map[string]any{
+			"compilerOptions": map[string]any{"sound": true},
+			"files":           []any{"index.ts"},
+		},
+		host,
+		"/home/project",
+		nil,
+		"/home/project/tsconfig.json",
+		nil, /*resolutionStack*/
+		nil, /*extendedConfigCache*/
+	)
+	assert.Equal(t, len(parsed.Errors), 0)
+	assert.Assert(t, parsed.CompilerOptions().Sound.IsTrue(), `"sound": true should parse to TSTrue`)
+}
+
 func TestCustomConditionsNullOverride(t *testing.T) {
 	t.Parallel()
 

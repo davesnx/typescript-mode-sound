@@ -1,0 +1,100 @@
+//// [tests/cases/compiler/soundSpread.ts] ////
+
+=== soundSpread.ts ===
+// #50559: a conflicting key in a generic spread becomes `never`, and a `never`-typed value
+// that exists at runtime is assignable to everything, so the checker's own claim (`T`) is false.
+function modify<T extends { value: number }>(a: T): T {
+>modify : <T extends { value: number; }>(a: T) => T
+>value : number
+>a : T
+
+    return { ...a, value: "abc" };
+>{ ...a, value: "abc" } : T & { value: string; }
+>a : T
+>value : string
+>"abc" : "abc"
+}
+
+// A key not present in the constraint of T can never conflict, so this generic spread stays
+// accepted under sound mode too (study 03 §6.2, the ordinary tagging pattern).
+function tag<T extends object>(obj: T, tagValue: string) {
+>tag : <T extends object>(obj: T, tagValue: string) => T & { tag: string; }
+>obj : T
+>tagValue : string
+
+    return { ...obj, tag: tagValue };
+>{ ...obj, tag: tagValue } : T & { tag: string; }
+>obj : T
+>tag : string
+>tagValue : string
+}
+
+// The #28234 case itself: a bare intersection return type is always assignable back to each of
+// its constituents regardless of what the other constituent overwrote. Sound mode's Omit-based
+// result is not assignable to `A & B` when a key genuinely conflicts.
+function merge<A extends object, B extends object>(a: A, b: B): A & B {
+>merge : <A extends object, B extends object>(a: A, b: B) => A & B
+>a : A
+>b : B
+
+    return { ...a, ...b };
+>{ ...a, ...b } : A & B
+>a : A
+>b : B
+}
+
+// Two concrete spread operands with a conflicting property type silently produced `never` with
+// no diagnostic at all; sound mode reports it instead of letting it flow.
+const okSpread = { ...{ x: 1 }, ...{ x: 2 } };
+>okSpread : { x: number; }
+>{ ...{ x: 1 }, ...{ x: 2 } } : { x: number; }
+>{ x: 1 } : { x: number; }
+>x : number
+>1 : 1
+>{ x: 2 } : { x: number; }
+>x : number
+>2 : 2
+
+const conflictSpread = { ...{ x: 1 }, ...{ x: "s" } };
+>conflictSpread : { x: string; }
+>{ ...{ x: 1 }, ...{ x: "s" } } : { x: string; }
+>{ x: 1 } : { x: number; }
+>x : number
+>1 : 1
+>{ x: "s" } : { x: string; }
+>x : string
+>"s" : "s"
+
+// The options-over-defaults pattern is already sound via the concrete algorithm's optional-key
+// handling (study 03 rule 1); this is a regression check that the generic-branch change above
+// leaves the concrete path untouched.
+interface Opts {
+    a: number;
+>a : number
+
+    b: string;
+>b : string
+
+    c: boolean;
+>c : boolean
+}
+const defaults: Opts = { a: 1, b: "x", c: true };
+>defaults : Opts
+>{ a: 1, b: "x", c: true } : { a: number; b: string; c: true; }
+>a : number
+>1 : 1
+>b : string
+>"x" : "x"
+>c : true
+>true : true
+
+function withDefaults(opts: Partial<Opts>): Opts {
+>withDefaults : (opts: Partial<Opts>) => Opts
+>opts : Partial<Opts>
+
+    return { ...defaults, ...opts };
+>{ ...defaults, ...opts } : { a: number; b: string; c: boolean; }
+>defaults : Opts
+>opts : Partial<Opts>
+}
+

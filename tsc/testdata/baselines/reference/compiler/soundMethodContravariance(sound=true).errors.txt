@@ -1,0 +1,71 @@
+soundMethodContravariance.ts(13,35): error TS2322: Type '(d: Dog) => void' is not assignable to type '(a: Animal) => void'.
+  Types of parameters 'd' and 'a' are incompatible.
+    Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+soundMethodContravariance.ts(20,31): error TS2322: Type '(d: Dog) => void' is not assignable to type '(a: Animal) => void'.
+  Types of parameters 'd' and 'a' are incompatible.
+    Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+soundMethodContravariance.ts(25,5): error TS2416: Property 'adopt' in type 'Shelter' is not assignable to the same property in base type 'ShelterMethod'.
+  Type '(d: Dog) => void' is not assignable to type '(a: Animal) => void'.
+    Types of parameters 'd' and 'a' are incompatible.
+      Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+
+
+==== soundMethodContravariance.ts (3 errors) ====
+    class Animal {}
+    class Dog extends Animal {
+        bark(): void {}
+    }
+    
+    // Method-syntax members are ordinarily bivariant in their parameter: this compiles today.
+    // Under sound mode this is a real hole (study 01 §2.6): `s.adopt(new Cat())` would be valid by
+    // ShelterMethod's own declared type, but `d.bark()` inside this implementation assumes every
+    // argument is a Dog.
+    interface ShelterMethod {
+        adopt(a: Animal): void;
+    }
+    const byMethod: ShelterMethod = { adopt(d: Dog) { d.bark(); } };
+                                      ~~~~~
+!!! error TS2322: Type '(d: Dog) => void' is not assignable to type '(a: Animal) => void'.
+!!! error TS2322:   Types of parameters 'd' and 'a' are incompatible.
+!!! error TS2322:     Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! related TS2728 soundMethodContravariance.ts:3:5: 'bark' is declared here.
+!!! related TS6500 soundMethodContravariance.ts:11:5: The expected type comes from property 'adopt' which is declared here on type 'ShelterMethod'
+    
+    // A function-typed property is already checked contravariantly via strictFunctionTypes, in both
+    // sound=true and sound=false: unaffected by this gate, already an error today.
+    interface ShelterProp {
+        adopt: (a: Animal) => void;
+    }
+    const byProp: ShelterProp = { adopt(d: Dog) { d.bark(); } };
+                                  ~~~~~
+!!! error TS2322: Type '(d: Dog) => void' is not assignable to type '(a: Animal) => void'.
+!!! error TS2322:   Types of parameters 'd' and 'a' are incompatible.
+!!! error TS2322:     Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! related TS2728 soundMethodContravariance.ts:3:5: 'bark' is declared here.
+!!! related TS6500 soundMethodContravariance.ts:18:5: The expected type comes from property 'adopt' which is declared here on type 'ShelterProp'
+    
+    // class ... implements is checked through the same signature-compatibility path, so the same
+    // bivariance hole closes here too, with no separate fix (council2-soundness F7).
+    class Shelter implements ShelterMethod {
+        adopt(d: Dog) {
+        ~~~~~
+!!! error TS2416: Property 'adopt' in type 'Shelter' is not assignable to the same property in base type 'ShelterMethod'.
+!!! error TS2416:   Type '(d: Dog) => void' is not assignable to type '(a: Animal) => void'.
+!!! error TS2416:     Types of parameters 'd' and 'a' are incompatible.
+!!! error TS2416:       Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! related TS2728 soundMethodContravariance.ts:3:5: 'bark' is declared here.
+            d.bark();
+        }
+    }
+    
+==== declaredShelter.d.ts (0 errors) ====
+    interface DeclaredShelter {
+        adopt(a: Animal): void;
+    }
+    
+==== consumeDeclared.ts (0 errors) ====
+    // DeclaredShelter's `adopt` is declared in a .d.ts file: the trust-boundary rule (§A) means
+    // sound mode's method-contravariance gate does not apply to it, so this stays accepted under
+    // sound=true too, exactly as it compiles today.
+    const consumerAdopt: DeclaredShelter = { adopt(d: Dog) { d.bark(); } };
+    

@@ -1,0 +1,112 @@
+//// [tests/cases/compiler/soundUnionWrite.ts] ////
+
+=== soundUnionWrite.ts ===
+// #33911: writing a common property of a union type is checked far too loosely today — the
+// checker permits the write as long as the assigned value is assignable to *some* member's
+// property type, rather than every member's. Sound mode requires the intersection instead.
+interface Cat {
+    type: "cat";
+>type : "cat"
+
+    value: string;
+>value : string
+}
+interface Dog {
+    type: "dog";
+>type : "dog"
+
+    value: number;
+>value : number
+}
+
+function set(entity: Cat | Dog) {
+>set : (entity: Cat | Dog) => void
+>entity : Cat | Dog
+
+    entity.value = "oops";
+>entity.value = "oops" : "oops"
+>entity.value : string | number
+>entity : Cat | Dog
+>value : string | number
+>"oops" : "oops"
+}
+
+// Once narrowed to a single member, this is an ordinary property write and never reaches the
+// union-write intersection rule at all: accepted under sound mode too.
+function narrowed(entity: Cat | Dog) {
+>narrowed : (entity: Cat | Dog) => void
+>entity : Cat | Dog
+
+    if (entity.type === "cat") {
+>entity.type === "cat" : boolean
+>entity.type : "cat" | "dog"
+>entity : Cat | Dog
+>type : "cat" | "dog"
+>"cat" : "cat"
+
+        entity.value = "ok";
+>entity.value = "ok" : "ok"
+>entity.value : string
+>entity : Cat
+>value : string
+>"ok" : "ok"
+    }
+}
+
+// Compound assignment routes through the same write-type computation, so it is covered too.
+// (Both members here are number-like so the numeric `+=` operator is itself valid; the
+// underlying literal ranges still don't overlap, so the write is unsound.)
+interface A {
+    kind: "a";
+>kind : "a"
+
+    count: 1 | 2;
+>count : 1 | 2
+}
+interface B {
+    kind: "b";
+>kind : "b"
+
+    count: 3 | 4;
+>count : 3 | 4
+}
+function bump(x: A | B) {
+>bump : (x: A | B) => void
+>x : A | B
+
+    x.count += 1;
+>x.count += 1 : number
+>x.count : number
+>x : A | B
+>count : number
+>1 : 1
+}
+
+// A readonly member of the union is rejected by the pre-existing readonly rule, unrelated to
+// (and unaffected by) this gate.
+interface RO {
+    kind: "ro";
+>kind : "ro"
+
+    readonly value: string;
+>value : string
+}
+interface RW {
+    kind: "rw";
+>kind : "rw"
+
+    value: string;
+>value : string
+}
+function readonlyWrite(x: RO | RW) {
+>readonlyWrite : (x: RO | RW) => void
+>x : RO | RW
+
+    x.value = "z";
+>x.value = "z" : "z"
+>x.value : any
+>x : RO | RW
+>value : any
+>"z" : "z"
+}
+

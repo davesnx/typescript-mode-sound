@@ -706,6 +706,15 @@ var optionsForCompiler = []*CommandLineOption{
 		DefaultValueDescription:    false,
 	},
 	{
+		Name:                       "sound",
+		Kind:                       CommandLineOptionTypeBoolean,
+		AffectsSemanticDiagnostics: true,
+		AffectsBuildInfo:           true,
+		Category:                   diagnostics.Type_Checking,
+		Description:                diagnostics.Enable_sound_mode_Colon_stricter_runtime_safe_type_rules_on_top_of_strict,
+		DefaultValueDescription:    false,
+	},
+	{
 		Name:                       "noImplicitOverride",
 		Kind:                       CommandLineOptionTypeBoolean,
 		AffectsSemanticDiagnostics: true,

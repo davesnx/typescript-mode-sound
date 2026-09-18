@@ -1317,9 +1317,47 @@ func (c *Checker) typeCouldHaveTopLevelSingletonTypes(t *Type) bool {
 func (c *Checker) getVariances(t *Type) []VarianceFlags {
 	// Arrays and tuples are known to be covariant, no need to spend time computing this.
 	if t == c.globalArrayType || t == c.globalReadonlyArrayType || t.objectFlags&ObjectFlagsTuple != 0 {
+		// Gated on the declaration presently being checked (c.currentNode, held for the
+		// whole of a statement check, e.g. checkInterfaceDeclaration's heritage-clause
+		// assignability check), not on Array's own declaration, which is always the
+		// bundled lib: this is what lets a sound-compiled program's own array values stay
+		// invariant while the lib's internal declaration conformance (e.g. NodeListOf
+		// extends NodeList) keeps comparing itself the way it always has (§A).
+		if c.soundGateApplies(c.currentNode) && c.isSoundInvariantArrayOrTupleTarget(t) {
+			return c.getSoundInvariantArrayVariances(t)
+		}
 		return c.arrayVariances
 	}
 	return c.getVariancesWorker(t.symbol, t.AsInterfaceType().TypeParameters())
+}
+
+// isSoundInvariantArrayOrTupleTarget reports whether t is a mutable Array or mutable-tuple
+// target type. Sound mode makes these invariant in every element position, closing study 01
+// §2.3's `Dog[]`/`Animal[]` hole; `ReadonlyArray` and a readonly tuple stay covariant, since a
+// read-only view has no write position left to make unsound.
+func (c *Checker) isSoundInvariantArrayOrTupleTarget(t *Type) bool {
+	if t == c.globalReadonlyArrayType {
+		return false
+	}
+	if t.objectFlags&ObjectFlagsTuple != 0 {
+		return !t.AsTupleType().IsReadonly()
+	}
+	return true // t == c.globalArrayType
+}
+
+// getSoundInvariantArrayVariances builds an all-invariant variance table sized to t's own
+// arity: 1 for Array, one entry per element for a tuple (its target type has exactly that
+// many type parameters, see createTupleTargetType).
+func (c *Checker) getSoundInvariantArrayVariances(t *Type) []VarianceFlags {
+	n := 1
+	if t.objectFlags&ObjectFlagsTuple != 0 {
+		n = len(t.AsInterfaceType().TypeParameters())
+	}
+	variances := make([]VarianceFlags, n)
+	for i := range variances {
+		variances[i] = VarianceFlagsInvariant
+	}
+	return variances
 }
 
 func (c *Checker) getAliasVariances(symbol *ast.Symbol) []VarianceFlags {
@@ -1529,7 +1567,12 @@ func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature,
 	if target.declaration != nil {
 		kind = target.declaration.Kind
 	}
-	strictVariance := checkMode&SignatureCheckModeCallback == 0 && c.strictFunctionTypes && kind != ast.KindMethodDeclaration && kind != ast.KindMethodSignature && kind != ast.KindConstructor
+	// Method-syntax members are ordinarily compared bivariantly, unlike a function-typed
+	// property. Sound mode removes that exemption (closing study 01 §2.6), but only against
+	// a target declared in sound-compiled source: a method inherited from a .d.ts (the
+	// bundled lib's EventTarget overrides, for instance) stays under today's rule.
+	methodBivariant := (kind == ast.KindMethodDeclaration || kind == ast.KindMethodSignature) && !c.soundGateApplies(target.declaration)
+	strictVariance := checkMode&SignatureCheckModeCallback == 0 && c.strictFunctionTypes && !methodBivariant && kind != ast.KindConstructor
 	result := TernaryTrue
 	sourceThisType := c.getThisTypeOfSignature(source)
 	if sourceThisType != nil && sourceThisType != c.voidType {
@@ -3860,6 +3903,14 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 			// type references (which are intended by be compared structurally). Obtain the variance
 			// information for the type parameters and relate the type arguments accordingly.
 			variances := r.c.getVariances(source.Target())
+			if source.objectFlags&ObjectFlagsArrayLiteral != 0 {
+				// A freshly built array literal (e.g. `["a"]` in `const xs: (string|number)[] =
+				// ["a"]`) has no other live binding that sound mode's invariance rule needs to
+				// protect: nothing else aliases it yet, so widening it here is safe. Fall back to
+				// the ordinary covariant table (a no-op outside sound mode, where it's already
+				// what getVariances returned).
+				variances = r.c.arrayVariances
+			}
 			// We return Ternary.Maybe for a recursive invocation of getVariances (signaled by emptyArray). This
 			// effectively means we measure variance only from type parameter occurrences that aren't nested in
 			// recursive instantiations of the generic type.
