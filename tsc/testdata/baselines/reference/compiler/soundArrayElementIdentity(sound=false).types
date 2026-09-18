@@ -1,0 +1,49 @@
+//// [tests/cases/compiler/soundArrayElementIdentity.ts] ////
+
+=== soundArrayElementIdentity.ts ===
+// Sound mode decides mutable-array element compatibility by identity, not by the two
+// assignability walks an invariant variance entry would run. Identity rejects more: two
+// element types can each be assignable to the other and still disagree about what a write
+// through one reference means for the other.
+
+declare const anys: any[];
+>anys : any[]
+
+const strings: string[] = anys;
+>strings : string[]
+>anys : any[]
+
+interface Point { x: number }
+>x : number
+
+interface MaybeLabelled { x: number; y?: number }
+>x : number
+>y : number | undefined
+
+declare const points: Point[];
+>points : Point[]
+
+const labelled: MaybeLabelled[] = points;
+>labelled : MaybeLabelled[]
+>points : Point[]
+
+declare const plain: string[];
+>plain : string[]
+
+const branded: (string & {})[] = plain;
+>branded : (string & {})[]
+>plain : string[]
+
+// Identical element types still pass, and a readonly view stays covariant because it has no
+// write position left to make unsound.
+declare const more: string[];
+>more : string[]
+
+const same: string[] = more;
+>same : string[]
+>more : string[]
+
+const view: readonly (string | number)[] = more;
+>view : readonly (string | number)[]
+>more : string[]
+

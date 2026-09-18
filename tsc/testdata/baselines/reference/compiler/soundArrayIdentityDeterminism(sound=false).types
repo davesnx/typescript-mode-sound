@@ -1,0 +1,50 @@
+//// [tests/cases/compiler/soundArrayIdentityDeterminism.ts] ////
+
+=== soundArrayIdentityDeterminism.ts ===
+class Animal {
+>Animal : Animal
+
+    private brand: void = undefined;
+>brand : void
+>undefined : undefined
+}
+class Dog extends Animal {
+>Dog : Dog
+>Animal : Animal
+
+    bark(): void {}
+>bark : () => void
+}
+
+// The same array question, asked first through a conditional type and first through a plain
+// assignment, must give the same answer: the rule is a property of the two types, not of the
+// node the checker happens to be checking.
+type Assignable<S, T> = S extends T ? "yes" : "no";
+>Assignable : Assignable<S, T>
+
+const throughConditional: Assignable<Dog[], Animal[]> = "no";
+>throughConditional : "yes"
+>"no" : "no"
+
+declare const dogs: Dog[];
+>dogs : Dog[]
+
+const throughAssignment: Animal[] = dogs;
+>throughAssignment : Animal[]
+>dogs : Dog[]
+
+// A generic element inside a conditional type must not be decided before instantiation. The
+// permissive instantiation replaces T with the wildcard type, which is related to and from
+// every type; answering the element question by identity there would resolve the conditional
+// to its false branch for every T, including T = the element type itself.
+type WrapsTo<T> = T[] extends Animal[] ? "yes" : "no";
+>WrapsTo : WrapsTo<T>
+
+const wrapsDog: WrapsTo<Dog> = "no";
+>wrapsDog : "yes"
+>"no" : "no"
+
+const wrapsAnimal: WrapsTo<Animal> = "yes";
+>wrapsAnimal : "yes"
+>"yes" : "yes"
+

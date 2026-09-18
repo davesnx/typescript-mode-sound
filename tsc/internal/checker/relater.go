@@ -1319,41 +1319,36 @@ func (c *Checker) getVariances(t *Type) []VarianceFlags {
 	if t == c.globalArrayType || t == c.globalReadonlyArrayType || t.objectFlags&ObjectFlagsTuple != 0 {
 		// Gated on the declaration presently being checked (c.currentNode, held for the
 		// whole of a statement check, e.g. checkInterfaceDeclaration's heritage-clause
-		// assignability check), not on Array's own declaration, which is always the
-		// bundled lib: this is what lets a sound-compiled program's own array values stay
-		// invariant while the lib's internal declaration conformance (e.g. NodeListOf
-		// extends NodeList) keeps comparing itself the way it always has (§A).
-		if c.soundGateApplies(c.currentNode) && c.isSoundInvariantArrayOrTupleTarget(t) {
-			return c.getSoundInvariantArrayVariances(t)
+		// assignability check), not on the tuple's own declaration: this is what lets a
+		// sound-compiled program's own tuple values stay invariant while the bundled lib's
+		// internal declaration conformance keeps comparing itself the way it always has (§A).
+		if c.soundGateApplies(c.currentNode) && c.isSoundInvariantTupleTarget(t) {
+			return c.getSoundInvariantTupleVariances(t)
 		}
 		return c.arrayVariances
 	}
 	return c.getVariancesWorker(t.symbol, t.AsInterfaceType().TypeParameters())
 }
 
-// isSoundInvariantArrayOrTupleTarget reports whether t is a mutable Array or mutable-tuple
-// target type. Sound mode makes these invariant in every element position, closing study 01
-// §2.3's `Dog[]`/`Animal[]` hole; `ReadonlyArray` and a readonly tuple stay covariant, since a
-// read-only view has no write position left to make unsound.
-func (c *Checker) isSoundInvariantArrayOrTupleTarget(t *Type) bool {
-	if t == c.globalReadonlyArrayType {
-		return false
-	}
-	if t.objectFlags&ObjectFlagsTuple != 0 {
-		return !t.AsTupleType().IsReadonly()
-	}
-	return true // t == c.globalArrayType
+// isSoundInvariantTupleTarget reports whether t is a mutable-tuple target type. Sound mode
+// makes a mutable tuple invariant in every element slot; a readonly tuple stays covariant,
+// since a read-only view has no write position left to make unsound.
+//
+// `Array` is deliberately absent, and so is `ReadonlyArray`. Mutable-array element
+// compatibility is decided at the reference site by soundArrayElementsIdentical, which asks
+// one identity question instead of the two assignability walks an invariant table entry runs.
+// A second invariant entry here would be redundant, and it would make every *measurement* of
+// an enclosing generic run an extra instantiating leg per array occurrence, which is what
+// pushes a recursive conditional type over the instantiation limit (perf-arrid §5, §7).
+func (c *Checker) isSoundInvariantTupleTarget(t *Type) bool {
+	return t.objectFlags&ObjectFlagsTuple != 0 && !t.AsTupleType().IsReadonly()
 }
 
-// getSoundInvariantArrayVariances builds an all-invariant variance table sized to t's own
-// arity: 1 for Array, one entry per element for a tuple (its target type has exactly that
-// many type parameters, see createTupleTargetType).
-func (c *Checker) getSoundInvariantArrayVariances(t *Type) []VarianceFlags {
-	n := 1
-	if t.objectFlags&ObjectFlagsTuple != 0 {
-		n = len(t.AsInterfaceType().TypeParameters())
-	}
-	variances := make([]VarianceFlags, n)
+// getSoundInvariantTupleVariances builds an all-invariant variance table sized to t's own
+// arity: one entry per element (a tuple's target type has exactly that many type parameters,
+// see createTupleTargetType).
+func (c *Checker) getSoundInvariantTupleVariances(t *Type) []VarianceFlags {
+	variances := make([]VarianceFlags, len(t.AsInterfaceType().TypeParameters()))
 	for i := range variances {
 		variances[i] = VarianceFlagsInvariant
 	}
@@ -3899,18 +3894,29 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 			if r.c.isEmptyArrayLiteralType(source) {
 				return TernaryTrue
 			}
+			// Sound mode: a mutable array is invariant in its element type, and the question is
+			// decided by identity of the two element types rather than by two assignability
+			// walks. Identity has its own cache, fails in constant time on a mismatch and never
+			// walks `Array`'s own interface, so a failing array comparison costs nothing (R4,
+			// perf-arrid §7). A freshly built array literal (e.g. `["a"]` in
+			// `const xs: (string|number)[] = ["a"]`) is exempt: nothing else aliases it yet, so
+			// there is no other live binding for the rule to protect.
+			if r.c.sound && source.Target() == r.c.globalArrayType &&
+				source.objectFlags&ObjectFlagsArrayLiteral == 0 && r.c.soundGateApplies(r.c.currentNode) {
+				if identical, decided := r.soundArrayElementsIdentical(source, target); decided {
+					if identical != TernaryFalse {
+						return TernaryTrue
+					}
+					return TernaryFalse
+				}
+				// Declined at the nesting bound. That is not a verdict, so fall through to the
+				// covariant table below, which decides inside this relater with the cycle guard,
+				// the depth backstop and the work budget all intact.
+			}
 			// We have type references to the same generic type, and the type references are not marker
 			// type references (which are intended by be compared structurally). Obtain the variance
 			// information for the type parameters and relate the type arguments accordingly.
 			variances := r.c.getVariances(source.Target())
-			if source.objectFlags&ObjectFlagsArrayLiteral != 0 {
-				// A freshly built array literal (e.g. `["a"]` in `const xs: (string|number)[] =
-				// ["a"]`) has no other live binding that sound mode's invariance rule needs to
-				// protect: nothing else aliases it yet, so widening it here is safe. Fall back to
-				// the ordinary covariant table (a no-op outside sound mode, where it's already
-				// what getVariances returned).
-				variances = r.c.arrayVariances
-			}
 			// We return Ternary.Maybe for a recursive invocation of getVariances (signaled by emptyArray). This
 			// effectively means we measure variance only from type parameter occurrences that aren't nested in
 			// recursive instantiations of the generic type.
@@ -3981,6 +3987,63 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 		}
 	}
 	return TernaryFalse
+}
+
+// soundArridDepth bounds how many element-identity questions may nest. It bounds nested
+// comparisons, not type depth, so `T[][][]` costs one level per dimension.
+//
+// compareTypesIdentical starts a *fresh* Relater, and every recursion guard a relater owns is
+// a field on that struct: the exact-cycle maybe-set, the isDeeplyNestedType expanding flags,
+// the 100-level stack backstop and the per-comparison work budget. A nested question therefore
+// starts with all four empty, so a type pair that reaches its own element type again is
+// invisible as a cycle and recurses until the Go stack is gone (observed on four packages,
+// perf-arrid §1).
+//
+// 1 is the measured value, not a safe-looking round number: it is the bound every recorded
+// corpus count was produced with, and it is the only bound that reproduces them. At 3, the
+// scratch binary's own default, fastify-demo and redux-app report 2 and 2 against the recorded
+// 1 and 8. A bound of 1 also means the fast path never nests at all, which is the simplest
+// statement of the rule and the one the crash demands.
+const soundArridDepth = 1
+
+// soundArrayElementsIdentical answers whether the two array types' element types are identical.
+// The second result is false when it declines to answer, and a decline is not a verdict: it is
+// neither "identical", which would assert what was not checked, nor "not identical", which
+// would invent diagnostics. The caller falls through to the variance table, which decides
+// inside the relater that asked, where the guards still apply.
+//
+// This is the only bounded identity site. The `Unmeasurable` branch of typeArgumentsRelatedTo
+// calls compareTypesIdentical the same way and shares the fresh-relater hole, but it does not
+// need the bound and must not have it: a fresh-relater loop has to pass through this rule
+// infinitely often to run away, and a relater that compareTypesIdentical created carries the
+// identity relation, so a decline here reaches the table and the table answers identity too.
+// Bounding that site as well would change what a nested `Unmeasurable` question answers
+// outside sound mode, which sound mode must never do.
+func (r *Relater) soundArrayElementsIdentical(source *Type, target *Type) (Ternary, bool) {
+	sourceArgs, targetArgs := r.c.getTypeArguments(source), r.c.getTypeArguments(target)
+	if len(sourceArgs) != 1 || len(targetArgs) != 1 {
+		return TernaryFalse, false
+	}
+	sourceElement, targetElement := sourceArgs[0], targetArgs[0]
+	if sourceElement == targetElement {
+		return TernaryTrue, true
+	}
+	// The wildcard stands for every instantiation at once and is related to and from all types
+	// (see isSimpleTypeRelatedTo). It is identical to none of them, so answering here would
+	// resolve `T[] extends X[] ? A : B` to B for every T, including T = X, before any
+	// instantiation is seen: getConditionalType reads a failed permissive comparison as proof
+	// that no instantiation can ever match.
+	if sourceElement == r.c.wildcardType || targetElement == r.c.wildcardType {
+		return TernaryFalse, false
+	}
+	c := r.c
+	if c.arridDepth >= soundArridDepth {
+		return TernaryFalse, false
+	}
+	c.arridDepth++
+	result := c.compareTypesIdentical(sourceElement, targetElement)
+	c.arridDepth--
+	return result, true
 }
 
 func (r *Relater) typeArgumentsRelatedTo(sources []*Type, targets []*Type, variances []VarianceFlags, reportErrors bool, intersectionState IntersectionState) Ternary {

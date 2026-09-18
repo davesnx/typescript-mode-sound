@@ -1,0 +1,124 @@
+//// [tests/cases/compiler/soundArrayDtsBoundary.ts] ////
+
+=== lib.d.ts ===
+// The trust boundary for the array rule is the file whose declaration is being checked, not
+// the file the target was declared in. A declaration file's own conformance keeps TypeScript's
+// covariance, so the bundled lib still compares itself the way it always has.
+declare class Animal {
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+
+    private brand: void;
+>brand : Symbol(Animal.brand, Decl(lib.d.ts, --, --))
+}
+declare class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(lib.d.ts, --, --))
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+
+    bark(): void;
+>bark : Symbol(Dog.bark, Decl(lib.d.ts, --, --))
+}
+declare function libTake(animals: Animal[]): void;
+>libTake : Symbol(libTake, Decl(lib.d.ts, --, --))
+>animals : Symbol(animals, Decl(lib.d.ts, --, --))
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+
+declare class Cage {
+>Cage : Symbol(Cage, Decl(lib.d.ts, --, --))
+
+    private brandCage: void;
+>brandCage : Symbol(Cage.brandCage, Decl(lib.d.ts, --, --))
+}
+declare class DogCage extends Cage {
+>DogCage : Symbol(DogCage, Decl(lib.d.ts, --, --))
+>Cage : Symbol(Cage, Decl(lib.d.ts, --, --))
+
+    bark(): void;
+>bark : Symbol(DogCage.bark, Decl(lib.d.ts, --, --))
+}
+interface Kennel {
+>Kennel : Symbol(Kennel, Decl(lib.d.ts, --, --))
+
+    pets: Cage[];
+>pets : Symbol(Kennel.pets, Decl(lib.d.ts, --, --))
+>Cage : Symbol(Cage, Decl(lib.d.ts, --, --))
+}
+// Accepted: the declaration under check lives in a declaration file.
+interface DogKennel extends Kennel {
+>DogKennel : Symbol(DogKennel, Decl(lib.d.ts, --, --))
+>Kennel : Symbol(Kennel, Decl(lib.d.ts, --, --))
+
+    pets: DogCage[];
+>pets : Symbol(DogKennel.pets, Decl(lib.d.ts, --, --))
+>DogCage : Symbol(DogCage, Decl(lib.d.ts, --, --))
+}
+
+=== main.ts ===
+declare function localTake(animals: Animal[]): void;
+>localTake : Symbol(localTake, Decl(main.ts, 0, 0))
+>animals : Symbol(animals, Decl(main.ts, 0, 27))
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+
+declare const dogs: Dog[];
+>dogs : Symbol(dogs, Decl(main.ts, 1, 13))
+>Dog : Symbol(Dog, Decl(lib.d.ts, --, --))
+
+// Both rejected. `libTake` is declared in a `.d.ts` and is still checked by the sound rule,
+// because the boundary is the call site's own file, not the signature's.
+libTake(dogs);
+>libTake : Symbol(libTake, Decl(lib.d.ts, --, --))
+>dogs : Symbol(dogs, Decl(main.ts, 1, 13))
+
+localTake(dogs);
+>localTake : Symbol(localTake, Decl(main.ts, 0, 0))
+>dogs : Symbol(dogs, Decl(main.ts, 1, 13))
+
+declare class Crate {
+>Crate : Symbol(Crate, Decl(main.ts, 6, 16))
+
+    private brandCrate: void;
+>brandCrate : Symbol(Crate.brandCrate, Decl(main.ts, 8, 21))
+}
+declare class DogCrate extends Crate {
+>DogCrate : Symbol(DogCrate, Decl(main.ts, 10, 1))
+>Crate : Symbol(Crate, Decl(main.ts, 6, 16))
+
+    bark(): void;
+>bark : Symbol(DogCrate.bark, Decl(main.ts, 11, 38))
+}
+interface Store {
+>Store : Symbol(Store, Decl(main.ts, 13, 1))
+
+    pets: Crate[];
+>pets : Symbol(Store.pets, Decl(main.ts, 14, 17))
+>Crate : Symbol(Crate, Decl(main.ts, 6, 16))
+}
+// Rejected: the same shape as DogKennel, written in sound-compiled source.
+interface DogStore extends Store {
+>DogStore : Symbol(DogStore, Decl(main.ts, 16, 1))
+>Store : Symbol(Store, Decl(main.ts, 13, 1))
+
+    pets: DogCrate[];
+>pets : Symbol(DogStore.pets, Decl(main.ts, 18, 34))
+>DogCrate : Symbol(DogCrate, Decl(main.ts, 10, 1))
+}
+
+// Known defect, recorded so that a change to it is visible: the relation cache is keyed on the
+// type pair alone, so the answer the declaration file already obtained for `DogCage[]` against
+// `Cage[]` is reused here and this passes. Until the rule stops consulting the file under
+// check, the answer to one array question depends on which file asked it first.
+interface Shelter {
+>Shelter : Symbol(Shelter, Decl(main.ts, 20, 1))
+
+    pets: Cage[];
+>pets : Symbol(Shelter.pets, Decl(main.ts, 26, 19))
+>Cage : Symbol(Cage, Decl(lib.d.ts, --, --))
+}
+interface DogShelter extends Shelter {
+>DogShelter : Symbol(DogShelter, Decl(main.ts, 28, 1))
+>Shelter : Symbol(Shelter, Decl(main.ts, 20, 1))
+
+    pets: DogCage[];
+>pets : Symbol(DogShelter.pets, Decl(main.ts, 29, 38))
+>DogCage : Symbol(DogCage, Decl(lib.d.ts, --, --))
+}
+

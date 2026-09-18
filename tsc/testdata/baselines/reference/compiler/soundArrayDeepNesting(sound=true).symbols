@@ -1,0 +1,49 @@
+//// [tests/cases/compiler/soundArrayDeepNesting.ts] ////
+
+=== soundArrayDeepNesting.ts ===
+// A type nested far past the element-identity fast path's nesting bound must still produce an
+// answer rather than a stack overflow. The identity question runs in a fresh relater, which
+// starts with every recursion guard empty, so a nested question declines instead of recursing;
+// a declined question is not a verdict and falls through to the comparison the asking relater
+// makes with its cycle guard, depth backstop and work budget intact.
+
+interface Tree {
+>Tree : Symbol(Tree, Decl(soundArrayDeepNesting.ts, 0, 0))
+
+    children: Tree[];
+>children : Symbol(Tree.children, Decl(soundArrayDeepNesting.ts, 6, 16))
+>Tree : Symbol(Tree, Decl(soundArrayDeepNesting.ts, 0, 0))
+
+    label: string;
+>label : Symbol(Tree.label, Decl(soundArrayDeepNesting.ts, 7, 21))
+}
+interface Tree2 {
+>Tree2 : Symbol(Tree2, Decl(soundArrayDeepNesting.ts, 9, 1))
+
+    children: Tree2[];
+>children : Symbol(Tree2.children, Decl(soundArrayDeepNesting.ts, 10, 17))
+>Tree2 : Symbol(Tree2, Decl(soundArrayDeepNesting.ts, 9, 1))
+
+    label: string;
+>label : Symbol(Tree2.label, Decl(soundArrayDeepNesting.ts, 11, 22))
+}
+declare const forest: Tree[];
+>forest : Symbol(forest, Decl(soundArrayDeepNesting.ts, 14, 13))
+>Tree : Symbol(Tree, Decl(soundArrayDeepNesting.ts, 0, 0))
+
+const forest2: Tree2[] = forest;
+>forest2 : Symbol(forest2, Decl(soundArrayDeepNesting.ts, 15, 5))
+>Tree2 : Symbol(Tree2, Decl(soundArrayDeepNesting.ts, 9, 1))
+>forest : Symbol(forest, Decl(soundArrayDeepNesting.ts, 14, 13))
+
+declare const deep: string[][][][][][][][][][];
+>deep : Symbol(deep, Decl(soundArrayDeepNesting.ts, 17, 13))
+
+const deepSame: string[][][][][][][][][][] = deep;
+>deepSame : Symbol(deepSame, Decl(soundArrayDeepNesting.ts, 18, 5))
+>deep : Symbol(deep, Decl(soundArrayDeepNesting.ts, 17, 13))
+
+const deepWide: (string | number)[][][][][][][][][][] = deep;
+>deepWide : Symbol(deepWide, Decl(soundArrayDeepNesting.ts, 19, 5))
+>deep : Symbol(deep, Decl(soundArrayDeepNesting.ts, 17, 13))
+

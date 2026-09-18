@@ -1,0 +1,73 @@
+//// [tests/cases/compiler/soundArrayIsArrayNarrowing.ts] ////
+
+=== soundArrayIsArrayNarrowing.ts ===
+// `Array.isArray` is declared as `(arg: any) => arg is any[]`. Narrowing through it must keep
+// working under sound mode: the predicate's target is a lib declaration and the narrowed value
+// is not being written through.
+
+function lengthOf(x: unknown): number {
+>lengthOf : (x: unknown) => number
+>x : unknown
+
+    if (Array.isArray(x)) {
+>Array.isArray(x) : boolean
+>Array.isArray : (arg: any) => arg is any[]
+>Array : ArrayConstructor
+>isArray : (arg: any) => arg is any[]
+>x : unknown
+
+        return x.length;
+>x.length : number
+>x : any[]
+>length : number
+    }
+    return 0;
+>0 : 0
+}
+
+function joinOrSelf(x: string | string[]): string {
+>joinOrSelf : (x: string | string[]) => string
+>x : string | string[]
+
+    if (Array.isArray(x)) {
+>Array.isArray(x) : boolean
+>Array.isArray : (arg: any) => arg is any[]
+>Array : ArrayConstructor
+>isArray : (arg: any) => arg is any[]
+>x : string | string[]
+
+        return x.join(",");
+>x.join(",") : string
+>x.join : (separator?: string) => string
+>x : string[]
+>join : (separator?: string) => string
+>"," : ","
+    }
+    return String(x);
+>String(x) : string
+>String : StringConstructor
+>x : string
+}
+
+declare const maybeReadonly: readonly string[] | string;
+>maybeReadonly : string | readonly string[]
+
+function readonlyLength(): number {
+>readonlyLength : () => number
+
+    if (Array.isArray(maybeReadonly)) {
+>Array.isArray(maybeReadonly) : boolean
+>Array.isArray : (arg: any) => arg is any[]
+>Array : ArrayConstructor
+>isArray : (arg: any) => arg is any[]
+>maybeReadonly : string | readonly string[]
+
+        return maybeReadonly.length;
+>maybeReadonly.length : number
+>maybeReadonly : any[]
+>length : number
+    }
+    return 0;
+>0 : 0
+}
+

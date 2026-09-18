@@ -1,0 +1,53 @@
+//// [tests/cases/compiler/soundArrayElementIdentity.ts] ////
+
+=== soundArrayElementIdentity.ts ===
+// Sound mode decides mutable-array element compatibility by identity, not by the two
+// assignability walks an invariant variance entry would run. Identity rejects more: two
+// element types can each be assignable to the other and still disagree about what a write
+// through one reference means for the other.
+
+declare const anys: any[];
+>anys : Symbol(anys, Decl(soundArrayElementIdentity.ts, 5, 13))
+
+const strings: string[] = anys;
+>strings : Symbol(strings, Decl(soundArrayElementIdentity.ts, 6, 5))
+>anys : Symbol(anys, Decl(soundArrayElementIdentity.ts, 5, 13))
+
+interface Point { x: number }
+>Point : Symbol(Point, Decl(soundArrayElementIdentity.ts, 6, 31))
+>x : Symbol(Point.x, Decl(soundArrayElementIdentity.ts, 8, 17))
+
+interface MaybeLabelled { x: number; y?: number }
+>MaybeLabelled : Symbol(MaybeLabelled, Decl(soundArrayElementIdentity.ts, 8, 29))
+>x : Symbol(MaybeLabelled.x, Decl(soundArrayElementIdentity.ts, 9, 25))
+>y : Symbol(MaybeLabelled.y, Decl(soundArrayElementIdentity.ts, 9, 36))
+
+declare const points: Point[];
+>points : Symbol(points, Decl(soundArrayElementIdentity.ts, 10, 13))
+>Point : Symbol(Point, Decl(soundArrayElementIdentity.ts, 6, 31))
+
+const labelled: MaybeLabelled[] = points;
+>labelled : Symbol(labelled, Decl(soundArrayElementIdentity.ts, 11, 5))
+>MaybeLabelled : Symbol(MaybeLabelled, Decl(soundArrayElementIdentity.ts, 8, 29))
+>points : Symbol(points, Decl(soundArrayElementIdentity.ts, 10, 13))
+
+declare const plain: string[];
+>plain : Symbol(plain, Decl(soundArrayElementIdentity.ts, 13, 13))
+
+const branded: (string & {})[] = plain;
+>branded : Symbol(branded, Decl(soundArrayElementIdentity.ts, 14, 5))
+>plain : Symbol(plain, Decl(soundArrayElementIdentity.ts, 13, 13))
+
+// Identical element types still pass, and a readonly view stays covariant because it has no
+// write position left to make unsound.
+declare const more: string[];
+>more : Symbol(more, Decl(soundArrayElementIdentity.ts, 18, 13))
+
+const same: string[] = more;
+>same : Symbol(same, Decl(soundArrayElementIdentity.ts, 19, 5))
+>more : Symbol(more, Decl(soundArrayElementIdentity.ts, 18, 13))
+
+const view: readonly (string | number)[] = more;
+>view : Symbol(view, Decl(soundArrayElementIdentity.ts, 20, 5))
+>more : Symbol(more, Decl(soundArrayElementIdentity.ts, 18, 13))
+

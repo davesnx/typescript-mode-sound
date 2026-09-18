@@ -824,6 +824,7 @@ type Checker struct {
 	reverseMappedTargetStack                    []*Type
 	reverseExpandingFlags                       ExpandingFlags
 	freeRelater                                 *Relater
+	arridDepth                                  int
 	subtypeRelation                             *Relation
 	strictSubtypeRelation                       *Relation
 	assignableRelation                          *Relation

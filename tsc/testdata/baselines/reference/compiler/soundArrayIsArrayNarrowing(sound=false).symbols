@@ -1,0 +1,65 @@
+//// [tests/cases/compiler/soundArrayIsArrayNarrowing.ts] ////
+
+=== soundArrayIsArrayNarrowing.ts ===
+// `Array.isArray` is declared as `(arg: any) => arg is any[]`. Narrowing through it must keep
+// working under sound mode: the predicate's target is a lib declaration and the narrowed value
+// is not being written through.
+
+function lengthOf(x: unknown): number {
+>lengthOf : Symbol(lengthOf, Decl(soundArrayIsArrayNarrowing.ts, 0, 0))
+>x : Symbol(x, Decl(soundArrayIsArrayNarrowing.ts, 4, 18))
+
+    if (Array.isArray(x)) {
+>Array.isArray : Symbol(ArrayConstructor.isArray, Decl(lib.es5.d.ts, --, --))
+>Array : Symbol(Array, Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.core.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --) ... and 4 more)
+>isArray : Symbol(ArrayConstructor.isArray, Decl(lib.es5.d.ts, --, --))
+>x : Symbol(x, Decl(soundArrayIsArrayNarrowing.ts, 4, 18))
+
+        return x.length;
+>x.length : Symbol(Array.length, Decl(lib.es5.d.ts, --, --))
+>x : Symbol(x, Decl(soundArrayIsArrayNarrowing.ts, 4, 18))
+>length : Symbol(Array.length, Decl(lib.es5.d.ts, --, --))
+    }
+    return 0;
+}
+
+function joinOrSelf(x: string | string[]): string {
+>joinOrSelf : Symbol(joinOrSelf, Decl(soundArrayIsArrayNarrowing.ts, 9, 1))
+>x : Symbol(x, Decl(soundArrayIsArrayNarrowing.ts, 11, 20))
+
+    if (Array.isArray(x)) {
+>Array.isArray : Symbol(ArrayConstructor.isArray, Decl(lib.es5.d.ts, --, --))
+>Array : Symbol(Array, Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.core.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --) ... and 4 more)
+>isArray : Symbol(ArrayConstructor.isArray, Decl(lib.es5.d.ts, --, --))
+>x : Symbol(x, Decl(soundArrayIsArrayNarrowing.ts, 11, 20))
+
+        return x.join(",");
+>x.join : Symbol(Array.join, Decl(lib.es5.d.ts, --, --))
+>x : Symbol(x, Decl(soundArrayIsArrayNarrowing.ts, 11, 20))
+>join : Symbol(Array.join, Decl(lib.es5.d.ts, --, --))
+    }
+    return String(x);
+>String : Symbol(String, Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.core.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --) ... and 7 more)
+>x : Symbol(x, Decl(soundArrayIsArrayNarrowing.ts, 11, 20))
+}
+
+declare const maybeReadonly: readonly string[] | string;
+>maybeReadonly : Symbol(maybeReadonly, Decl(soundArrayIsArrayNarrowing.ts, 18, 13))
+
+function readonlyLength(): number {
+>readonlyLength : Symbol(readonlyLength, Decl(soundArrayIsArrayNarrowing.ts, 18, 56))
+
+    if (Array.isArray(maybeReadonly)) {
+>Array.isArray : Symbol(ArrayConstructor.isArray, Decl(lib.es5.d.ts, --, --))
+>Array : Symbol(Array, Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.core.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --) ... and 4 more)
+>isArray : Symbol(ArrayConstructor.isArray, Decl(lib.es5.d.ts, --, --))
+>maybeReadonly : Symbol(maybeReadonly, Decl(soundArrayIsArrayNarrowing.ts, 18, 13))
+
+        return maybeReadonly.length;
+>maybeReadonly.length : Symbol(Array.length, Decl(lib.es5.d.ts, --, --))
+>maybeReadonly : Symbol(maybeReadonly, Decl(soundArrayIsArrayNarrowing.ts, 18, 13))
+>length : Symbol(Array.length, Decl(lib.es5.d.ts, --, --))
+    }
+    return 0;
+}
+

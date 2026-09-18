@@ -1,0 +1,70 @@
+//// [tests/cases/compiler/soundArrayNested.ts] ////
+
+=== soundArrayNested.ts ===
+class Animal {
+>Animal : Symbol(Animal, Decl(soundArrayNested.ts, 0, 0))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(soundArrayNested.ts, 0, 14))
+>undefined : Symbol(undefined)
+}
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundArrayNested.ts, 2, 1))
+>Animal : Symbol(Animal, Decl(soundArrayNested.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundArrayNested.ts, 3, 26))
+}
+
+declare const dogs: Dog[];
+>dogs : Symbol(dogs, Decl(soundArrayNested.ts, 7, 13))
+>Dog : Symbol(Dog, Decl(soundArrayNested.ts, 2, 1))
+
+declare const dogMatrix: Dog[][];
+>dogMatrix : Symbol(dogMatrix, Decl(soundArrayNested.ts, 8, 13))
+>Dog : Symbol(Dog, Decl(soundArrayNested.ts, 2, 1))
+
+declare const readonlyDogs: readonly Dog[];
+>readonlyDogs : Symbol(readonlyDogs, Decl(soundArrayNested.ts, 9, 13))
+>Dog : Symbol(Dog, Decl(soundArrayNested.ts, 2, 1))
+
+declare const dogTuple: [Dog];
+>dogTuple : Symbol(dogTuple, Decl(soundArrayNested.ts, 10, 13))
+>Dog : Symbol(Dog, Decl(soundArrayNested.ts, 2, 1))
+
+// The outer array's element type is itself a mutable array, so the outer question is decided
+// by identity of `Dog[]` and `Animal[]`, which differ.
+const matrix: Animal[][] = dogMatrix;
+>matrix : Symbol(matrix, Decl(soundArrayNested.ts, 14, 5))
+>Animal : Symbol(Animal, Decl(soundArrayNested.ts, 0, 0))
+>dogMatrix : Symbol(dogMatrix, Decl(soundArrayNested.ts, 8, 13))
+
+// A readonly view keeps TypeScript's covariance, whether the source is readonly or mutable.
+const readonlyView: readonly Animal[] = readonlyDogs;
+>readonlyView : Symbol(readonlyView, Decl(soundArrayNested.ts, 17, 5))
+>Animal : Symbol(Animal, Decl(soundArrayNested.ts, 0, 0))
+>readonlyDogs : Symbol(readonlyDogs, Decl(soundArrayNested.ts, 9, 13))
+
+const readonlyOfMutable: readonly Animal[] = dogs;
+>readonlyOfMutable : Symbol(readonlyOfMutable, Decl(soundArrayNested.ts, 18, 5))
+>Animal : Symbol(Animal, Decl(soundArrayNested.ts, 0, 0))
+>dogs : Symbol(dogs, Decl(soundArrayNested.ts, 7, 13))
+
+// A tuple source is compared slot by slot, not through the array rule.
+const tuple: [Animal] = dogTuple;
+>tuple : Symbol(tuple, Decl(soundArrayNested.ts, 21, 5))
+>Animal : Symbol(Animal, Decl(soundArrayNested.ts, 0, 0))
+>dogTuple : Symbol(dogTuple, Decl(soundArrayNested.ts, 10, 13))
+
+// A freshly built array literal has no other live binding to protect, so it keeps the
+// covariant answer at every nesting level.
+const fromLiteral: Animal[] = [new Dog()];
+>fromLiteral : Symbol(fromLiteral, Decl(soundArrayNested.ts, 25, 5))
+>Animal : Symbol(Animal, Decl(soundArrayNested.ts, 0, 0))
+>Dog : Symbol(Dog, Decl(soundArrayNested.ts, 2, 1))
+
+const nestedLiteral: Animal[][] = [[new Dog()]];
+>nestedLiteral : Symbol(nestedLiteral, Decl(soundArrayNested.ts, 26, 5))
+>Animal : Symbol(Animal, Decl(soundArrayNested.ts, 0, 0))
+>Dog : Symbol(Dog, Decl(soundArrayNested.ts, 2, 1))
+
