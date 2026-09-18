@@ -1,0 +1,10 @@
+{
+    "compilerOptions": {
+        "sound": true,
+        "strict": true,
+        "noEmit": true,
+        "target": "ESNext",
+        "module": "ESNext"
+    },
+    "include": ["index.ts"]
+}
