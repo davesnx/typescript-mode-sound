@@ -1,0 +1,98 @@
+//// [tests/cases/compiler/soundMethodContravariance.ts] ////
+
+=== soundMethodContravariance.ts ===
+class Animal {}
+>Animal : Symbol(Animal, Decl(soundMethodContravariance.ts, 0, 0))
+
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundMethodContravariance.ts, 0, 15))
+>Animal : Symbol(Animal, Decl(soundMethodContravariance.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundMethodContravariance.ts, 1, 26))
+}
+
+// Method-syntax members are ordinarily bivariant in their parameter: this compiles today.
+// Under sound mode this is a real hole (study 01 §2.6): `s.adopt(new Cat())` would be valid by
+// ShelterMethod's own declared type, but `d.bark()` inside this implementation assumes every
+// argument is a Dog.
+interface ShelterMethod {
+>ShelterMethod : Symbol(ShelterMethod, Decl(soundMethodContravariance.ts, 3, 1))
+
+    adopt(a: Animal): void;
+>adopt : Symbol(ShelterMethod.adopt, Decl(soundMethodContravariance.ts, 9, 25))
+>a : Symbol(a, Decl(soundMethodContravariance.ts, 10, 10))
+>Animal : Symbol(Animal, Decl(soundMethodContravariance.ts, 0, 0))
+}
+const byMethod: ShelterMethod = { adopt(d: Dog) { d.bark(); } };
+>byMethod : Symbol(byMethod, Decl(soundMethodContravariance.ts, 12, 5))
+>ShelterMethod : Symbol(ShelterMethod, Decl(soundMethodContravariance.ts, 3, 1))
+>adopt : Symbol(adopt, Decl(soundMethodContravariance.ts, 12, 33))
+>d : Symbol(d, Decl(soundMethodContravariance.ts, 12, 40))
+>Dog : Symbol(Dog, Decl(soundMethodContravariance.ts, 0, 15))
+>d.bark : Symbol(Dog.bark, Decl(soundMethodContravariance.ts, 1, 26))
+>d : Symbol(d, Decl(soundMethodContravariance.ts, 12, 40))
+>bark : Symbol(Dog.bark, Decl(soundMethodContravariance.ts, 1, 26))
+
+// A function-typed property is already checked contravariantly via strictFunctionTypes, in both
+// sound=true and sound=false: unaffected by this gate, already an error today.
+interface ShelterProp {
+>ShelterProp : Symbol(ShelterProp, Decl(soundMethodContravariance.ts, 12, 64))
+
+    adopt: (a: Animal) => void;
+>adopt : Symbol(ShelterProp.adopt, Decl(soundMethodContravariance.ts, 16, 23))
+>a : Symbol(a, Decl(soundMethodContravariance.ts, 17, 12))
+>Animal : Symbol(Animal, Decl(soundMethodContravariance.ts, 0, 0))
+}
+const byProp: ShelterProp = { adopt(d: Dog) { d.bark(); } };
+>byProp : Symbol(byProp, Decl(soundMethodContravariance.ts, 19, 5))
+>ShelterProp : Symbol(ShelterProp, Decl(soundMethodContravariance.ts, 12, 64))
+>adopt : Symbol(adopt, Decl(soundMethodContravariance.ts, 19, 29))
+>d : Symbol(d, Decl(soundMethodContravariance.ts, 19, 36))
+>Dog : Symbol(Dog, Decl(soundMethodContravariance.ts, 0, 15))
+>d.bark : Symbol(Dog.bark, Decl(soundMethodContravariance.ts, 1, 26))
+>d : Symbol(d, Decl(soundMethodContravariance.ts, 19, 36))
+>bark : Symbol(Dog.bark, Decl(soundMethodContravariance.ts, 1, 26))
+
+// class ... implements is checked through the same signature-compatibility path, so the same
+// bivariance hole closes here too, with no separate fix (council2-soundness F7).
+class Shelter implements ShelterMethod {
+>Shelter : Symbol(Shelter, Decl(soundMethodContravariance.ts, 19, 60))
+>ShelterMethod : Symbol(ShelterMethod, Decl(soundMethodContravariance.ts, 3, 1))
+
+    adopt(d: Dog) {
+>adopt : Symbol(Shelter.adopt, Decl(soundMethodContravariance.ts, 23, 40))
+>d : Symbol(d, Decl(soundMethodContravariance.ts, 24, 10))
+>Dog : Symbol(Dog, Decl(soundMethodContravariance.ts, 0, 15))
+
+        d.bark();
+>d.bark : Symbol(Dog.bark, Decl(soundMethodContravariance.ts, 1, 26))
+>d : Symbol(d, Decl(soundMethodContravariance.ts, 24, 10))
+>bark : Symbol(Dog.bark, Decl(soundMethodContravariance.ts, 1, 26))
+    }
+}
+
+=== declaredShelter.d.ts ===
+interface DeclaredShelter {
+>DeclaredShelter : Symbol(DeclaredShelter, Decl(declaredShelter.d.ts, 0, 0))
+
+    adopt(a: Animal): void;
+>adopt : Symbol(DeclaredShelter.adopt, Decl(declaredShelter.d.ts, 0, 27))
+>a : Symbol(a, Decl(declaredShelter.d.ts, 1, 10))
+>Animal : Symbol(Animal, Decl(soundMethodContravariance.ts, 0, 0))
+}
+
+=== consumeDeclared.ts ===
+// DeclaredShelter's `adopt` is declared in a .d.ts file: the trust-boundary rule (§A) means
+// sound mode's method-contravariance gate does not apply to it, so this stays accepted under
+// sound=true too, exactly as it compiles today.
+const consumerAdopt: DeclaredShelter = { adopt(d: Dog) { d.bark(); } };
+>consumerAdopt : Symbol(consumerAdopt, Decl(consumeDeclared.ts, 3, 5))
+>DeclaredShelter : Symbol(DeclaredShelter, Decl(declaredShelter.d.ts, 0, 0))
+>adopt : Symbol(adopt, Decl(consumeDeclared.ts, 3, 40))
+>d : Symbol(d, Decl(consumeDeclared.ts, 3, 47))
+>Dog : Symbol(Dog, Decl(soundMethodContravariance.ts, 0, 15))
+>d.bark : Symbol(Dog.bark, Decl(soundMethodContravariance.ts, 1, 26))
+>d : Symbol(d, Decl(consumeDeclared.ts, 3, 47))
+>bark : Symbol(Dog.bark, Decl(soundMethodContravariance.ts, 1, 26))
+

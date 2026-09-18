@@ -1,0 +1,48 @@
+//// [tests/cases/compiler/soundCatchAny.ts] ////
+
+=== soundCatchAny.ts ===
+// An explicit `: any` annotation on a catch variable defeats every other sound-mode gate, since
+// `any` is assignable to and from everything. `--strict` already makes a bare `catch (e)`
+// `unknown` via useUnknownInCatchVariables; only the explicit `any` annotation still gets
+// through, and sound mode closes that.
+try {
+    // ...
+} catch (e: any) {
+>e : any
+
+    console.log(e);
+>console.log(e) : void
+>console.log : (...data: any[]) => void
+>console : Console
+>log : (...data: any[]) => void
+>e : any
+}
+
+// `unknown` is the sound, recommended replacement, and stays accepted.
+try {
+    // ...
+} catch (e: unknown) {
+>e : unknown
+
+    console.log(e);
+>console.log(e) : void
+>console.log : (...data: any[]) => void
+>console : Console
+>log : (...data: any[]) => void
+>e : unknown
+}
+
+// A bare, unannotated catch variable is already `unknown` under `--strict` and stays accepted.
+try {
+    // ...
+} catch (e) {
+>e : unknown
+
+    console.log(e);
+>console.log(e) : void
+>console.log : (...data: any[]) => void
+>console : Console
+>log : (...data: any[]) => void
+>e : unknown
+}
+

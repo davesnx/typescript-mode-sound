@@ -1,0 +1,98 @@
+//// [tests/cases/compiler/soundSpread.ts] ////
+
+=== soundSpread.ts ===
+// #50559: a conflicting key in a generic spread becomes `never`, and a `never`-typed value
+// that exists at runtime is assignable to everything, so the checker's own claim (`T`) is false.
+function modify<T extends { value: number }>(a: T): T {
+>modify : Symbol(modify, Decl(soundSpread.ts, 0, 0))
+>T : Symbol(T, Decl(soundSpread.ts, 2, 16))
+>value : Symbol(value, Decl(soundSpread.ts, 2, 27))
+>a : Symbol(a, Decl(soundSpread.ts, 2, 45))
+>T : Symbol(T, Decl(soundSpread.ts, 2, 16))
+>T : Symbol(T, Decl(soundSpread.ts, 2, 16))
+
+    return { ...a, value: "abc" };
+>a : Symbol(a, Decl(soundSpread.ts, 2, 45))
+>value : Symbol(value, Decl(soundSpread.ts, 3, 18))
+}
+
+// A key not present in the constraint of T can never conflict, so this generic spread stays
+// accepted under sound mode too (study 03 §6.2, the ordinary tagging pattern).
+function tag<T extends object>(obj: T, tagValue: string) {
+>tag : Symbol(tag, Decl(soundSpread.ts, 4, 1))
+>T : Symbol(T, Decl(soundSpread.ts, 8, 13))
+>obj : Symbol(obj, Decl(soundSpread.ts, 8, 31))
+>T : Symbol(T, Decl(soundSpread.ts, 8, 13))
+>tagValue : Symbol(tagValue, Decl(soundSpread.ts, 8, 38))
+
+    return { ...obj, tag: tagValue };
+>obj : Symbol(obj, Decl(soundSpread.ts, 8, 31))
+>tag : Symbol(tag, Decl(soundSpread.ts, 9, 20))
+>tagValue : Symbol(tagValue, Decl(soundSpread.ts, 8, 38))
+}
+
+// The #28234 case itself: a bare intersection return type is always assignable back to each of
+// its constituents regardless of what the other constituent overwrote. Sound mode's Omit-based
+// result is not assignable to `A & B` when a key genuinely conflicts.
+function merge<A extends object, B extends object>(a: A, b: B): A & B {
+>merge : Symbol(merge, Decl(soundSpread.ts, 10, 1))
+>A : Symbol(A, Decl(soundSpread.ts, 15, 15))
+>B : Symbol(B, Decl(soundSpread.ts, 15, 32))
+>a : Symbol(a, Decl(soundSpread.ts, 15, 51))
+>A : Symbol(A, Decl(soundSpread.ts, 15, 15))
+>b : Symbol(b, Decl(soundSpread.ts, 15, 56))
+>B : Symbol(B, Decl(soundSpread.ts, 15, 32))
+>A : Symbol(A, Decl(soundSpread.ts, 15, 15))
+>B : Symbol(B, Decl(soundSpread.ts, 15, 32))
+
+    return { ...a, ...b };
+>a : Symbol(a, Decl(soundSpread.ts, 15, 51))
+>b : Symbol(b, Decl(soundSpread.ts, 15, 56))
+}
+
+// Two concrete spread operands with a conflicting property type silently produced `never` with
+// no diagnostic at all; sound mode reports it instead of letting it flow.
+const okSpread = { ...{ x: 1 }, ...{ x: 2 } };
+>okSpread : Symbol(okSpread, Decl(soundSpread.ts, 21, 5))
+>x : Symbol(x, Decl(soundSpread.ts, 21, 23))
+>x : Symbol(x, Decl(soundSpread.ts, 21, 36))
+
+const conflictSpread = { ...{ x: 1 }, ...{ x: "s" } };
+>conflictSpread : Symbol(conflictSpread, Decl(soundSpread.ts, 22, 5))
+>x : Symbol(x, Decl(soundSpread.ts, 22, 29))
+>x : Symbol(x, Decl(soundSpread.ts, 22, 42))
+
+// The options-over-defaults pattern is already sound via the concrete algorithm's optional-key
+// handling (study 03 rule 1); this is a regression check that the generic-branch change above
+// leaves the concrete path untouched.
+interface Opts {
+>Opts : Symbol(Opts, Decl(soundSpread.ts, 22, 54))
+
+    a: number;
+>a : Symbol(Opts.a, Decl(soundSpread.ts, 27, 16))
+
+    b: string;
+>b : Symbol(Opts.b, Decl(soundSpread.ts, 28, 14))
+
+    c: boolean;
+>c : Symbol(Opts.c, Decl(soundSpread.ts, 29, 14))
+}
+const defaults: Opts = { a: 1, b: "x", c: true };
+>defaults : Symbol(defaults, Decl(soundSpread.ts, 32, 5))
+>Opts : Symbol(Opts, Decl(soundSpread.ts, 22, 54))
+>a : Symbol(a, Decl(soundSpread.ts, 32, 24))
+>b : Symbol(b, Decl(soundSpread.ts, 32, 30))
+>c : Symbol(c, Decl(soundSpread.ts, 32, 38))
+
+function withDefaults(opts: Partial<Opts>): Opts {
+>withDefaults : Symbol(withDefaults, Decl(soundSpread.ts, 32, 49))
+>opts : Symbol(opts, Decl(soundSpread.ts, 33, 22))
+>Partial : Symbol(Partial, Decl(lib.es5.d.ts, --, --))
+>Opts : Symbol(Opts, Decl(soundSpread.ts, 22, 54))
+>Opts : Symbol(Opts, Decl(soundSpread.ts, 22, 54))
+
+    return { ...defaults, ...opts };
+>defaults : Symbol(defaults, Decl(soundSpread.ts, 32, 5))
+>opts : Symbol(opts, Decl(soundSpread.ts, 33, 22))
+}
+

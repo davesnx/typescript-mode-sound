@@ -338,5 +338,25 @@
     "Diagnostic directive {0} returned by the content mapper has an invalid 'unusedExpectDirectiveIndex'.": {
         "category": "Message",
         "code": 100068
+    },
+    "Enable sound mode: stricter, runtime-safe type rules on top of 'strict'.": {
+        "category": "Message",
+        "code": 100069
+    },
+    "Sound mode: type '{0}' cannot be written to property '{1}' through a union type; the member property types are {2} and a write must satisfy all of them.": {
+        "category": "Error",
+        "code": 100070
+    },
+    "Sound mode: 'never' is not a valid type assertion target.": {
+        "category": "Error",
+        "code": 100071
+    },
+    "Sound mode: a catch clause variable cannot be annotated 'any'; use 'unknown' instead.": {
+        "category": "Error",
+        "code": 100072
+    },
+    "Sound mode: property '{0}' has conflicting types '{1}' and '{2}' in this object spread.": {
+        "category": "Error",
+        "code": 100073
     }
 }

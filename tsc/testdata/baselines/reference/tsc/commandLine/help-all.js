@@ -279,6 +279,11 @@ Raise an error when a function parameter isn't read.
 type: boolean
 default: false
 
+[94m--sound[39m
+Enable sound mode: stricter, runtime-safe type rules on top of 'strict'.
+type: boolean
+default: false
+
 [94m--stableTypeOrdering[39m
 Ensure types are ordered stably and deterministically across compilations.
 type: boolean

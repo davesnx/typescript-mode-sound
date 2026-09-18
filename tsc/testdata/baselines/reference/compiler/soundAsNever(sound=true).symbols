@@ -1,0 +1,49 @@
+//// [tests/cases/compiler/soundAsNever.ts] ////
+
+=== soundAsNever.ts ===
+// `never` is comparable to everything as a source, so `x as never` always type-checks today:
+// a four-character universal cast, shorter than `as unknown as T`. Sound mode bans it outright.
+function toNever(x: string) {
+>toNever : Symbol(toNever, Decl(soundAsNever.ts, 0, 0))
+>x : Symbol(x, Decl(soundAsNever.ts, 2, 17))
+
+    const n = x as never;
+>n : Symbol(n, Decl(soundAsNever.ts, 3, 9))
+>x : Symbol(x, Decl(soundAsNever.ts, 2, 17))
+
+    return n;
+>n : Symbol(n, Decl(soundAsNever.ts, 3, 9))
+}
+
+// The ordinary exhaustiveness-check idiom does not use `as never`, and stays accepted.
+function assertNever(x: never): never {
+>assertNever : Symbol(assertNever, Decl(soundAsNever.ts, 5, 1))
+>x : Symbol(x, Decl(soundAsNever.ts, 8, 21))
+
+    throw new Error(String(x));
+>Error : Symbol(Error, Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --), Decl(lib.es2022.error.d.ts, --, --))
+>String : Symbol(String, Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.core.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --) ... and 7 more)
+>x : Symbol(x, Decl(soundAsNever.ts, 8, 21))
+}
+type Status = "a" | "b";
+>Status : Symbol(Status, Decl(soundAsNever.ts, 10, 1))
+
+function handle(s: Status): number {
+>handle : Symbol(handle, Decl(soundAsNever.ts, 11, 24))
+>s : Symbol(s, Decl(soundAsNever.ts, 12, 16))
+>Status : Symbol(Status, Decl(soundAsNever.ts, 10, 1))
+
+    switch (s) {
+>s : Symbol(s, Decl(soundAsNever.ts, 12, 16))
+
+        case "a":
+            return 1;
+        case "b":
+            return 2;
+        default:
+            return assertNever(s);
+>assertNever : Symbol(assertNever, Decl(soundAsNever.ts, 5, 1))
+>s : Symbol(s, Decl(soundAsNever.ts, 12, 16))
+    }
+}
+

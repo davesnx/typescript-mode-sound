@@ -428,6 +428,8 @@ func parseCompilerOptions(key string, value any, allOptions *core.CompilerOption
 		allOptions.NoPropertyAccessFromIndexSignature = ParseTristate(value)
 	case "noUncheckedIndexedAccess":
 		allOptions.NoUncheckedIndexedAccess = ParseTristate(value)
+	case "sound":
+		allOptions.Sound = ParseTristate(value)
 	case "noEmitHelpers":
 		allOptions.NoEmitHelpers = ParseTristate(value)
 	case "noEmitOnError":

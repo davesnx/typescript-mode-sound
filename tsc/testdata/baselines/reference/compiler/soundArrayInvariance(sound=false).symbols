@@ -1,0 +1,69 @@
+//// [tests/cases/compiler/soundArrayInvariance.ts] ////
+
+=== soundArrayInvariance.ts ===
+class Animal {}
+>Animal : Symbol(Animal, Decl(soundArrayInvariance.ts, 0, 0))
+
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundArrayInvariance.ts, 0, 15))
+>Animal : Symbol(Animal, Decl(soundArrayInvariance.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundArrayInvariance.ts, 1, 26))
+}
+class Cat extends Animal {}
+>Cat : Symbol(Cat, Decl(soundArrayInvariance.ts, 3, 1))
+>Animal : Symbol(Animal, Decl(soundArrayInvariance.ts, 0, 0))
+
+// Mutable array covariance lets a write through a wider-typed parameter corrupt the narrower
+// array a caller still holds a reference to (study 01 §2.3): `Dog[]` must be invariant in
+// its element type, not covariant, once it can be written through.
+function fillWithCat(animals: Animal[]) {
+>fillWithCat : Symbol(fillWithCat, Decl(soundArrayInvariance.ts, 4, 27))
+>animals : Symbol(animals, Decl(soundArrayInvariance.ts, 9, 21))
+>Animal : Symbol(Animal, Decl(soundArrayInvariance.ts, 0, 0))
+
+    animals.push(new Cat());
+>animals.push : Symbol(Array.push, Decl(lib.es5.d.ts, --, --))
+>animals : Symbol(animals, Decl(soundArrayInvariance.ts, 9, 21))
+>push : Symbol(Array.push, Decl(lib.es5.d.ts, --, --))
+>Cat : Symbol(Cat, Decl(soundArrayInvariance.ts, 3, 1))
+}
+const dogs: Dog[] = [new Dog()];
+>dogs : Symbol(dogs, Decl(soundArrayInvariance.ts, 12, 5))
+>Dog : Symbol(Dog, Decl(soundArrayInvariance.ts, 0, 15))
+>Dog : Symbol(Dog, Decl(soundArrayInvariance.ts, 0, 15))
+
+fillWithCat(dogs);
+>fillWithCat : Symbol(fillWithCat, Decl(soundArrayInvariance.ts, 4, 27))
+>dogs : Symbol(dogs, Decl(soundArrayInvariance.ts, 12, 5))
+
+// A readonly view has no write position left to make unsound, so it stays covariant, exactly
+// as today.
+function readAll(animals: readonly Animal[]) {
+>readAll : Symbol(readAll, Decl(soundArrayInvariance.ts, 13, 18))
+>animals : Symbol(animals, Decl(soundArrayInvariance.ts, 17, 17))
+>Animal : Symbol(Animal, Decl(soundArrayInvariance.ts, 0, 0))
+
+    return animals.length;
+>animals.length : Symbol(ReadonlyArray.length, Decl(lib.es5.d.ts, --, --))
+>animals : Symbol(animals, Decl(soundArrayInvariance.ts, 17, 17))
+>length : Symbol(ReadonlyArray.length, Decl(lib.es5.d.ts, --, --))
+}
+readAll(dogs);
+>readAll : Symbol(readAll, Decl(soundArrayInvariance.ts, 13, 18))
+>dogs : Symbol(dogs, Decl(soundArrayInvariance.ts, 12, 5))
+
+// Same rule for a plain array binding, not just a class hierarchy.
+const s: string[] = ["a"];
+>s : Symbol(s, Decl(soundArrayInvariance.ts, 23, 5))
+
+const wide: (string | number)[] = s;
+>wide : Symbol(wide, Decl(soundArrayInvariance.ts, 24, 5))
+>s : Symbol(s, Decl(soundArrayInvariance.ts, 23, 5))
+
+// A freshly built array literal has no other live binding to protect: nothing else aliases it
+// yet, so widening it here is safe and this stays accepted under sound mode too.
+const xs: (string | number)[] = ["a"];
+>xs : Symbol(xs, Decl(soundArrayInvariance.ts, 28, 5))
+

@@ -1,0 +1,60 @@
+//// [tests/cases/compiler/soundAsNever.ts] ////
+
+=== soundAsNever.ts ===
+// `never` is comparable to everything as a source, so `x as never` always type-checks today:
+// a four-character universal cast, shorter than `as unknown as T`. Sound mode bans it outright.
+function toNever(x: string) {
+>toNever : (x: string) => never
+>x : string
+
+    const n = x as never;
+>n : never
+>x as never : never
+>x : string
+
+    return n;
+>n : never
+}
+
+// The ordinary exhaustiveness-check idiom does not use `as never`, and stays accepted.
+function assertNever(x: never): never {
+>assertNever : (x: never) => never
+>x : never
+
+    throw new Error(String(x));
+>new Error(String(x)) : Error
+>Error : ErrorConstructor
+>String(x) : string
+>String : StringConstructor
+>x : never
+}
+type Status = "a" | "b";
+>Status : Status
+
+function handle(s: Status): number {
+>handle : (s: Status) => number
+>s : Status
+
+    switch (s) {
+>s : Status
+
+        case "a":
+>"a" : "a"
+
+            return 1;
+>1 : 1
+
+        case "b":
+>"b" : "b"
+
+            return 2;
+>2 : 2
+
+        default:
+            return assertNever(s);
+>assertNever(s) : never
+>assertNever : (x: never) => never
+>s : never
+    }
+}
+

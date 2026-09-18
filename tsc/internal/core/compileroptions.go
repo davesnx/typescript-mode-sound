@@ -96,6 +96,7 @@ type CompilerOptions struct {
 	RootDir                                   string                                    `json:"rootDir,omitzero"`
 	RootDirs                                  []string                                  `json:"rootDirs,omitzero"`
 	SkipLibCheck                              Tristate                                  `json:"skipLibCheck,omitzero"`
+	Sound                                     Tristate                                  `json:"sound,omitzero"`
 	StableTypeOrdering                        Tristate                                  `json:"stableTypeOrdering,omitzero"`
 	Strict                                    Tristate                                  `json:"strict,omitzero"`
 	StrictBindCallApply                       Tristate                                  `json:"strictBindCallApply,omitzero"`
@@ -292,6 +293,10 @@ func (options *CompilerOptions) GetJSXTransformEnabled() bool {
 }
 
 func (options *CompilerOptions) GetStrictOptionValue(value Tristate) bool {
+	// Sound mode is stricter than strict: every strict-family option is on, even if set to false.
+	if options.Sound == TSTrue {
+		return true
+	}
 	if value != TSUnknown {
 		return value == TSTrue
 	}

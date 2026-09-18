@@ -4428,6 +4428,16 @@ var The_invalid_diagnostic_directive_is_in_supplemental_output_0_returned_by_the
 
 var Diagnostic_directive_0_returned_by_the_content_mapper_has_an_invalid_unusedExpectDirectiveIndex = &Message{code: 100068, category: CategoryMessage, key: "Diagnostic_directive_0_returned_by_the_content_mapper_has_an_invalid_unusedExpectDirectiveIndex_100068", text: "Diagnostic directive {0} returned by the content mapper has an invalid 'unusedExpectDirectiveIndex'."}
 
+var Enable_sound_mode_Colon_stricter_runtime_safe_type_rules_on_top_of_strict = &Message{code: 100069, category: CategoryMessage, key: "Enable_sound_mode_Colon_stricter_runtime_safe_type_rules_on_top_of_strict_100069", text: "Enable sound mode: stricter, runtime-safe type rules on top of 'strict'."}
+
+var Sound_mode_Colon_type_0_cannot_be_written_to_property_1_through_a_union_type_the_member_property_types_are_2_and_a_write_must_satisfy_all_of_them = &Message{code: 100070, category: CategoryError, key: "Sound_mode_Colon_type_0_cannot_be_written_to_property_1_through_a_union_type_the_member_property_typ_100070", text: "Sound mode: type '{0}' cannot be written to property '{1}' through a union type; the member property types are {2} and a write must satisfy all of them."}
+
+var Sound_mode_Colon_never_is_not_a_valid_type_assertion_target = &Message{code: 100071, category: CategoryError, key: "Sound_mode_Colon_never_is_not_a_valid_type_assertion_target_100071", text: "Sound mode: 'never' is not a valid type assertion target."}
+
+var Sound_mode_Colon_a_catch_clause_variable_cannot_be_annotated_any_use_unknown_instead = &Message{code: 100072, category: CategoryError, key: "Sound_mode_Colon_a_catch_clause_variable_cannot_be_annotated_any_use_unknown_instead_100072", text: "Sound mode: a catch clause variable cannot be annotated 'any'; use 'unknown' instead."}
+
+var Sound_mode_Colon_property_0_has_conflicting_types_1_and_2_in_this_object_spread = &Message{code: 100073, category: CategoryError, key: "Sound_mode_Colon_property_0_has_conflicting_types_1_and_2_in_this_object_spread_100073", text: "Sound mode: property '{0}' has conflicting types '{1}' and '{2}' in this object spread."}
+
 func keyToMessage(key Key) *Message {
 	switch key {
 	case "Unterminated_string_literal_1002":
@@ -8856,6 +8866,16 @@ func keyToMessage(key Key) *Message {
 		return The_invalid_diagnostic_directive_is_in_supplemental_output_0_returned_by_the_content_mapper
 	case "Diagnostic_directive_0_returned_by_the_content_mapper_has_an_invalid_unusedExpectDirectiveIndex_100068":
 		return Diagnostic_directive_0_returned_by_the_content_mapper_has_an_invalid_unusedExpectDirectiveIndex
+	case "Enable_sound_mode_Colon_stricter_runtime_safe_type_rules_on_top_of_strict_100069":
+		return Enable_sound_mode_Colon_stricter_runtime_safe_type_rules_on_top_of_strict
+	case "Sound_mode_Colon_type_0_cannot_be_written_to_property_1_through_a_union_type_the_member_property_typ_100070":
+		return Sound_mode_Colon_type_0_cannot_be_written_to_property_1_through_a_union_type_the_member_property_types_are_2_and_a_write_must_satisfy_all_of_them
+	case "Sound_mode_Colon_never_is_not_a_valid_type_assertion_target_100071":
+		return Sound_mode_Colon_never_is_not_a_valid_type_assertion_target
+	case "Sound_mode_Colon_a_catch_clause_variable_cannot_be_annotated_any_use_unknown_instead_100072":
+		return Sound_mode_Colon_a_catch_clause_variable_cannot_be_annotated_any_use_unknown_instead
+	case "Sound_mode_Colon_property_0_has_conflicting_types_1_and_2_in_this_object_spread_100073":
+		return Sound_mode_Colon_property_0_has_conflicting_types_1_and_2_in_this_object_spread
 	default:
 		return nil
 	}

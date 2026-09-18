@@ -188,6 +188,8 @@ type ValueSymbolLinks struct {
 	nameType                     *Type
 	containingType               *Type // Mapped type for mapped type property, containing union or intersection type for synthetic property
 	functionOrConstructorChecked bool
+	soundIntersectWrite          bool    // Sound mode: writeType is the intersection of a union's member property types (#33911)
+	soundIntersectWriteTypes     []*Type // The distinct member property types themselves, for the 100070 diagnostic
 }
 
 // Additional links for mapped symbols

@@ -1,0 +1,76 @@
+//// [tests/cases/compiler/soundArrayInvariance.ts] ////
+
+=== soundArrayInvariance.ts ===
+class Animal {}
+>Animal : Animal
+
+class Dog extends Animal {
+>Dog : Dog
+>Animal : Animal
+
+    bark(): void {}
+>bark : () => void
+}
+class Cat extends Animal {}
+>Cat : Cat
+>Animal : Animal
+
+// Mutable array covariance lets a write through a wider-typed parameter corrupt the narrower
+// array a caller still holds a reference to (study 01 §2.3): `Dog[]` must be invariant in
+// its element type, not covariant, once it can be written through.
+function fillWithCat(animals: Animal[]) {
+>fillWithCat : (animals: Animal[]) => void
+>animals : Animal[]
+
+    animals.push(new Cat());
+>animals.push(new Cat()) : number
+>animals.push : (...items: Animal[]) => number
+>animals : Animal[]
+>push : (...items: Animal[]) => number
+>new Cat() : Cat
+>Cat : typeof Cat
+}
+const dogs: Dog[] = [new Dog()];
+>dogs : Dog[]
+>[new Dog()] : Dog[]
+>new Dog() : Dog
+>Dog : typeof Dog
+
+fillWithCat(dogs);
+>fillWithCat(dogs) : void
+>fillWithCat : (animals: Animal[]) => void
+>dogs : Dog[]
+
+// A readonly view has no write position left to make unsound, so it stays covariant, exactly
+// as today.
+function readAll(animals: readonly Animal[]) {
+>readAll : (animals: readonly Animal[]) => number
+>animals : readonly Animal[]
+
+    return animals.length;
+>animals.length : number
+>animals : readonly Animal[]
+>length : number
+}
+readAll(dogs);
+>readAll(dogs) : number
+>readAll : (animals: readonly Animal[]) => number
+>dogs : Dog[]
+
+// Same rule for a plain array binding, not just a class hierarchy.
+const s: string[] = ["a"];
+>s : string[]
+>["a"] : string[]
+>"a" : "a"
+
+const wide: (string | number)[] = s;
+>wide : (string | number)[]
+>s : string[]
+
+// A freshly built array literal has no other live binding to protect: nothing else aliases it
+// yet, so widening it here is safe and this stays accepted under sound mode too.
+const xs: (string | number)[] = ["a"];
+>xs : (string | number)[]
+>["a"] : string[]
+>"a" : "a"
+

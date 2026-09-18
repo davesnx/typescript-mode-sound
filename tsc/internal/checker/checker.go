@@ -616,6 +616,7 @@ type Checker struct {
 	noImplicitThis                              bool
 	useUnknownInCatchVariables                  bool
 	exactOptionalPropertyTypes                  bool
+	sound                                       bool
 	canCollectSymbolAliasAccessibilityData      bool
 	wasCanceled                                 bool
 	arrayVariances                              []VarianceFlags
@@ -933,6 +934,12 @@ func NewChecker(program Program, tracer *Tracer) (*Checker, *sync.Mutex) {
 	c.noImplicitThis = c.compilerOptions.GetStrictOptionValue(c.compilerOptions.NoImplicitThis)
 	c.useUnknownInCatchVariables = c.compilerOptions.GetStrictOptionValue(c.compilerOptions.UseUnknownInCatchVariables)
 	c.exactOptionalPropertyTypes = c.compilerOptions.ExactOptionalPropertyTypes == core.TSTrue
+	// The strict family is forced on by GetStrictOptionValue when sound is set; only
+	// exactOptionalPropertyTypes is outside that family and is forced here.
+	c.sound = c.compilerOptions.Sound.IsTrue()
+	if c.sound {
+		c.exactOptionalPropertyTypes = true
+	}
 	c.canCollectSymbolAliasAccessibilityData = c.compilerOptions.VerbatimModuleSyntax.IsFalseOrUnknown()
 	c.arrayVariances = []VarianceFlags{VarianceFlagsCovariant}
 	c.globals = make(ast.SymbolTable, countGlobalSymbols(c.files))
@@ -4276,6 +4283,11 @@ func (c *Checker) checkCatchClause(node *ast.Node) {
 			t := c.getTypeFromTypeNode(typeNode)
 			if t != nil && t.flags&TypeFlagsAnyOrUnknown == 0 {
 				c.grammarErrorOnFirstToken(typeNode, diagnostics.Catch_clause_variable_type_annotation_must_be_any_or_unknown_if_specified)
+			} else if c.sound && t != nil && t.flags&TypeFlagsAny != 0 {
+				// `--strict` already makes a bare `catch (e)` `unknown` via
+				// useUnknownInCatchVariables; only an explicit `: any` annotation still gets
+				// through. Sound mode closes that, since `any` defeats every other gate.
+				c.error(typeNode, diagnostics.Sound_mode_Colon_a_catch_clause_variable_cannot_be_annotated_any_use_unknown_instead)
 			}
 		} else if declaration.Initializer() != nil {
 			c.grammarErrorOnFirstToken(declaration.Initializer(), diagnostics.Catch_clause_variable_cannot_have_an_initializer)
@@ -12503,12 +12515,19 @@ func (c *Checker) checkAssertionDeferred(node *ast.Node) {
 	exprType := c.getRegularTypeOfObjectLiteral(c.getBaseTypeOfLiteralType(c.assertionLinks.Get(node).exprType))
 	targetType := c.getTypeFromTypeNode(typeNode)
 	if !c.isErrorType(targetType) {
+		errNode := node
+		if typeNode.Flags&ast.NodeFlagsReparsed != 0 {
+			errNode = typeNode
+		}
+		// `never` is comparable to everything as a source (relater.go's comparable relation),
+		// so `x as never` always type-checks today for any x: a four-character universal cast,
+		// shorter than `as unknown as T`. Sound mode bans it outright (study 02 §1.2, §4.4).
+		if c.sound && targetType.flags&TypeFlagsNever != 0 {
+			c.error(errNode, diagnostics.Sound_mode_Colon_never_is_not_a_valid_type_assertion_target)
+			return
+		}
 		widenedType := c.getWidenedType(exprType)
 		if !c.isTypeComparableTo(targetType, widenedType) {
-			errNode := node
-			if typeNode.Flags&ast.NodeFlagsReparsed != 0 {
-				errNode = typeNode
-			}
 			c.checkTypeComparableTo(exprType, targetType, errNode, diagnostics.Conversion_of_type_0_to_type_1_may_be_a_mistake_because_neither_type_sufficiently_overlaps_with_the_other_If_this_was_intentional_convert_the_expression_to_unknown_first)
 		}
 	}
@@ -12945,6 +12964,21 @@ func (c *Checker) getBaseTypesIfUnrelated(leftType *Type, rightType *Type, isRel
 	return effectiveLeft, effectiveRight
 }
 
+// formatSoundIntersectWriteTypes renders a union-write property's distinct member property
+// types for the 100070 diagnostic, e.g. "'string', 'number'".
+func (c *Checker) formatSoundIntersectWriteTypes(types []*Type) string {
+	seen := make(map[string]bool, len(types))
+	parts := make([]string, 0, len(types))
+	for _, t := range types {
+		s := c.TypeToString(t)
+		if !seen[s] {
+			seen[s] = true
+			parts = append(parts, "'"+s+"'")
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
 func (c *Checker) checkAssignmentOperator(left *ast.Node, operator ast.Kind, right *ast.Node, leftType *Type, rightType *Type) {
 	if ast.IsAssignmentOperator(operator) {
 		// We ignore assignments of undefined to CommonJS exports when there are multiple assignment declarations
@@ -12958,6 +12992,18 @@ func (c *Checker) checkAssignmentOperator(left *ast.Node, operator ast.Kind, rig
 			leftType = c.checkPropertyAccessExpression(left, CheckModeNormal, true /*writeOnly*/)
 		}
 		if c.checkReferenceExpression(left, diagnostics.The_left_hand_side_of_an_assignment_expression_must_be_a_variable_or_a_property_access, diagnostics.The_left_hand_side_of_an_assignment_expression_may_not_be_an_optional_property_access) {
+			if c.sound && ast.IsPropertyAccessExpression(left) {
+				if prop := c.symbolNodeLinks.Get(left).resolvedSymbol; prop != nil {
+					if links := c.valueSymbolLinks.Get(prop); links.soundIntersectWrite && !c.isTypeAssignableTo(rightType, leftType) {
+						// The write type came from sound mode's union-write intersection (#33911).
+						// A plain intersection of unrelated member property types collapses to
+						// `never`, so name the member types themselves instead of reporting the
+						// confusing "not assignable to 'never'".
+						c.error(left, diagnostics.Sound_mode_Colon_type_0_cannot_be_written_to_property_1_through_a_union_type_the_member_property_types_are_2_and_a_write_must_satisfy_all_of_them, c.TypeToString(rightType), left.Name().Text(), c.formatSoundIntersectWriteTypes(links.soundIntersectWriteTypes))
+						return
+					}
+				}
+			}
 			var headMessage *diagnostics.Message
 			if c.exactOptionalPropertyTypes && ast.IsPropertyAccessExpression(left) && c.maybeTypeOfKind(rightType, TypeFlagsUndefined) {
 				target := c.getTypeOfPropertyOfType(c.getTypeOfExpression(left.Expression()), left.Name().Text())
@@ -13484,6 +13530,9 @@ func (c *Checker) checkObjectLiteral(node *ast.Node, checkMode CheckMode) *Type 
 				if allPropertiesTable != nil {
 					c.checkSpreadPropOverrides(mergedType, allPropertiesTable, memberDecl)
 				}
+				if c.sound {
+					c.checkSoundSpreadConflicts(spread, mergedType, memberDecl)
+				}
 				offset = len(propertiesArray)
 				if c.isErrorType(spread) {
 					continue
@@ -13580,6 +13629,32 @@ func (c *Checker) checkSpreadPropOverrides(t *Type, props ast.SymbolTable, sprea
 	}
 }
 
+// checkSoundSpreadConflicts reports 100073 when two spread operands (not a literal property
+// and a spread, which checkSpreadPropOverrides above already covers as TS2783) share a
+// required key whose types are unrelated by assignability in either direction. The concrete
+// spread algorithm already lets the later operand's type win silently for such a key (study 03
+// rule 1); sound mode surfaces what was previously a silent overwrite with no diagnostic at all
+// (study 03 rule 8).
+func (c *Checker) checkSoundSpreadConflicts(spreadSoFar *Type, next *Type, node *ast.Node) {
+	if spreadSoFar == nil || spreadSoFar == c.emptyObjectType || c.isErrorType(spreadSoFar) || c.isErrorType(next) {
+		return
+	}
+	for _, nextProp := range c.getPropertiesOfType(next) {
+		if nextProp.Flags&ast.SymbolFlagsOptional != 0 || !c.isSpreadableProperty(nextProp) {
+			continue
+		}
+		prevProp := c.getPropertyOfType(spreadSoFar, nextProp.Name)
+		if prevProp == nil || prevProp.Flags&ast.SymbolFlagsOptional != 0 || !c.isSpreadableProperty(prevProp) {
+			continue
+		}
+		prevType := c.getTypeOfSymbol(prevProp)
+		nextType := c.getTypeOfSymbol(nextProp)
+		if !c.isTypeAssignableTo(nextType, prevType) && !c.isTypeAssignableTo(prevType, nextType) {
+			c.error(node, diagnostics.Sound_mode_Colon_property_0_has_conflicting_types_1_and_2_in_this_object_spread, nextProp.Name, c.TypeToString(prevType), c.TypeToString(nextType))
+		}
+	}
+}
+
 /**
  * Since the source of spread types are object literals, which are not binary,
  * this function should be called in a left folding style, with left = previous result of getSpreadType
@@ -13634,6 +13709,9 @@ func (c *Checker) getSpreadType(left *Type, right *Type, symbol *ast.Symbol, obj
 				newTypes[len(newTypes)-1] = c.getSpreadType(lastLeft, right, symbol, objectFlags, readonly)
 				return c.getIntersectionType(newTypes)
 			}
+		}
+		if c.sound {
+			return c.getSoundGenericSpreadType(left, right)
 		}
 		return c.getIntersectionType([]*Type{left, right})
 	}
@@ -13693,6 +13771,23 @@ func (c *Checker) getSpreadType(left *Type, right *Type, symbol *ast.Symbol, obj
 	spread := c.newAnonymousType(symbol, members, nil, nil, spreadIndexInfos)
 	spread.objectFlags |= ObjectFlagsObjectLiteral | ObjectFlagsContainsObjectOrArrayLiteral | ObjectFlagsContainsSpread | objectFlags
 	return spread
+}
+
+// getSoundGenericSpreadType computes a generic spread's result the same way getRestType
+// already computes its own generic case (checker.go:18191, `Omit<source, omitKeyType>`):
+// `Omit<L, keyof R> & R`. A bare intersection `L & R` is always assignable back to L no
+// matter what R overwrites, which is exactly how #28234/#50559 let a conflicting key become
+// an inhabited `never` with no diagnostic; Omit removes L's own claim to every key R redeclares
+// before intersecting, so a caller relying on L's original property type for such a key is
+// rejected instead. (The concrete, non-generic path already gets this right per-property, and
+// is unchanged; this only affects a spread with at least one generic operand.)
+func (c *Checker) getSoundGenericSpreadType(left *Type, right *Type) *Type {
+	omitTypeAlias := c.getGlobalOmitSymbol()
+	if omitTypeAlias == nil {
+		return c.getIntersectionType([]*Type{left, right})
+	}
+	omitted := c.getTypeAliasInstantiation(omitTypeAlias, []*Type{left, c.getIndexType(right)}, nil)
+	return c.getIntersectionType([]*Type{omitted, right})
 }
 
 func (c *Checker) getIndexInfoWithReadonly(info *IndexInfo, readonly bool) *IndexInfo {
@@ -14062,6 +14157,29 @@ func (c *Checker) isReadonlyAssignmentDeclaration(node *ast.Node) bool {
 		return true
 	}
 	return c.getTypeOfPropertyOfType(propertyDescriptorType, "set") == nil
+}
+
+// soundGateApplies reports whether a sound-mode gate should tighten checking against decl.
+// A gate stays inert unless c.sound is on and decl's source file is not a declaration
+// (.d.ts) file: the bundled lib and every ambient/third-party declaration file are a trust
+// boundary, so consuming them keeps today's rules on both sides (sound-plan-v2.md §A
+// decision 1). Every gate consults this with the declaration of the relation's target side
+// (the type being assigned to, the interface being extended, the parameter being called).
+func (c *Checker) soundGateApplies(decl *ast.Node) bool {
+	return c.sound && decl != nil && !ast.GetSourceFileOfNode(decl).IsDeclarationFile
+}
+
+// soundGateAppliesToSymbol is soundGateApplies for a target symbol rather than a specific
+// declaration node, using the symbol's own value declaration (or its first declaration).
+func (c *Checker) soundGateAppliesToSymbol(target *ast.Symbol) bool {
+	if target == nil {
+		return false
+	}
+	decl := target.ValueDeclaration
+	if decl == nil && len(target.Declarations) != 0 {
+		decl = target.Declarations[0]
+	}
+	return c.soundGateApplies(decl)
 }
 
 func (c *Checker) isReadonlySymbol(symbol *ast.Symbol) bool {
@@ -16718,7 +16836,7 @@ func (c *Checker) getWriteTypeOfSymbolWithDeferredType(symbol *ast.Symbol) *Type
 	if links.writeType == nil {
 		deferred := c.deferredSymbolLinks.Get(symbol)
 		if len(deferred.writeConstituents) != 0 {
-			if deferred.parent.flags&TypeFlagsUnion != 0 {
+			if deferred.parent.flags&TypeFlagsUnion != 0 && !links.soundIntersectWrite {
 				links.writeType = c.getUnionType(deferred.writeConstituents)
 			} else {
 				links.writeType = c.getIntersectionType(deferred.writeConstituents)
@@ -21935,6 +22053,11 @@ func (c *Checker) createUnionOrIntersectionProperty(containingType *Type, name s
 	var writeTypes []*Type
 	var firstValueDeclaration *ast.Node
 	var hasNonUniformValueDeclaration bool
+	// Sound mode (#33911): a write through a union-typed reference must satisfy every member,
+	// not just the one the union's read type happens to widen to. Scoped to a union whose
+	// every member property is declared in sound-compiled source (soundGateAppliesToSymbol);
+	// a member declared in a .d.ts keeps today's rule (§A trust boundary).
+	soundUnionWrite := c.sound && isUnion
 	for prop := range propSet.Values() {
 		if firstValueDeclaration == nil {
 			firstValueDeclaration = prop.ValueDeclaration
@@ -21948,6 +22071,9 @@ func (c *Checker) createUnionOrIntersectionProperty(containingType *Type, name s
 		if firstType == nil {
 			firstType = t
 			nameType = c.valueSymbolLinks.Get(prop).nameType
+		}
+		if soundUnionWrite && !c.soundGateAppliesToSymbol(prop) {
+			soundUnionWrite = false
 		}
 		writeType := c.getWriteTypeOfSymbol(prop)
 		if writeTypes != nil || writeType != t {
@@ -21967,6 +22093,19 @@ func (c *Checker) createUnionOrIntersectionProperty(containingType *Type, name s
 		}
 		propTypes = append(propTypes, t)
 	}
+	if writeTypes == nil && soundUnionWrite {
+		// Force every member's read type into the write set so the write type is computed as
+		// their intersection below, even when no member is a set-accessor with its own
+		// distinct write type (the ordinary reason writeTypes is non-nil).
+		writeTypes = slices.Clone(propTypes)
+	}
+	var soundMemberTypes []*Type
+	if soundUnionWrite {
+		// Snapshot the per-member property types themselves (not their intersection, which
+		// collapses to `never` for a genuine conflict and reports nothing useful) so the 100070
+		// diagnostic can name them individually.
+		soundMemberTypes = slices.Clone(propTypes)
+	}
 	propTypes = append(propTypes, indexTypes...)
 	result := c.newSymbolEx(propFlags|optionalFlag, name, checkFlags|syntheticFlag)
 	result.Declarations = declarations
@@ -21978,6 +22117,8 @@ func (c *Checker) createUnionOrIntersectionProperty(containingType *Type, name s
 	links := c.valueSymbolLinks.Get(result)
 	links.containingType = containingType
 	links.nameType = nameType
+	links.soundIntersectWrite = soundUnionWrite
+	links.soundIntersectWriteTypes = soundMemberTypes
 	if len(propTypes) > 2 {
 		// When `propTypes` has the potential to explode in size when normalized, defer normalization until absolutely needed
 		result.CheckFlags |= ast.CheckFlagsDeferredType
@@ -21993,7 +22134,7 @@ func (c *Checker) createUnionOrIntersectionProperty(containingType *Type, name s
 		links.resolvedType = c.getIntersectionType(propTypes)
 	}
 	if writeTypes != nil {
-		if isUnion {
+		if isUnion && !soundUnionWrite {
 			links.writeType = c.getUnionType(writeTypes)
 		} else {
 			links.writeType = c.getIntersectionType(writeTypes)
