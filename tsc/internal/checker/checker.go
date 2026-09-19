@@ -4305,7 +4305,7 @@ func (c *Checker) checkCatchClause(node *ast.Node) {
 			t := c.getTypeFromTypeNode(typeNode)
 			if t != nil && t.flags&TypeFlagsAnyOrUnknown == 0 {
 				c.grammarErrorOnFirstToken(typeNode, diagnostics.Catch_clause_variable_type_annotation_must_be_any_or_unknown_if_specified)
-			} else if c.sound && t != nil && t.flags&TypeFlagsAny != 0 {
+			} else if c.sound && !ast.IsInJSFile(typeNode) && t != nil && t.flags&TypeFlagsAny != 0 {
 				// `--strict` already makes a bare `catch (e)` `unknown` via
 				// useUnknownInCatchVariables; only an explicit `: any` annotation still gets
 				// through. Sound mode closes that, since `any` defeats every other gate.
@@ -12553,7 +12553,7 @@ func (c *Checker) checkAssertionDeferred(node *ast.Node) {
 		// `never` is comparable to everything as a source (relater.go's comparable relation),
 		// so `x as never` always type-checks today for any x: a four-character universal cast,
 		// shorter than `as unknown as T`. Sound mode bans it outright (study 02 §1.2, §4.4).
-		if c.sound && targetType.flags&TypeFlagsNever != 0 {
+		if c.sound && !ast.IsInJSFile(errNode) && targetType.flags&TypeFlagsNever != 0 {
 			c.error(errNode, diagnostics.Sound_mode_Colon_never_is_not_a_valid_type_assertion_target)
 			return
 		}
@@ -13025,7 +13025,7 @@ func (c *Checker) checkAssignmentOperator(left *ast.Node, operator ast.Kind, rig
 		if c.checkReferenceExpression(left, diagnostics.The_left_hand_side_of_an_assignment_expression_must_be_a_variable_or_a_property_access, diagnostics.The_left_hand_side_of_an_assignment_expression_may_not_be_an_optional_property_access) {
 			if c.sound && ast.IsPropertyAccessExpression(left) {
 				if prop := c.symbolNodeLinks.Get(left).resolvedSymbol; prop != nil {
-					if links := c.valueSymbolLinks.Get(prop); links.soundIntersectWrite && !c.isTypeAssignableTo(rightType, leftType) {
+					if links := c.valueSymbolLinks.Get(prop); links.soundIntersectWrite && !ast.IsInJSFile(left) && !c.isTypeAssignableTo(rightType, leftType) {
 						// The write type came from sound mode's union-write intersection (#33911).
 						// A plain intersection of unrelated member property types collapses to
 						// `never`, so name the member types themselves instead of reporting the
@@ -13561,7 +13561,7 @@ func (c *Checker) checkObjectLiteral(node *ast.Node, checkMode CheckMode) *Type 
 				if allPropertiesTable != nil {
 					c.checkSpreadPropOverrides(mergedType, allPropertiesTable, memberDecl)
 				}
-				if c.sound {
+				if c.sound && !ast.IsInJSFile(memberDecl) {
 					c.checkSoundSpreadConflicts(spread, mergedType, memberDecl)
 				}
 				offset = len(propertiesArray)

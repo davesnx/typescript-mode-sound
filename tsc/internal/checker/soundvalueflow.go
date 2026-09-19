@@ -28,6 +28,23 @@ import (
 // Classification questions, declaration conformance and variance measurement keep the
 // ordinary relation throughout.
 
+// The inferred tier. A `.js` or `.jsx` file under checkJs gets its types from JSDoc comments
+// and from inference, never from annotation syntax a checker verified, so the sound gates do
+// not apply to the code inside it: a comment a human wrote for documentation is not a
+// declaration, and holding it to the sound rules produces noise rather than findings.
+//
+// Its declarations are still consumed as checked from the outside, so a TypeScript site
+// writing into a JSDoc-annotated target is governed exactly as it would be for a TypeScript
+// declaration. Only the site moves the boundary, never the target.
+//
+// This is a site choice, not something the relater reads. Every value-flow site already
+// chooses its relation before asking anything, so choosing the ordinary relation for a
+// JavaScript site keeps the relater a pure function of the relation and the two types, and
+// keeps the choice a pure function of the site node and the target declaration.
+func (c *Checker) vfSiteIsInferredTier(site *ast.Node) bool {
+	return site != nil && ast.IsInJSFile(site)
+}
+
 // vfRelation is the relation for one value-flow site, chosen from the target's declaration.
 func (c *Checker) vfRelation(targetDecl *ast.Node) *Relation {
 	if c.sound && c.soundGateApplies(targetDecl) {
@@ -52,7 +69,7 @@ func (c *Checker) vfRelationSym(target *ast.Symbol) *Relation {
 // vfRelationForWriteTarget is vfRelationSym for an assignment's left-hand side, which the
 // caller holds as an expression rather than as a symbol.
 func (c *Checker) vfRelationForWriteTarget(left *ast.Node) *Relation {
-	if !c.sound {
+	if !c.sound || c.vfSiteIsInferredTier(left) {
 		return c.assignableRelation
 	}
 	if sym := c.symbolNodeLinks.Get(left).resolvedSymbol; sym != nil {
@@ -67,11 +84,20 @@ func (c *Checker) vfRelationForWriteTarget(left *ast.Node) *Relation {
 // relation. A value-flow site calls one of these with the target declaration in hand; every
 // classification and declaration-conformance site keeps calling the plain form.
 func (c *Checker) checkTypeAssignableToVF(source *Type, target *Type, errorNode *ast.Node, headMessage *diagnostics.Message, targetDecl *ast.Node) bool {
-	return c.checkTypeRelatedToEx(source, target, c.vfRelation(targetDecl), errorNode, headMessage, nil)
+	return c.checkTypeRelatedToEx(source, target, c.vfRelationAt(errorNode, targetDecl), errorNode, headMessage, nil)
+}
+
+// vfRelationAt is vfRelation with the inferred tier applied: a site in a JavaScript file asks
+// the ordinary relation whatever the target is.
+func (c *Checker) vfRelationAt(site *ast.Node, targetDecl *ast.Node) *Relation {
+	if c.vfSiteIsInferredTier(site) {
+		return c.assignableRelation
+	}
+	return c.vfRelation(targetDecl)
 }
 
 func (c *Checker) checkTypeAssignableToElabVF(source *Type, target *Type, errorNode *ast.Node, expr *ast.Node, headMessage *diagnostics.Message, targetDecl *ast.Node) bool {
-	return c.checkTypeRelatedToAndOptionallyElaborate(source, target, c.vfRelation(targetDecl), errorNode, expr, headMessage, nil)
+	return c.checkTypeRelatedToAndOptionallyElaborate(source, target, c.vfRelationAt(errorNode, targetDecl), errorNode, expr, headMessage, nil)
 }
 
 func (c *Checker) checkTypeAssignableToElabVFRel(source *Type, target *Type, errorNode *ast.Node, expr *ast.Node, headMessage *diagnostics.Message, relation *Relation) bool {
@@ -99,7 +125,7 @@ func (r *Relater) soundVFGate() bool {
 // failed the ordinary relation, so without this pass the value-flow relation would never
 // reach an argument site at all.
 func (c *Checker) soundRecheckCall(node *ast.Node, args []*ast.Node, signature *Signature) {
-	if !c.sound || signature == nil || !c.soundGateApplies(signature.declaration) {
+	if !c.sound || signature == nil || c.vfSiteIsInferredTier(node) || !c.soundGateApplies(signature.declaration) {
 		return
 	}
 	var diags []*ast.Diagnostic

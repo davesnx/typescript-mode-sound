@@ -1,0 +1,98 @@
+//// [tests/cases/compiler/soundInferredTierJs.ts] ////
+
+=== shapes.ts ===
+export class Animal {
+>Animal : Animal
+
+    private brand: void = undefined;
+>brand : void
+>undefined : undefined
+}
+export class Dog extends Animal {
+>Dog : Dog
+>Animal : Animal
+
+    bark(): void {}
+>bark : () => void
+}
+export interface AnimalHolder {
+    pet: Animal;
+>pet : Animal
+}
+export declare function tsTake(animals: Animal[]): void;
+>tsTake : (animals: Animal[]) => void
+>animals : Animal[]
+
+=== lib.js ===
+/** @typedef {import("./shapes").Animal} Animal */
+/** @typedef {import("./shapes").Dog} Dog */
+
+/**
+ * @param {Animal[]} animals
+ * @returns {void}
+ */
+export function jsTake(animals) {}
+>jsTake : (animals: Animal[]) => void
+>animals : import("./shapes").Animal[]
+
+/**
+ * Inside the JavaScript file the gates do not apply: this write is accepted even though the
+ * target is a JSDoc-annotated array of the wider type.
+ * @param {Dog[]} dogs
+ * @param {{pet: Dog}} dogHolder
+ * @returns {void}
+ */
+export function insideJs(dogs, dogHolder) {
+>insideJs : (dogs: Dog[], dogHolder: { pet: Dog; }) => void
+>dogs : import("./shapes").Dog[]
+>dogHolder : { pet: Dog; }
+
+    jsTake(dogs);
+>jsTake(dogs) : void
+>jsTake : (animals: Animal[]) => void
+>dogs : import("./shapes").Dog[]
+
+    /** @type {import("./shapes").AnimalHolder} */
+    const holder = dogHolder;
+>holder : import("./shapes").AnimalHolder
+>dogHolder : { pet: Dog; }
+
+    // The site is JavaScript, so writing into a TypeScript-declared target is accepted too.
+    tsTakeRef(dogs);
+>tsTakeRef(dogs) : void
+>tsTakeRef : (animals: Animal[]) => void
+>dogs : import("./shapes").Dog[]
+}
+
+/** @param {Animal[]} animals */
+function tsTakeRef(animals) {}
+>tsTakeRef : (animals: Animal[]) => void
+>animals : import("./shapes").Animal[]
+
+=== main.ts ===
+import { Dog, AnimalHolder } from "./shapes";
+>Dog : typeof Dog
+>AnimalHolder : any
+
+import { jsTake } from "./lib";
+>jsTake : (animals: import("./lib").Animal[]) => void
+
+declare const dogs: Dog[];
+>dogs : Dog[]
+
+declare const dogHolder: { pet: Dog };
+>dogHolder : { pet: Dog; }
+>pet : Dog
+
+// Rejected: a TypeScript site writing into the JavaScript function's JSDoc-annotated
+// parameter. The declaration is consumed as checked from the outside.
+jsTake(dogs);
+>jsTake(dogs) : void
+>jsTake : (animals: import("./lib").Animal[]) => void
+>dogs : Dog[]
+
+// Rejected: an ordinary TypeScript target, for contrast.
+const holder: AnimalHolder = dogHolder;
+>holder : AnimalHolder
+>dogHolder : { pet: Dog; }
+

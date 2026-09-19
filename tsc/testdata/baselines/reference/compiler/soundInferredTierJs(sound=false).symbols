@@ -1,0 +1,102 @@
+//// [tests/cases/compiler/soundInferredTierJs.ts] ////
+
+=== shapes.ts ===
+export class Animal {
+>Animal : Symbol(Animal, Decl(shapes.ts, 0, 0))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(shapes.ts, 0, 21))
+>undefined : Symbol(undefined)
+}
+export class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(shapes.ts, 2, 1))
+>Animal : Symbol(Animal, Decl(shapes.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(shapes.ts, 3, 33))
+}
+export interface AnimalHolder {
+>AnimalHolder : Symbol(AnimalHolder, Decl(shapes.ts, 5, 1))
+
+    pet: Animal;
+>pet : Symbol(AnimalHolder.pet, Decl(shapes.ts, 6, 31))
+>Animal : Symbol(Animal, Decl(shapes.ts, 0, 0))
+}
+export declare function tsTake(animals: Animal[]): void;
+>tsTake : Symbol(tsTake, Decl(shapes.ts, 8, 1))
+>animals : Symbol(animals, Decl(shapes.ts, 9, 31))
+>Animal : Symbol(Animal, Decl(shapes.ts, 0, 0))
+
+=== lib.js ===
+/** @typedef {import("./shapes").Animal} Animal */
+/** @typedef {import("./shapes").Dog} Dog */
+
+/**
+ * @param {Animal[]} animals
+ * @returns {void}
+ */
+export function jsTake(animals) {}
+>jsTake : Symbol(jsTake, Decl(lib.js, 0, 0))
+>animals : Symbol(animals, Decl(lib.js, 7, 23))
+
+/**
+ * Inside the JavaScript file the gates do not apply: this write is accepted even though the
+ * target is a JSDoc-annotated array of the wider type.
+ * @param {Dog[]} dogs
+ * @param {{pet: Dog}} dogHolder
+ * @returns {void}
+ */
+export function insideJs(dogs, dogHolder) {
+>insideJs : Symbol(insideJs, Decl(lib.js, 7, 34))
+>dogs : Symbol(dogs, Decl(lib.js, 16, 25))
+>dogHolder : Symbol(dogHolder, Decl(lib.js, 16, 30))
+
+    jsTake(dogs);
+>jsTake : Symbol(jsTake, Decl(lib.js, 0, 0))
+>dogs : Symbol(dogs, Decl(lib.js, 16, 25))
+
+    /** @type {import("./shapes").AnimalHolder} */
+    const holder = dogHolder;
+>holder : Symbol(holder, Decl(lib.js, 19, 9))
+>dogHolder : Symbol(dogHolder, Decl(lib.js, 16, 30))
+
+    // The site is JavaScript, so writing into a TypeScript-declared target is accepted too.
+    tsTakeRef(dogs);
+>tsTakeRef : Symbol(tsTakeRef, Decl(lib.js, 22, 1))
+>dogs : Symbol(dogs, Decl(lib.js, 16, 25))
+}
+
+/** @param {Animal[]} animals */
+function tsTakeRef(animals) {}
+>tsTakeRef : Symbol(tsTakeRef, Decl(lib.js, 22, 1))
+>animals : Symbol(animals, Decl(lib.js, 25, 19))
+
+=== main.ts ===
+import { Dog, AnimalHolder } from "./shapes";
+>Dog : Symbol(Dog, Decl(main.ts, 0, 8))
+>AnimalHolder : Symbol(AnimalHolder, Decl(main.ts, 0, 13))
+
+import { jsTake } from "./lib";
+>jsTake : Symbol(jsTake, Decl(main.ts, 1, 8))
+
+declare const dogs: Dog[];
+>dogs : Symbol(dogs, Decl(main.ts, 3, 13))
+>Dog : Symbol(Dog, Decl(main.ts, 0, 8))
+
+declare const dogHolder: { pet: Dog };
+>dogHolder : Symbol(dogHolder, Decl(main.ts, 4, 13))
+>pet : Symbol(pet, Decl(main.ts, 4, 26))
+>Dog : Symbol(Dog, Decl(main.ts, 0, 8))
+
+// Rejected: a TypeScript site writing into the JavaScript function's JSDoc-annotated
+// parameter. The declaration is consumed as checked from the outside.
+jsTake(dogs);
+>jsTake : Symbol(jsTake, Decl(main.ts, 1, 8))
+>dogs : Symbol(dogs, Decl(main.ts, 3, 13))
+
+// Rejected: an ordinary TypeScript target, for contrast.
+const holder: AnimalHolder = dogHolder;
+>holder : Symbol(holder, Decl(main.ts, 11, 5))
+>AnimalHolder : Symbol(AnimalHolder, Decl(main.ts, 0, 13))
+>dogHolder : Symbol(dogHolder, Decl(main.ts, 4, 13))
+

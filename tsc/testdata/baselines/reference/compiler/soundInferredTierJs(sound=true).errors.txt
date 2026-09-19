@@ -1,0 +1,68 @@
+main.ts(9,8): error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+  Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
+main.ts(12,7): error TS2322: Type '{ pet: Dog; }' is not assignable to type 'AnimalHolder'.
+  Types of property 'pet' are incompatible.
+    Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
+
+
+==== shapes.ts (0 errors) ====
+    export class Animal {
+        private brand: void = undefined;
+    }
+    export class Dog extends Animal {
+        bark(): void {}
+    }
+    export interface AnimalHolder {
+        pet: Animal;
+    }
+    export declare function tsTake(animals: Animal[]): void;
+    
+==== lib.js (0 errors) ====
+    /** @typedef {import("./shapes").Animal} Animal */
+    /** @typedef {import("./shapes").Dog} Dog */
+    
+    /**
+     * @param {Animal[]} animals
+     * @returns {void}
+     */
+    export function jsTake(animals) {}
+    
+    /**
+     * Inside the JavaScript file the gates do not apply: this write is accepted even though the
+     * target is a JSDoc-annotated array of the wider type.
+     * @param {Dog[]} dogs
+     * @param {{pet: Dog}} dogHolder
+     * @returns {void}
+     */
+    export function insideJs(dogs, dogHolder) {
+        jsTake(dogs);
+        /** @type {import("./shapes").AnimalHolder} */
+        const holder = dogHolder;
+        // The site is JavaScript, so writing into a TypeScript-declared target is accepted too.
+        tsTakeRef(dogs);
+    }
+    
+    /** @param {Animal[]} animals */
+    function tsTakeRef(animals) {}
+    
+==== main.ts (2 errors) ====
+    import { Dog, AnimalHolder } from "./shapes";
+    import { jsTake } from "./lib";
+    
+    declare const dogs: Dog[];
+    declare const dogHolder: { pet: Dog };
+    
+    // Rejected: a TypeScript site writing into the JavaScript function's JSDoc-annotated
+    // parameter. The declaration is consumed as checked from the outside.
+    jsTake(dogs);
+           ~~~~
+!!! error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+!!! error TS2345:   Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
+    
+    // Rejected: an ordinary TypeScript target, for contrast.
+    const holder: AnimalHolder = dogHolder;
+          ~~~~~~
+!!! error TS2322: Type '{ pet: Dog; }' is not assignable to type 'AnimalHolder'.
+!!! error TS2322:   Types of property 'pet' are incompatible.
+!!! error TS2322:     Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
+    
