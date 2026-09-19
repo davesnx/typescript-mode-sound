@@ -4438,6 +4438,10 @@ var Sound_mode_Colon_a_catch_clause_variable_cannot_be_annotated_any_use_unknown
 
 var Sound_mode_Colon_property_0_has_conflicting_types_1_and_2_in_this_object_spread = &Message{code: 100073, category: CategoryError, key: "Sound_mode_Colon_property_0_has_conflicting_types_1_and_2_in_this_object_spread_100073", text: "Sound mode: property '{0}' has conflicting types '{1}' and '{2}' in this object spread."}
 
+var Sound_mode_Colon_property_0_is_writable_so_its_type_1_must_be_identical_to_2_a_wider_or_narrower_type_would_let_a_write_through_one_alias_be_read_through_the_other = &Message{code: 100074, category: CategoryError, key: "Sound_mode_Colon_property_0_is_writable_so_its_type_1_must_be_identical_to_2_a_wider_or_narrower_typ_100074", text: "Sound mode: property '{0}' is writable, so its type '{1}' must be identical to '{2}'; a wider or narrower type would let a write through one alias be read through the other."}
+
+var Sound_mode_Colon_a_mutable_array_s_element_type_0_must_be_identical_to_1_a_wider_or_narrower_element_would_let_a_write_through_one_alias_be_read_through_the_other = &Message{code: 100075, category: CategoryError, key: "Sound_mode_Colon_a_mutable_array_s_element_type_0_must_be_identical_to_1_a_wider_or_narrower_element_100075", text: "Sound mode: a mutable array's element type '{0}' must be identical to '{1}'; a wider or narrower element would let a write through one alias be read through the other."}
+
 func keyToMessage(key Key) *Message {
 	switch key {
 	case "Unterminated_string_literal_1002":
@@ -8876,6 +8880,10 @@ func keyToMessage(key Key) *Message {
 		return Sound_mode_Colon_a_catch_clause_variable_cannot_be_annotated_any_use_unknown_instead
 	case "Sound_mode_Colon_property_0_has_conflicting_types_1_and_2_in_this_object_spread_100073":
 		return Sound_mode_Colon_property_0_has_conflicting_types_1_and_2_in_this_object_spread
+	case "Sound_mode_Colon_property_0_is_writable_so_its_type_1_must_be_identical_to_2_a_wider_or_narrower_typ_100074":
+		return Sound_mode_Colon_property_0_is_writable_so_its_type_1_must_be_identical_to_2_a_wider_or_narrower_type_would_let_a_write_through_one_alias_be_read_through_the_other
+	case "Sound_mode_Colon_a_mutable_array_s_element_type_0_must_be_identical_to_1_a_wider_or_narrower_element_100075":
+		return Sound_mode_Colon_a_mutable_array_s_element_type_0_must_be_identical_to_1_a_wider_or_narrower_element_would_let_a_write_through_one_alias_be_read_through_the_other
 	default:
 		return nil
 	}

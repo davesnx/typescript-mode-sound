@@ -1,4 +1,5 @@
 use.ts(8,9): error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+  Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
 
 
 ==== main.ts (0 errors) ====
@@ -24,4 +25,5 @@ use.ts(8,9): error TS2345: Argument of type 'Dog[]' is not assignable to paramet
     ownTake(dogs);
             ~~~~
 !!! error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+!!! error TS2345:   Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
     

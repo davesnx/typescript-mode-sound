@@ -1,9 +1,12 @@
 soundPropertyInvariance.ts(20,7): error TS2322: Type 'DogHolder' is not assignable to type 'AnimalHolder'.
   Types of property 'pet' are incompatible.
+    Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
 soundPropertyInvariance.ts(30,7): error TS2322: Type 'DogHandler' is not assignable to type 'AnimalHandler'.
   Types of property 'handle' are incompatible.
+    Sound mode: property 'handle' is writable, so its type '(value: Dog) => void' must be identical to '(value: Animal) => void'; a wider or narrower type would let a write through one alias be read through the other.
 soundPropertyInvariance.ts(47,7): error TS2322: Type '{ value: string; }' is not assignable to type 'UnknownHolder'.
   Types of property 'value' are incompatible.
+    Sound mode: property 'value' is writable, so its type 'string' must be identical to 'unknown'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== soundPropertyInvariance.ts (3 errors) ====
@@ -30,6 +33,7 @@ soundPropertyInvariance.ts(47,7): error TS2322: Type '{ value: string; }' is not
           ~~~~~~~
 !!! error TS2322: Type 'DogHolder' is not assignable to type 'AnimalHolder'.
 !!! error TS2322:   Types of property 'pet' are incompatible.
+!!! error TS2322:     Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
     
     // A function-typed data member is as writable as any other field, so it is governed too.
     interface DogHandler {
@@ -43,6 +47,7 @@ soundPropertyInvariance.ts(47,7): error TS2322: Type '{ value: string; }' is not
           ~~~~~~~~~~~~~~
 !!! error TS2322: Type 'DogHandler' is not assignable to type 'AnimalHandler'.
 !!! error TS2322:   Types of property 'handle' are incompatible.
+!!! error TS2322:     Sound mode: property 'handle' is writable, so its type '(value: Dog) => void' must be identical to '(value: Animal) => void'; a wider or narrower type would let a write through one alias be read through the other.
     
     // The same property type on both sides is fine.
     interface AlsoDogHolder {
@@ -63,6 +68,7 @@ soundPropertyInvariance.ts(47,7): error TS2322: Type '{ value: string; }' is not
           ~~~~~~~~~~~
 !!! error TS2322: Type '{ value: string; }' is not assignable to type 'UnknownHolder'.
 !!! error TS2322:   Types of property 'value' are incompatible.
+!!! error TS2322:     Sound mode: property 'value' is writable, so its type 'string' must be identical to 'unknown'; a wider or narrower type would let a write through one alias be read through the other.
     
     // `any` is the declared escape hatch and keeps its pass.
     interface AnyHolder {

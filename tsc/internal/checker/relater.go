@@ -4001,6 +4001,13 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 					if identical != TernaryFalse {
 						return TernaryTrue
 					}
+					if reportErrors {
+						sourceArgs, targetArgs := r.c.getTypeArguments(source), r.c.getTypeArguments(target)
+						if len(sourceArgs) == 1 && len(targetArgs) == 1 {
+							r.reportError(diagnostics.Sound_mode_Colon_a_mutable_array_s_element_type_0_must_be_identical_to_1_a_wider_or_narrower_element_would_let_a_write_through_one_alias_be_read_through_the_other,
+								r.c.TypeToString(sourceArgs[0]), r.c.TypeToString(targetArgs[0]))
+						}
+					}
 					return TernaryFalse
 				}
 				// Declined at the nesting bound. That is not a verdict, so fall through to the
@@ -4654,6 +4661,10 @@ func (r *Relater) propertyRelatedTo(source *Type, target *Type, sourceProp *ast.
 		targetType := r.c.getNonMissingTypeOfSymbol(targetProp)
 		if identical, decided := r.soundPropIdentical(sourceType, targetType); decided && identical == TernaryFalse {
 			if reportErrors {
+				// The reason goes on first so it ends the chain: without it the reader is told
+				// the property types are incompatible but not that the rule asked for identity.
+				r.reportError(diagnostics.Sound_mode_Colon_property_0_is_writable_so_its_type_1_must_be_identical_to_2_a_wider_or_narrower_type_would_let_a_write_through_one_alias_be_read_through_the_other,
+					r.c.symbolToString(targetProp), r.c.TypeToString(sourceType), r.c.TypeToString(targetType))
 				r.reportError(diagnostics.Types_of_property_0_are_incompatible, r.c.symbolToString(targetProp))
 			}
 			return TernaryFalse

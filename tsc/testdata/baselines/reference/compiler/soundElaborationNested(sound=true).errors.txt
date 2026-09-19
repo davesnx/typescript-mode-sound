@@ -1,5 +1,6 @@
 soundElaborationNested.ts(24,7): error TS2322: Type 'Outer<Dog>' is not assignable to type 'Outer<Animal>'.
   Types of property 'inner' are incompatible.
+    Sound mode: property 'inner' is writable, so its type 'Inv<Dog>' must be identical to 'Inv<Animal>'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== soundElaborationNested.ts (1 errors) ====
@@ -30,4 +31,5 @@ soundElaborationNested.ts(24,7): error TS2322: Type 'Outer<Dog>' is not assignab
           ~~~~
 !!! error TS2322: Type 'Outer<Dog>' is not assignable to type 'Outer<Animal>'.
 !!! error TS2322:   Types of property 'inner' are incompatible.
+!!! error TS2322:     Sound mode: property 'inner' is writable, so its type 'Inv<Dog>' must be identical to 'Inv<Animal>'; a wider or narrower type would let a write through one alias be read through the other.
     

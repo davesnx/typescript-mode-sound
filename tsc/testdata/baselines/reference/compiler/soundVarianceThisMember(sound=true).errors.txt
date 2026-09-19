@@ -1,7 +1,9 @@
 soundVarianceThisMember.ts(13,1): error TS2375: Type 'C1<string>' is not assignable to type 'C1<string | number>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
   Types of property 'u' are incompatible.
+    Sound mode: property 'u' is writable, so its type 'C1Unify<C1<string>>' must be identical to 'C1Unify<C1<string | number>>'; a wider or narrower type would let a write through one alias be read through the other.
 soundVarianceThisMember.ts(14,1): error TS2375: Type 'C1<string | number>' is not assignable to type 'C1<string>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
   Types of property 'u' are incompatible.
+    Sound mode: property 'u' is writable, so its type 'C1Unify<C1<string | number>>' must be identical to 'C1Unify<C1<string>>'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== soundVarianceThisMember.ts (2 errors) ====
@@ -21,8 +23,10 @@ soundVarianceThisMember.ts(14,1): error TS2375: Type 'C1<string | number>' is no
     ~~~
 !!! error TS2375: Type 'C1<string>' is not assignable to type 'C1<string | number>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
 !!! error TS2375:   Types of property 'u' are incompatible.
+!!! error TS2375:     Sound mode: property 'u' is writable, so its type 'C1Unify<C1<string>>' must be identical to 'C1Unify<C1<string | number>>'; a wider or narrower type would let a write through one alias be read through the other.
     sub = sup // narrowing: rejected either way
     ~~~
 !!! error TS2375: Type 'C1<string | number>' is not assignable to type 'C1<string>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
 !!! error TS2375:   Types of property 'u' are incompatible.
+!!! error TS2375:     Sound mode: property 'u' is writable, so its type 'C1Unify<C1<string | number>>' must be identical to 'C1Unify<C1<string>>'; a wider or narrower type would let a write through one alias be read through the other.
     

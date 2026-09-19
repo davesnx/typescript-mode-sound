@@ -1,5 +1,6 @@
 soundPropertyFresh.ts(23,7): error TS2322: Type '{ pet: Dog; }' is not assignable to type 'AnimalHolder'.
   Types of property 'pet' are incompatible.
+    Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== soundPropertyFresh.ts (1 errors) ====
@@ -29,4 +30,5 @@ soundPropertyFresh.ts(23,7): error TS2322: Type '{ pet: Dog; }' is not assignabl
           ~~~~~~~~~~
 !!! error TS2322: Type '{ pet: Dog; }' is not assignable to type 'AnimalHolder'.
 !!! error TS2322:   Types of property 'pet' are incompatible.
+!!! error TS2322:     Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
     

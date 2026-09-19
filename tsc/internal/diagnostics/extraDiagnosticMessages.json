@@ -358,5 +358,13 @@
     "Sound mode: property '{0}' has conflicting types '{1}' and '{2}' in this object spread.": {
         "category": "Error",
         "code": 100073
+    },
+    "Sound mode: property '{0}' is writable, so its type '{1}' must be identical to '{2}'; a wider or narrower type would let a write through one alias be read through the other.": {
+        "category": "Error",
+        "code": 100074
+    },
+    "Sound mode: a mutable array's element type '{0}' must be identical to '{1}'; a wider or narrower element would let a write through one alias be read through the other.": {
+        "category": "Error",
+        "code": 100075
     }
 }

@@ -1,5 +1,6 @@
 main.ts(19,9): error TS2375: Type 'C8<string | number>' is not assignable to type 'C8<string>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
   Types of property '[c8Key]' are incompatible.
+    Sound mode: property '[c8Key]' is writable, so its type 'C8Unify<C8<string | number>>' must be identical to 'C8Unify<C8<string>>'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== factory.d.ts (0 errors) ====
@@ -29,6 +30,7 @@ main.ts(19,9): error TS2375: Type 'C8<string | number>' is not assignable to typ
             ~~~~~~
 !!! error TS2375: Type 'C8<string | number>' is not assignable to type 'C8<string>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
 !!! error TS2375:   Types of property '[c8Key]' are incompatible.
+!!! error TS2375:     Sound mode: property '[c8Key]' is writable, so its type 'C8Unify<C8<string | number>>' must be identical to 'C8Unify<C8<string>>'; a wider or narrower type would let a write through one alias be read through the other.
       const u = narrow[c8Key]
       const f = u?.get
       return f ? f().length : 0 // `length` of a number at run time

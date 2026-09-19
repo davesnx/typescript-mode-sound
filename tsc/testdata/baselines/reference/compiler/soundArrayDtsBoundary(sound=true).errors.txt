@@ -1,4 +1,5 @@
 main.ts(26,9): error TS2345: Argument of type 'DogCrate[]' is not assignable to parameter of type 'Crate[]'.
+  Sound mode: a mutable array's element type 'DogCrate' must be identical to 'Crate'; a wider or narrower element would let a write through one alias be read through the other.
 
 
 ==== lib.d.ts (0 errors) ====
@@ -53,4 +54,5 @@ main.ts(26,9): error TS2345: Argument of type 'DogCrate[]' is not assignable to 
     ownTake(crates);
             ~~~~~~
 !!! error TS2345: Argument of type 'DogCrate[]' is not assignable to parameter of type 'Crate[]'.
+!!! error TS2345:   Sound mode: a mutable array's element type 'DogCrate' must be identical to 'Crate'; a wider or narrower element would let a write through one alias be read through the other.
     

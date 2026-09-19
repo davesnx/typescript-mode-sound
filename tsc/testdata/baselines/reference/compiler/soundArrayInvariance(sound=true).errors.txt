@@ -1,5 +1,7 @@
 soundArrayInvariance.ts(14,13): error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+  Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
 soundArrayInvariance.ts(25,7): error TS2322: Type 'string[]' is not assignable to type '(string | number)[]'.
+  Sound mode: a mutable array's element type 'string' must be identical to 'string | number'; a wider or narrower element would let a write through one alias be read through the other.
 
 
 ==== soundArrayInvariance.ts (2 errors) ====
@@ -19,6 +21,7 @@ soundArrayInvariance.ts(25,7): error TS2322: Type 'string[]' is not assignable t
     fillWithCat(dogs);
                 ~~~~
 !!! error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+!!! error TS2345:   Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
     
     // A readonly view has no write position left to make unsound, so it stays covariant, exactly
     // as today.
@@ -32,6 +35,7 @@ soundArrayInvariance.ts(25,7): error TS2322: Type 'string[]' is not assignable t
     const wide: (string | number)[] = s;
           ~~~~
 !!! error TS2322: Type 'string[]' is not assignable to type '(string | number)[]'.
+!!! error TS2322:   Sound mode: a mutable array's element type 'string' must be identical to 'string | number'; a wider or narrower element would let a write through one alias be read through the other.
     
     // A freshly built array literal has no other live binding to protect: nothing else aliases it
     // yet, so widening it here is safe and this stays accepted under sound mode too.

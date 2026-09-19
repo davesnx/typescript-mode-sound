@@ -1,5 +1,6 @@
 main.ts(16,7): error TS2322: Type 'DogHolder' is not assignable to type 'OwnHolder'.
   Types of property 'pet' are incompatible.
+    Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== lib.d.ts (0 errors) ====
@@ -33,4 +34,5 @@ main.ts(16,7): error TS2322: Type 'DogHolder' is not assignable to type 'OwnHold
           ~~~~~~~
 !!! error TS2322: Type 'DogHolder' is not assignable to type 'OwnHolder'.
 !!! error TS2322:   Types of property 'pet' are incompatible.
+!!! error TS2322:     Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
     

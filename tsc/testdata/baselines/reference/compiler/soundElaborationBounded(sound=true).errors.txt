@@ -1,5 +1,6 @@
 soundElaborationBounded.ts(20,7): error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
   Types of property 'consume' are incompatible.
+    Sound mode: property 'consume' is writable, so its type '(value: Dog) => void' must be identical to '(value: Animal) => void'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== soundElaborationBounded.ts (1 errors) ====
@@ -26,4 +27,5 @@ soundElaborationBounded.ts(20,7): error TS2322: Type 'Inv<Dog>' is not assignabl
           ~~~~
 !!! error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
 !!! error TS2322:   Types of property 'consume' are incompatible.
+!!! error TS2322:     Sound mode: property 'consume' is writable, so its type '(value: Dog) => void' must be identical to '(value: Animal) => void'; a wider or narrower type would let a write through one alias be read through the other.
     

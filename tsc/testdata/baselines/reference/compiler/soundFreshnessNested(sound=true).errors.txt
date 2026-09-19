@@ -1,5 +1,6 @@
 soundFreshnessNested.ts(26,43): error TS2322: Type '{ pet: Dog; }' is not assignable to type 'Inner'.
   Types of property 'pet' are incompatible.
+    Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== soundFreshnessNested.ts (1 errors) ====
@@ -32,5 +33,6 @@ soundFreshnessNested.ts(26,43): error TS2322: Type '{ pet: Dog; }' is not assign
                                               ~~~~~
 !!! error TS2322: Type '{ pet: Dog; }' is not assignable to type 'Inner'.
 !!! error TS2322:   Types of property 'pet' are incompatible.
+!!! error TS2322:     Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
 !!! related TS6500 soundFreshnessNested.ts:16:5: The expected type comes from property 'inner' which is declared here on type 'Outer'
     

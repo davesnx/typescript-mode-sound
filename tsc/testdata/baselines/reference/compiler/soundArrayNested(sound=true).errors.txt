@@ -1,4 +1,5 @@
 soundArrayNested.ts(15,7): error TS2322: Type 'Dog[][]' is not assignable to type 'Animal[][]'.
+  Sound mode: a mutable array's element type 'Dog[]' must be identical to 'Animal[]'; a wider or narrower element would let a write through one alias be read through the other.
 
 
 ==== soundArrayNested.ts (1 errors) ====
@@ -19,6 +20,7 @@ soundArrayNested.ts(15,7): error TS2322: Type 'Dog[][]' is not assignable to typ
     const matrix: Animal[][] = dogMatrix;
           ~~~~~~
 !!! error TS2322: Type 'Dog[][]' is not assignable to type 'Animal[][]'.
+!!! error TS2322:   Sound mode: a mutable array's element type 'Dog[]' must be identical to 'Animal[]'; a wider or narrower element would let a write through one alias be read through the other.
     
     // A readonly view keeps TypeScript's covariance, whether the source is readonly or mutable.
     const readonlyView: readonly Animal[] = readonlyDogs;

@@ -1,5 +1,6 @@
 soundCachedFailureReuse.ts(20,7): error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
   Types of property 'consume' are incompatible.
+    Sound mode: property 'consume' is writable, so its type '(value: Dog) => void' must be identical to '(value: Animal) => void'; a wider or narrower type would let a write through one alias be read through the other.
 soundCachedFailureReuse.ts(21,6): error TS2345: Argument of type 'Inv<Dog>' is not assignable to parameter of type 'Inv<Animal>'.
   Types of property 'consume' are incompatible.
     Type '(value: Dog) => void' is not assignable to type '(value: Animal) => void'.
@@ -7,6 +8,7 @@ soundCachedFailureReuse.ts(21,6): error TS2345: Argument of type 'Inv<Dog>' is n
         Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
 soundCachedFailureReuse.ts(23,5): error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
   Types of property 'consume' are incompatible.
+    Sound mode: property 'consume' is writable, so its type '(value: Dog) => void' must be identical to '(value: Animal) => void'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== soundCachedFailureReuse.ts (3 errors) ====
@@ -33,6 +35,7 @@ soundCachedFailureReuse.ts(23,5): error TS2322: Type 'Inv<Dog>' is not assignabl
           ~~~~~~~~
 !!! error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
 !!! error TS2322:   Types of property 'consume' are incompatible.
+!!! error TS2322:     Sound mode: property 'consume' is writable, so its type '(value: Dog) => void' must be identical to '(value: Animal) => void'; a wider or narrower type would let a write through one alias be read through the other.
     take(narrow);
          ~~~~~~
 !!! error TS2345: Argument of type 'Inv<Dog>' is not assignable to parameter of type 'Inv<Animal>'.
@@ -46,5 +49,6 @@ soundCachedFailureReuse.ts(23,5): error TS2322: Type 'Inv<Dog>' is not assignabl
         ~~~~~~
 !!! error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
 !!! error TS2322:   Types of property 'consume' are incompatible.
+!!! error TS2322:     Sound mode: property 'consume' is writable, so its type '(value: Dog) => void' must be identical to '(value: Animal) => void'; a wider or narrower type would let a write through one alias be read through the other.
     }
     

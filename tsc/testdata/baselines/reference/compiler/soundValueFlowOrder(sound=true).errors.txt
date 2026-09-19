@@ -1,5 +1,7 @@
 first.ts(19,14): error TS2322: Type 'AlphaDog[]' is not assignable to type 'AlphaBase[]'.
+  Sound mode: a mutable array's element type 'AlphaDog' must be identical to 'AlphaBase'; a wider or narrower element would let a write through one alias be read through the other.
 second.ts(9,14): error TS2322: Type 'BetaDog[]' is not assignable to type 'BetaBase[]'.
+  Sound mode: a mutable array's element type 'BetaDog' must be identical to 'BetaBase'; a wider or narrower element would let a write through one alias be read through the other.
 
 
 ==== shapes.d.ts (0 errors) ====
@@ -32,6 +34,7 @@ second.ts(9,14): error TS2322: Type 'BetaDog[]' is not assignable to type 'BetaB
     export const alphaWide: AlphaBase[] = alphaDogs;
                  ~~~~~~~~~
 !!! error TS2322: Type 'AlphaDog[]' is not assignable to type 'AlphaBase[]'.
+!!! error TS2322:   Sound mode: a mutable array's element type 'AlphaDog' must be identical to 'AlphaBase'; a wider or narrower element would let a write through one alias be read through the other.
     
 ==== second.ts (1 errors) ====
     export class BetaBase {
@@ -45,6 +48,7 @@ second.ts(9,14): error TS2322: Type 'BetaDog[]' is not assignable to type 'BetaB
     export const betaWide: BetaBase[] = betaDogs;
                  ~~~~~~~~
 !!! error TS2322: Type 'BetaDog[]' is not assignable to type 'BetaBase[]'.
+!!! error TS2322:   Sound mode: a mutable array's element type 'BetaDog' must be identical to 'BetaBase'; a wider or narrower element would let a write through one alias be read through the other.
     
     interface BetaKennel {
         pets: BetaBase[];

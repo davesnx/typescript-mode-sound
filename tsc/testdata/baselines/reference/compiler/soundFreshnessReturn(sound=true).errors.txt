@@ -1,6 +1,7 @@
 soundFreshnessReturn.ts(27,7): error TS2322: Type '() => { pet: Dog; }' is not assignable to type '() => Holder'.
   Type '{ pet: Dog; }' is not assignable to type 'Holder'.
     Types of property 'pet' are incompatible.
+      Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== soundFreshnessReturn.ts (1 errors) ====
@@ -35,6 +36,7 @@ soundFreshnessReturn.ts(27,7): error TS2322: Type '() => { pet: Dog; }' is not a
 !!! error TS2322: Type '() => { pet: Dog; }' is not assignable to type '() => Holder'.
 !!! error TS2322:   Type '{ pet: Dog; }' is not assignable to type 'Holder'.
 !!! error TS2322:     Types of property 'pet' are incompatible.
+!!! error TS2322:       Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
         const held = { pet: dog };
         return held;
     };

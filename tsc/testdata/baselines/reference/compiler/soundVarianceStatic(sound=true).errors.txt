@@ -1,5 +1,6 @@
 soundVarianceStatic.ts(11,1): error TS2322: Type 'C6<string>' is not assignable to type 'C6<string | number>'.
   Types of property 'u' are incompatible.
+    Sound mode: property 'u' is writable, so its type '{ c6inst: (t: string) => string; }' must be identical to '{ c6inst: (t: string | number) => string | number; }'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== soundVarianceStatic.ts (1 errors) ====
@@ -17,4 +18,5 @@ soundVarianceStatic.ts(11,1): error TS2322: Type 'C6<string>' is not assignable 
     ~~~
 !!! error TS2322: Type 'C6<string>' is not assignable to type 'C6<string | number>'.
 !!! error TS2322:   Types of property 'u' are incompatible.
+!!! error TS2322:     Sound mode: property 'u' is writable, so its type '{ c6inst: (t: string) => string; }' must be identical to '{ c6inst: (t: string | number) => string | number; }'; a wider or narrower type would let a write through one alias be read through the other.
     
