@@ -1,0 +1,33 @@
+main.ts(15,7): error TS2322: Type '{ opts: MainWrong; }' is not assignable to type 'Holder'.
+  The types of 'opts.inner.flag' are incompatible between these types.
+    Type 'string' is not assignable to type 'boolean'.
+
+
+==== lib.d.ts (0 errors) ====
+    interface LibOpts {
+        inner?: { flag?: boolean };
+    }
+    
+==== main.ts (1 errors) ====
+    interface MainOpts {
+        inner?: { flag?: boolean };
+    }
+    interface MainWrong {
+        inner?: { flag?: string };
+    }
+    interface Holder {
+        opts: LibOpts;
+    }
+    
+    declare const own: { opts: MainOpts };
+    const accepted: Holder = own;
+    
+    declare const wrong: { opts: MainWrong };
+    const rejected: Holder = wrong;
+          ~~~~~~~~
+!!! error TS2322: Type '{ opts: MainWrong; }' is not assignable to type 'Holder'.
+!!! error TS2322:   The types of 'opts.inner.flag' are incompatible between these types.
+!!! error TS2322:     Type 'string' is not assignable to type 'boolean'.
+    
+    export { accepted, rejected };
+    

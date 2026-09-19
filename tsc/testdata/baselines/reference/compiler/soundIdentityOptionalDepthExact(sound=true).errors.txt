@@ -1,0 +1,33 @@
+main.ts(15,7): error TS2322: Type '{ opts: MainWrong; }' is not assignable to type 'Holder'.
+  Types of property 'opts' are incompatible.
+    Sound mode: property 'opts' is writable, so its type 'MainWrong' must be identical to 'LibOpts'; a wider or narrower type would let a write through one alias be read through the other.
+
+
+==== lib.d.ts (0 errors) ====
+    interface LibOpts {
+        inner?: { flag?: boolean };
+    }
+    
+==== main.ts (1 errors) ====
+    interface MainOpts {
+        inner?: { flag?: boolean };
+    }
+    interface MainWrong {
+        inner?: { flag?: string };
+    }
+    interface Holder {
+        opts: LibOpts;
+    }
+    
+    declare const own: { opts: MainOpts };
+    const accepted: Holder = own;
+    
+    declare const wrong: { opts: MainWrong };
+    const rejected: Holder = wrong;
+          ~~~~~~~~
+!!! error TS2322: Type '{ opts: MainWrong; }' is not assignable to type 'Holder'.
+!!! error TS2322:   Types of property 'opts' are incompatible.
+!!! error TS2322:     Sound mode: property 'opts' is writable, so its type 'MainWrong' must be identical to 'LibOpts'; a wider or narrower type would let a write through one alias be read through the other.
+    
+    export { accepted, rejected };
+    

@@ -1,0 +1,58 @@
+main.ts(21,7): error TS2322: Type '{ opts: MainWrong; }' is not assignable to type 'Holder'.
+  Types of property 'opts' are incompatible.
+    Sound mode: property 'opts' is writable, so its type 'MainWrong' must be identical to 'LibOpts'; a wider or narrower type would let a write through one alias be read through the other.
+main.ts(31,7): error TS2322: Type '{ opts: LibOpts; }' is not assignable to type 'OwnHolder'.
+  The types of 'opts.inner' are incompatible between these types.
+    Type '{ flag?: boolean | undefined; } | undefined' is not assignable to type '{ flag?: boolean; }'.
+      Type 'undefined' is not assignable to type '{ flag?: boolean; }'.
+
+
+==== lib.d.ts (0 errors) ====
+    interface LibOpts {
+        inner?: { flag?: boolean };
+    }
+    
+==== main.ts (2 errors) ====
+    interface MainOpts {
+        inner?: { flag?: boolean };
+    }
+    interface MainWrong {
+        inner?: { flag?: string };
+    }
+    
+    // `opts` is writable and declared here, so the property rule demands identity of `MainOpts` and
+    // `LibOpts`. Both spelling differences sit below it: `inner` at depth one, `flag` at depth two.
+    interface Holder {
+        opts: LibOpts;
+    }
+    
+    // Accepted: the two declarations say the same thing. The source is a live binding, so the
+    // freshness exemption does not apply and the rule really is what decides.
+    declare const own: { opts: MainOpts };
+    const accepted: Holder = own;
+    
+    // Rejected: a real difference in the property type, which the normalisation does not touch.
+    declare const wrong: { opts: MainWrong };
+    const rejected: Holder = wrong;
+          ~~~~~~~~
+!!! error TS2322: Type '{ opts: MainWrong; }' is not assignable to type 'Holder'.
+!!! error TS2322:   Types of property 'opts' are incompatible.
+!!! error TS2322:     Sound mode: property 'opts' is writable, so its type 'MainWrong' must be identical to 'LibOpts'; a wider or narrower type would let a write through one alias be read through the other.
+    
+    // The other direction never reaches identity. The target property is declared here, so sound
+    // mode's exactOptionalPropertyTypes governs it, and the source's optional property comes from a
+    // declaration file, where it keeps its explicit `undefined`. Writing that `undefined` into the
+    // target is what the option forbids, and it is a different question from identity.
+    interface OwnHolder {
+        opts: MainOpts;
+    }
+    declare const lib: { opts: LibOpts };
+    const intoOwn: OwnHolder = lib;
+          ~~~~~~~
+!!! error TS2322: Type '{ opts: LibOpts; }' is not assignable to type 'OwnHolder'.
+!!! error TS2322:   The types of 'opts.inner' are incompatible between these types.
+!!! error TS2322:     Type '{ flag?: boolean | undefined; } | undefined' is not assignable to type '{ flag?: boolean; }'.
+!!! error TS2322:       Type 'undefined' is not assignable to type '{ flag?: boolean; }'.
+    
+    export { accepted, rejected, intoOwn };
+    

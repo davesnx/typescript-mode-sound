@@ -28380,7 +28380,19 @@ func (c *Checker) compareProperties(sourceProp *ast.Symbol, targetProp *ast.Symb
 	if c.isReadonlySymbol(sourceProp) != c.isReadonlySymbol(targetProp) {
 		return TernaryFalse
 	}
-	return compareTypes(c.getNonMissingTypeOfSymbol(sourceProp), c.getNonMissingTypeOfSymbol(targetProp))
+	sourceType, targetType := c.getNonMissingTypeOfSymbol(sourceProp), c.getNonMissingTypeOfSymbol(targetProp)
+	if c.sound && sourceProp.Flags&ast.SymbolFlagsOptional != 0 && targetProp.Flags&ast.SymbolFlagsOptional != 0 {
+		// Scoping exactOptionalPropertyTypes by origin gives an optional property `X | missing`
+		// inside the boundary and `X | undefined` from a declaration file. Stripping `missing`
+		// above leaves `X` against `X | undefined`, so two textually identical declarations are
+		// never identical across that boundary, at any depth. A read of an optional property is
+		// `T | undefined` under every view, so neither spelling can change a read; only
+		// permission to write an explicit `undefined` differs, and the option governs that
+		// itself. Optionality is compared separately above, as upstream does.
+		sourceType = c.getTypeWithFacts(sourceType, TypeFactsNEUndefined)
+		targetType = c.getTypeWithFacts(targetType, TypeFactsNEUndefined)
+	}
+	return compareTypes(sourceType, targetType)
 }
 
 func compareTypesEqual(s *Type, t *Type) Ternary {

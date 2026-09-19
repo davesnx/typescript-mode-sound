@@ -1,0 +1,108 @@
+//// [tests/cases/compiler/soundGenericSignatureWitness.ts] ////
+
+=== pkg.ts ===
+export type Same<Out, In extends Out> = In & { [K in Exclude<keyof In, keyof Out>]: never };
+>Same : Same<Out, In>
+
+export interface Opts {
+    loader?: string;
+>loader : string | undefined
+}
+export interface Res<P extends Opts = Opts> {
+    code: string;
+>code : string
+
+    legal: string | (P["loader"] extends "x" ? never : undefined);
+>legal : string | (P["loader"] extends "x" ? never : undefined)
+}
+
+=== vendored.ts ===
+// The same alias declared a second time, the way a vendored copy of a package's types declares
+// it. Nothing else here differs from importing the first one.
+export type Same<Out, In extends Out> = In & { [K in Exclude<keyof In, keyof Out>]: never };
+>Same : Same<Out, In>
+
+=== main.ts ===
+import type { Opts, Res, Same as PkgSame } from "./pkg";
+>Opts : Opts
+>Res : Res<P>
+>Same : any
+>PkgSame : PkgSame<Out, In>
+
+import type { Same as VendoredSame } from "./vendored";
+>Same : any
+>VendoredSame : VendoredSame<Out, In>
+
+interface PkgLike {
+    transform: <T extends Opts>(input: string, options?: PkgSame<Opts, T>) => Promise<Res<T>>;
+>transform : <T extends Opts>(input: string, options?: PkgSame<Opts, T>) => Promise<Res<T>>
+>input : string
+>options : PkgSame<Opts, T> | undefined
+}
+interface VendoredLike {
+    transform: <T extends Opts>(input: string, options?: VendoredSame<Opts, T>) => Promise<Res<T>>;
+>transform : <T extends Opts>(input: string, options?: VendoredSame<Opts, T>) => Promise<Res<T>>
+>input : string
+>options : VendoredSame<Opts, T> | undefined
+}
+
+// Accepted. `transform` is writable and declared here, so the property rule demands identity of
+// the two signatures, and they are the same signature written twice. Inference cannot decompose
+// `Same<Opts, T>`, so it binds the source's `T` to the whole parameter type, the source return
+// type comes out as `Promise<Res<Same<Opts, T>>>`, a type no value holds, and the property rule
+// then fires on `legal`. The positional witness is not exposed to that.
+declare const vendored: VendoredLike;
+>vendored : VendoredLike
+
+const asPkg: PkgLike = vendored;
+>asPkg : PkgLike
+>vendored : VendoredLike
+
+// Rejected. The positional witness is tried and does not relate, so the answer is upstream's.
+// The return type puts the type parameter in a writable property, and widening it there is a
+// real hazard: a write of `undefined` through the target's view is read as `T` through the
+// source's.
+declare const widen: <T>(x: T) => { value: T };
+>widen : <T>(x: T) => { value: T; }
+>x : T
+>value : T
+
+const widened: <T>(x: T) => { value: T | undefined } = widen;
+>widened : <T>(x: T) => { value: T | undefined; }
+>x : T
+>value : T | undefined
+>widen : <T>(x: T) => { value: T; }
+
+// Rejected. Neither witness relates: the parameter types differ.
+declare const takesNumber: <T>(x: number) => T;
+>takesNumber : <T>(x: number) => T
+>x : number
+
+const takesString: <T>(x: string) => T = takesNumber;
+>takesString : <T>(x: string) => T
+>x : string
+>takesNumber : <T>(x: number) => T
+
+// Accepted, and not by the property rule. Two references to the same generic interface are
+// decided by its declaration-site variance table, in which a property is a covariant
+// occurrence, so this walk never reaches the structural property comparison. The positional
+// witness does not change that either way.
+interface Box<T> {
+    value: T;
+>value : T
+}
+declare const boxed: <T>(x: T) => Box<T>;
+>boxed : <T>(x: T) => Box<T>
+>x : T
+
+const boxedWider: <T>(x: T) => Box<T | undefined> = boxed;
+>boxedWider : <T>(x: T) => Box<T | undefined>
+>x : T
+>boxed : <T>(x: T) => Box<T>
+
+export { asPkg, widened, takesString, boxedWider };
+>asPkg : PkgLike
+>widened : <T>(x: T) => { value: T | undefined; }
+>takesString : <T>(x: string) => T
+>boxedWider : <T>(x: T) => Box<T | undefined>
+

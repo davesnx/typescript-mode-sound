@@ -1,0 +1,68 @@
+//// [tests/cases/compiler/soundIdentityOptionalDepth.ts] ////
+
+=== lib.d.ts ===
+interface LibOpts {
+    inner?: { flag?: boolean };
+>inner : { flag?: boolean; } | undefined
+>flag : boolean | undefined
+}
+
+=== main.ts ===
+interface MainOpts {
+    inner?: { flag?: boolean };
+>inner : { flag?: boolean; } | undefined
+>flag : boolean | undefined
+}
+interface MainWrong {
+    inner?: { flag?: string };
+>inner : { flag?: string; } | undefined
+>flag : string | undefined
+}
+
+// `opts` is writable and declared here, so the property rule demands identity of `MainOpts` and
+// `LibOpts`. Both spelling differences sit below it: `inner` at depth one, `flag` at depth two.
+interface Holder {
+    opts: LibOpts;
+>opts : LibOpts
+}
+
+// Accepted: the two declarations say the same thing. The source is a live binding, so the
+// freshness exemption does not apply and the rule really is what decides.
+declare const own: { opts: MainOpts };
+>own : { opts: MainOpts; }
+>opts : MainOpts
+
+const accepted: Holder = own;
+>accepted : Holder
+>own : { opts: MainOpts; }
+
+// Rejected: a real difference in the property type, which the normalisation does not touch.
+declare const wrong: { opts: MainWrong };
+>wrong : { opts: MainWrong; }
+>opts : MainWrong
+
+const rejected: Holder = wrong;
+>rejected : Holder
+>wrong : { opts: MainWrong; }
+
+// The other direction never reaches identity. The target property is declared here, so sound
+// mode's exactOptionalPropertyTypes governs it, and the source's optional property comes from a
+// declaration file, where it keeps its explicit `undefined`. Writing that `undefined` into the
+// target is what the option forbids, and it is a different question from identity.
+interface OwnHolder {
+    opts: MainOpts;
+>opts : MainOpts
+}
+declare const lib: { opts: LibOpts };
+>lib : { opts: LibOpts; }
+>opts : LibOpts
+
+const intoOwn: OwnHolder = lib;
+>intoOwn : OwnHolder
+>lib : { opts: LibOpts; }
+
+export { accepted, rejected, intoOwn };
+>accepted : Holder
+>rejected : Holder
+>intoOwn : OwnHolder
+

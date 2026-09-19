@@ -1,0 +1,45 @@
+//// [tests/cases/compiler/soundIdentityOptionalDepthExact.ts] ////
+
+=== lib.d.ts ===
+interface LibOpts {
+    inner?: { flag?: boolean };
+>inner : { flag?: boolean; } | undefined
+>flag : boolean | undefined
+}
+
+=== main.ts ===
+interface MainOpts {
+    inner?: { flag?: boolean };
+>inner : { flag?: boolean; } | undefined
+>flag : boolean | undefined
+}
+interface MainWrong {
+    inner?: { flag?: string };
+>inner : { flag?: string; } | undefined
+>flag : string | undefined
+}
+interface Holder {
+    opts: LibOpts;
+>opts : LibOpts
+}
+
+declare const own: { opts: MainOpts };
+>own : { opts: MainOpts; }
+>opts : MainOpts
+
+const accepted: Holder = own;
+>accepted : Holder
+>own : { opts: MainOpts; }
+
+declare const wrong: { opts: MainWrong };
+>wrong : { opts: MainWrong; }
+>opts : MainWrong
+
+const rejected: Holder = wrong;
+>rejected : Holder
+>wrong : { opts: MainWrong; }
+
+export { accepted, rejected };
+>accepted : Holder
+>rejected : Holder
+

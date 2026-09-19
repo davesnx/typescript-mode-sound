@@ -4964,6 +4964,32 @@ func (r *Relater) signatureRelatedTo(source *Signature, target *Signature, erase
 	isRelatedToWorker := func(source *Type, target *Type, reportErrors bool) Ternary {
 		return r.isRelatedToEx(source, target, RecursionFlagsBoth, reportErrors, nil /*headMessage*/, intersectionState)
 	}
+	if r.soundVFGate() && len(source.typeParameters) != 0 &&
+		len(source.typeParameters) == len(target.typeParameters) && !core.Same(source.typeParameters, target.typeParameters) {
+		// Assignability of two generic signatures is existential: the source is assignable when
+		// *some* instantiation of it relates to the target with the target's own parameters held
+		// rigid. Upstream tries one candidate, the one inference produces. The positional
+		// mapping, the source's i-th parameter to the target's i-th, is another valid candidate,
+		// and it is the one a reader means when the two declarations are textually the same.
+		//
+		// Trying it first only ever ADDS an accepting witness: when it relates, the existential
+		// is satisfied and the answer was always meant to be yes; when it does not, the walk
+		// falls through to upstream's inference candidate unchanged, so nothing that used to be
+		// accepted is now rejected.
+		//
+		// It matters because inference cannot always decompose the source's parameter type. When
+		// a mapped-type alias is declared twice, once by a package and once by a vendored copy,
+		// inference binds the source's type parameter to the whole parameter type rather than to
+		// the argument, the return type comes out mentioning a type no value ever holds, and the
+		// property rule then compares two things that were never meant to meet. The positional
+		// candidate does not go through inference and is not exposed to that.
+		positional := r.c.instantiateSignatureEx(source, newTypeMapper(source.typeParameters, target.typeParameters), true /*eraseTypeParameters*/)
+		// The witness's own answer is returned, not a definite True: a Maybe from a cyclic
+		// comparison must stay an assumption, exactly as it does on the upstream path.
+		if result := r.c.compareSignaturesRelated(positional, target, checkMode, false /*reportErrors*/, nil /*errorReporter*/, isRelatedToWorker, r.c.reportUnreliableMapper, r.soundVFGate()); result != TernaryFalse {
+			return result
+		}
+	}
 	return r.c.compareSignaturesRelated(source, target, checkMode, reportErrors, r.reportError, isRelatedToWorker, r.c.reportUnreliableMapper, r.soundVFGate())
 }
 

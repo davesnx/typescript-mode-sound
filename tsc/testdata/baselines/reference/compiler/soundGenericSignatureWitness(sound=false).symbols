@@ -1,0 +1,176 @@
+//// [tests/cases/compiler/soundGenericSignatureWitness.ts] ////
+
+=== pkg.ts ===
+export type Same<Out, In extends Out> = In & { [K in Exclude<keyof In, keyof Out>]: never };
+>Same : Symbol(Same, Decl(pkg.ts, 0, 0))
+>Out : Symbol(Out, Decl(pkg.ts, 0, 17))
+>In : Symbol(In, Decl(pkg.ts, 0, 21))
+>Out : Symbol(Out, Decl(pkg.ts, 0, 17))
+>In : Symbol(In, Decl(pkg.ts, 0, 21))
+>K : Symbol(K, Decl(pkg.ts, 0, 48))
+>Exclude : Symbol(Exclude, Decl(lib.es5.d.ts, --, --))
+>In : Symbol(In, Decl(pkg.ts, 0, 21))
+>Out : Symbol(Out, Decl(pkg.ts, 0, 17))
+
+export interface Opts {
+>Opts : Symbol(Opts, Decl(pkg.ts, 0, 92))
+
+    loader?: string;
+>loader : Symbol(Opts.loader, Decl(pkg.ts, 1, 23))
+}
+export interface Res<P extends Opts = Opts> {
+>Res : Symbol(Res, Decl(pkg.ts, 3, 1))
+>P : Symbol(P, Decl(pkg.ts, 4, 21))
+>Opts : Symbol(Opts, Decl(pkg.ts, 0, 92))
+>Opts : Symbol(Opts, Decl(pkg.ts, 0, 92))
+
+    code: string;
+>code : Symbol(Res.code, Decl(pkg.ts, 4, 45))
+
+    legal: string | (P["loader"] extends "x" ? never : undefined);
+>legal : Symbol(Res.legal, Decl(pkg.ts, 5, 17))
+>P : Symbol(P, Decl(pkg.ts, 4, 21))
+}
+
+=== vendored.ts ===
+// The same alias declared a second time, the way a vendored copy of a package's types declares
+// it. Nothing else here differs from importing the first one.
+export type Same<Out, In extends Out> = In & { [K in Exclude<keyof In, keyof Out>]: never };
+>Same : Symbol(Same, Decl(vendored.ts, 0, 0))
+>Out : Symbol(Out, Decl(vendored.ts, 2, 17))
+>In : Symbol(In, Decl(vendored.ts, 2, 21))
+>Out : Symbol(Out, Decl(vendored.ts, 2, 17))
+>In : Symbol(In, Decl(vendored.ts, 2, 21))
+>K : Symbol(K, Decl(vendored.ts, 2, 48))
+>Exclude : Symbol(Exclude, Decl(lib.es5.d.ts, --, --))
+>In : Symbol(In, Decl(vendored.ts, 2, 21))
+>Out : Symbol(Out, Decl(vendored.ts, 2, 17))
+
+=== main.ts ===
+import type { Opts, Res, Same as PkgSame } from "./pkg";
+>Opts : Symbol(Opts, Decl(main.ts, 0, 13))
+>Res : Symbol(Res, Decl(main.ts, 0, 19))
+>Same : Symbol(PkgSame, Decl(pkg.ts, 0, 0))
+>PkgSame : Symbol(PkgSame, Decl(main.ts, 0, 24))
+
+import type { Same as VendoredSame } from "./vendored";
+>Same : Symbol(VendoredSame, Decl(vendored.ts, 0, 0))
+>VendoredSame : Symbol(VendoredSame, Decl(main.ts, 1, 13))
+
+interface PkgLike {
+>PkgLike : Symbol(PkgLike, Decl(main.ts, 1, 55))
+
+    transform: <T extends Opts>(input: string, options?: PkgSame<Opts, T>) => Promise<Res<T>>;
+>transform : Symbol(PkgLike.transform, Decl(main.ts, 3, 19))
+>T : Symbol(T, Decl(main.ts, 4, 16))
+>Opts : Symbol(Opts, Decl(main.ts, 0, 13))
+>input : Symbol(input, Decl(main.ts, 4, 32))
+>options : Symbol(options, Decl(main.ts, 4, 46))
+>PkgSame : Symbol(PkgSame, Decl(main.ts, 0, 24))
+>Opts : Symbol(Opts, Decl(main.ts, 0, 13))
+>T : Symbol(T, Decl(main.ts, 4, 16))
+>Promise : Symbol(Promise, Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --), Decl(lib.es2015.promise.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --), Decl(lib.es2018.promise.d.ts, --, --))
+>Res : Symbol(Res, Decl(main.ts, 0, 19))
+>T : Symbol(T, Decl(main.ts, 4, 16))
+}
+interface VendoredLike {
+>VendoredLike : Symbol(VendoredLike, Decl(main.ts, 5, 1))
+
+    transform: <T extends Opts>(input: string, options?: VendoredSame<Opts, T>) => Promise<Res<T>>;
+>transform : Symbol(VendoredLike.transform, Decl(main.ts, 6, 24))
+>T : Symbol(T, Decl(main.ts, 7, 16))
+>Opts : Symbol(Opts, Decl(main.ts, 0, 13))
+>input : Symbol(input, Decl(main.ts, 7, 32))
+>options : Symbol(options, Decl(main.ts, 7, 46))
+>VendoredSame : Symbol(VendoredSame, Decl(main.ts, 1, 13))
+>Opts : Symbol(Opts, Decl(main.ts, 0, 13))
+>T : Symbol(T, Decl(main.ts, 7, 16))
+>Promise : Symbol(Promise, Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --), Decl(lib.es2015.promise.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --), Decl(lib.es2018.promise.d.ts, --, --))
+>Res : Symbol(Res, Decl(main.ts, 0, 19))
+>T : Symbol(T, Decl(main.ts, 7, 16))
+}
+
+// Accepted. `transform` is writable and declared here, so the property rule demands identity of
+// the two signatures, and they are the same signature written twice. Inference cannot decompose
+// `Same<Opts, T>`, so it binds the source's `T` to the whole parameter type, the source return
+// type comes out as `Promise<Res<Same<Opts, T>>>`, a type no value holds, and the property rule
+// then fires on `legal`. The positional witness is not exposed to that.
+declare const vendored: VendoredLike;
+>vendored : Symbol(vendored, Decl(main.ts, 15, 13))
+>VendoredLike : Symbol(VendoredLike, Decl(main.ts, 5, 1))
+
+const asPkg: PkgLike = vendored;
+>asPkg : Symbol(asPkg, Decl(main.ts, 16, 5))
+>PkgLike : Symbol(PkgLike, Decl(main.ts, 1, 55))
+>vendored : Symbol(vendored, Decl(main.ts, 15, 13))
+
+// Rejected. The positional witness is tried and does not relate, so the answer is upstream's.
+// The return type puts the type parameter in a writable property, and widening it there is a
+// real hazard: a write of `undefined` through the target's view is read as `T` through the
+// source's.
+declare const widen: <T>(x: T) => { value: T };
+>widen : Symbol(widen, Decl(main.ts, 22, 13))
+>T : Symbol(T, Decl(main.ts, 22, 22))
+>x : Symbol(x, Decl(main.ts, 22, 25))
+>T : Symbol(T, Decl(main.ts, 22, 22))
+>value : Symbol(value, Decl(main.ts, 22, 35))
+>T : Symbol(T, Decl(main.ts, 22, 22))
+
+const widened: <T>(x: T) => { value: T | undefined } = widen;
+>widened : Symbol(widened, Decl(main.ts, 23, 5))
+>T : Symbol(T, Decl(main.ts, 23, 16))
+>x : Symbol(x, Decl(main.ts, 23, 19))
+>T : Symbol(T, Decl(main.ts, 23, 16))
+>value : Symbol(value, Decl(main.ts, 23, 29))
+>T : Symbol(T, Decl(main.ts, 23, 16))
+>widen : Symbol(widen, Decl(main.ts, 22, 13))
+
+// Rejected. Neither witness relates: the parameter types differ.
+declare const takesNumber: <T>(x: number) => T;
+>takesNumber : Symbol(takesNumber, Decl(main.ts, 26, 13))
+>T : Symbol(T, Decl(main.ts, 26, 28))
+>x : Symbol(x, Decl(main.ts, 26, 31))
+>T : Symbol(T, Decl(main.ts, 26, 28))
+
+const takesString: <T>(x: string) => T = takesNumber;
+>takesString : Symbol(takesString, Decl(main.ts, 27, 5))
+>T : Symbol(T, Decl(main.ts, 27, 20))
+>x : Symbol(x, Decl(main.ts, 27, 23))
+>T : Symbol(T, Decl(main.ts, 27, 20))
+>takesNumber : Symbol(takesNumber, Decl(main.ts, 26, 13))
+
+// Accepted, and not by the property rule. Two references to the same generic interface are
+// decided by its declaration-site variance table, in which a property is a covariant
+// occurrence, so this walk never reaches the structural property comparison. The positional
+// witness does not change that either way.
+interface Box<T> {
+>Box : Symbol(Box, Decl(main.ts, 27, 53))
+>T : Symbol(T, Decl(main.ts, 33, 14))
+
+    value: T;
+>value : Symbol(Box.value, Decl(main.ts, 33, 18))
+>T : Symbol(T, Decl(main.ts, 33, 14))
+}
+declare const boxed: <T>(x: T) => Box<T>;
+>boxed : Symbol(boxed, Decl(main.ts, 36, 13))
+>T : Symbol(T, Decl(main.ts, 36, 22))
+>x : Symbol(x, Decl(main.ts, 36, 25))
+>T : Symbol(T, Decl(main.ts, 36, 22))
+>Box : Symbol(Box, Decl(main.ts, 27, 53))
+>T : Symbol(T, Decl(main.ts, 36, 22))
+
+const boxedWider: <T>(x: T) => Box<T | undefined> = boxed;
+>boxedWider : Symbol(boxedWider, Decl(main.ts, 37, 5))
+>T : Symbol(T, Decl(main.ts, 37, 19))
+>x : Symbol(x, Decl(main.ts, 37, 22))
+>T : Symbol(T, Decl(main.ts, 37, 19))
+>Box : Symbol(Box, Decl(main.ts, 27, 53))
+>T : Symbol(T, Decl(main.ts, 37, 19))
+>boxed : Symbol(boxed, Decl(main.ts, 36, 13))
+
+export { asPkg, widened, takesString, boxedWider };
+>asPkg : Symbol(asPkg, Decl(main.ts, 39, 8))
+>widened : Symbol(widened, Decl(main.ts, 39, 15))
+>takesString : Symbol(takesString, Decl(main.ts, 39, 24))
+>boxedWider : Symbol(boxedWider, Decl(main.ts, 39, 37))
+
