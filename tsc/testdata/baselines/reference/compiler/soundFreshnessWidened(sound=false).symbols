@@ -1,0 +1,78 @@
+//// [tests/cases/compiler/soundFreshnessWidened.ts] ////
+
+=== soundFreshnessWidened.ts ===
+// Freshness is a property of the expression, not of the type. Once the literal has been
+// widened into a declared variable, every later use is a use of that variable, and the
+// carrier must not reach it.
+
+class Animal {
+>Animal : Symbol(Animal, Decl(soundFreshnessWidened.ts, 0, 0))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(soundFreshnessWidened.ts, 4, 14))
+>undefined : Symbol(undefined)
+}
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundFreshnessWidened.ts, 6, 1))
+>Animal : Symbol(Animal, Decl(soundFreshnessWidened.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundFreshnessWidened.ts, 7, 26))
+}
+
+interface Holder {
+>Holder : Symbol(Holder, Decl(soundFreshnessWidened.ts, 9, 1))
+
+    pet: Animal;
+>pet : Symbol(Holder.pet, Decl(soundFreshnessWidened.ts, 11, 18))
+>Animal : Symbol(Animal, Decl(soundFreshnessWidened.ts, 0, 0))
+}
+
+declare const dog: Dog;
+>dog : Symbol(dog, Decl(soundFreshnessWidened.ts, 15, 13))
+>Dog : Symbol(Dog, Decl(soundFreshnessWidened.ts, 6, 1))
+
+// Rejected: the literal was widened into `stored` first.
+const stored = { pet: dog };
+>stored : Symbol(stored, Decl(soundFreshnessWidened.ts, 18, 5))
+>pet : Symbol(pet, Decl(soundFreshnessWidened.ts, 18, 16))
+>dog : Symbol(dog, Decl(soundFreshnessWidened.ts, 15, 13))
+
+function passThrough(): Holder {
+>passThrough : Symbol(passThrough, Decl(soundFreshnessWidened.ts, 18, 28))
+>Holder : Symbol(Holder, Decl(soundFreshnessWidened.ts, 9, 1))
+
+    return stored;
+>stored : Symbol(stored, Decl(soundFreshnessWidened.ts, 18, 5))
+}
+
+// Rejected: returning a parameter, which the caller owns.
+function fromParameter(given: { pet: Dog }): Holder {
+>fromParameter : Symbol(fromParameter, Decl(soundFreshnessWidened.ts, 21, 1))
+>given : Symbol(given, Decl(soundFreshnessWidened.ts, 24, 23))
+>pet : Symbol(pet, Decl(soundFreshnessWidened.ts, 24, 31))
+>Dog : Symbol(Dog, Decl(soundFreshnessWidened.ts, 6, 1))
+>Holder : Symbol(Holder, Decl(soundFreshnessWidened.ts, 9, 1))
+
+    return given;
+>given : Symbol(given, Decl(soundFreshnessWidened.ts, 24, 23))
+}
+
+// Accepted: constructed in the return expression, even inside a conditional.
+function conditional(flag: boolean): Holder {
+>conditional : Symbol(conditional, Decl(soundFreshnessWidened.ts, 26, 1))
+>flag : Symbol(flag, Decl(soundFreshnessWidened.ts, 29, 21))
+>Holder : Symbol(Holder, Decl(soundFreshnessWidened.ts, 9, 1))
+
+    if (flag) {
+>flag : Symbol(flag, Decl(soundFreshnessWidened.ts, 29, 21))
+
+        return { pet: dog };
+>pet : Symbol(pet, Decl(soundFreshnessWidened.ts, 31, 16))
+>dog : Symbol(dog, Decl(soundFreshnessWidened.ts, 15, 13))
+    }
+    return { pet: dog };
+>pet : Symbol(pet, Decl(soundFreshnessWidened.ts, 33, 12))
+>dog : Symbol(dog, Decl(soundFreshnessWidened.ts, 15, 13))
+}
+

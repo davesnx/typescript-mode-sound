@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/microsoft/TypeScript/tsc/internal/ast"
+	"github.com/microsoft/TypeScript/tsc/internal/core"
 	"github.com/microsoft/TypeScript/tsc/internal/diagnostics"
 )
 
@@ -212,4 +213,127 @@ func (c *Checker) soundRefElemsReachable(source *Type, target *Type) bool {
 		return true
 	}
 	return false
+}
+
+// ---- Freshness carried through an inferred return type ----
+//
+// The relater already asks the freshness question at every level and gets it right: the
+// enclosing source object type at depth n is that level's own literal, and a literal bound to
+// a variable first carries no literal flags, so it is judged on its own merits. What breaks
+// the idiom is widening, outside the relater. The inferred return type of every function goes
+// through getWidenedType, which rebuilds an object-literal type and keeps only two of its
+// flags, recursively, so by the time any comparison runs the literal's provenance is gone at
+// every level.
+//
+// The carrier is a type rather than walk state, because types are already the relation-cache
+// key and anything the relater reads has to be a pure function of the types compared. At the
+// one place that knows both a function and its return type, the source side of a signature's
+// return-type comparison, the source return type is replaced by a memoised copy marked with a
+// private flag, and the property rule treats that flag exactly as it treats a fresh literal.
+
+// soundReturnedLiteralOf reports whether node is an object literal that this function returns,
+// reachable from a return expression through property assignments only. That restriction is
+// the recursive half of the rule: `{a: {b: 1}}` in a return position constructs both objects
+// right there, so both are unaliased at their own level, while `{a: bound}` carries a
+// reference in and leaves `bound`'s own type, which is never an object-literal type and so is
+// never marked, to be judged one level down.
+func soundReturnedLiteralOf(node *ast.Node, fn *ast.Node) bool {
+	if node == nil || fn == nil || !ast.IsObjectLiteralExpression(node) {
+		return false
+	}
+	for range 64 {
+		p := node.Parent
+		switch {
+		case p == nil:
+			return false
+		case ast.IsParenthesizedExpression(p), ast.IsSatisfiesExpression(p):
+			node = p
+		case ast.IsReturnStatement(p):
+			return ast.GetContainingFunction(p) == fn
+		case ast.IsArrowFunction(p) && p.Body() == node:
+			// A concise-body arrow: the body expression is the returned value.
+			return p == fn
+		case ast.IsPropertyAssignment(p) && p.Parent != nil && ast.IsObjectLiteralExpression(p.Parent):
+			node = p.Parent
+		default:
+			return false
+		}
+	}
+	return false
+}
+
+// soundLiteralNodeOf recovers the object-literal expression a type came from. Creating an
+// object-literal type sets the literal's symbol on it, and every rebuild of that type passes
+// the same symbol on, so even the widened form still names its own literal.
+func soundLiteralNodeOf(t *Type) *ast.Node {
+	if t == nil || t.symbol == nil || t.flags&TypeFlagsObject == 0 {
+		return nil
+	}
+	for _, d := range t.symbol.Declarations {
+		if ast.IsObjectLiteralExpression(d) {
+			return d
+		}
+	}
+	return nil
+}
+
+// soundFreshReturnView returns t unchanged unless t, or a member of it when a function has
+// several return statements, is the widened type of a literal this function returns.
+func (c *Checker) soundFreshReturnView(sig *Signature, t *Type) *Type {
+	if !c.sound || sig == nil || sig.declaration == nil || t == nil {
+		return t
+	}
+	return c.soundFreshView(t, sig.declaration)
+}
+
+func (c *Checker) soundFreshView(t *Type, fn *ast.Node) *Type {
+	if t.flags&TypeFlagsUnion != 0 {
+		types := core.SameMap(t.Types(), func(m *Type) *Type { return c.soundFreshView(m, fn) })
+		if core.Same(types, t.Types()) {
+			return t
+		}
+		return c.getUnionType(types)
+	}
+	node := soundLiteralNodeOf(t)
+	if node == nil || !soundReturnedLiteralOf(node, fn) {
+		return t
+	}
+	return c.soundMarkFresh(t)
+}
+
+// soundMarkFresh copies t with the carrier flag set, recursively over the properties whose own
+// type is a nested literal of the same expression. It is memoised per type, so one literal
+// always yields one marked type: a pure function of the type, which is what anything the
+// relater reads has to be.
+func (c *Checker) soundMarkFresh(t *Type) *Type {
+	if t.objectFlags&ObjectFlagsSoundFreshReturn != 0 {
+		return t
+	}
+	key := CachedTypeKey{kind: CachedTypeKindSoundFreshReturn, typeId: t.id}
+	if cached := c.cachedTypes[key]; cached != nil {
+		return cached
+	}
+	node := soundLiteralNodeOf(t)
+	if node == nil {
+		return t
+	}
+	resolved := c.resolveStructuredTypeMembers(t)
+	members := make(ast.SymbolTable)
+	for _, prop := range c.getPropertiesOfObjectType(t) {
+		original := c.getTypeOfSymbol(prop)
+		updated := original
+		if inner := soundLiteralNodeOf(original); inner != nil && inner.Parent != nil &&
+			ast.IsPropertyAssignment(inner.Parent) && inner.Parent.Parent == node {
+			updated = c.soundMarkFresh(original)
+		}
+		if updated != original {
+			prop = c.createSymbolWithType(prop, updated)
+		}
+		members[prop.Name] = prop
+	}
+	marked := c.newAnonymousType(t.symbol, members, resolved.CallSignatures(), resolved.ConstructSignatures(), resolved.indexInfos)
+	marked.flags = resolved.flags
+	marked.objectFlags |= resolved.objectFlags | ObjectFlagsSoundFreshReturn
+	c.cachedTypes[key] = marked
+	return marked
 }

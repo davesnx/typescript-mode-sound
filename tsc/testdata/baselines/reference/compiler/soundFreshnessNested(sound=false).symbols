@@ -1,0 +1,61 @@
+//// [tests/cases/compiler/soundFreshnessNested.ts] ////
+
+=== soundFreshnessNested.ts ===
+// The rule is recursive through property assignments only. Both objects in `{ a: { b } }` are
+// constructed in the return expression, so both are unaliased at their own level. A property
+// whose value is a binding carries a reference in, and that binding is judged on its own.
+
+class Animal {
+>Animal : Symbol(Animal, Decl(soundFreshnessNested.ts, 0, 0))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(soundFreshnessNested.ts, 4, 14))
+>undefined : Symbol(undefined)
+}
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundFreshnessNested.ts, 6, 1))
+>Animal : Symbol(Animal, Decl(soundFreshnessNested.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundFreshnessNested.ts, 7, 26))
+}
+
+interface Inner {
+>Inner : Symbol(Inner, Decl(soundFreshnessNested.ts, 9, 1))
+
+    pet: Animal;
+>pet : Symbol(Inner.pet, Decl(soundFreshnessNested.ts, 11, 17))
+>Animal : Symbol(Animal, Decl(soundFreshnessNested.ts, 0, 0))
+}
+interface Outer {
+>Outer : Symbol(Outer, Decl(soundFreshnessNested.ts, 13, 1))
+
+    inner: Inner;
+>inner : Symbol(Outer.inner, Decl(soundFreshnessNested.ts, 14, 17))
+>Inner : Symbol(Inner, Decl(soundFreshnessNested.ts, 9, 1))
+}
+
+declare const dog: Dog;
+>dog : Symbol(dog, Decl(soundFreshnessNested.ts, 18, 13))
+>Dog : Symbol(Dog, Decl(soundFreshnessNested.ts, 6, 1))
+
+// Accepted: both levels are constructed in the return expression.
+const nested: () => Outer = () => ({ inner: { pet: dog } });
+>nested : Symbol(nested, Decl(soundFreshnessNested.ts, 21, 5))
+>Outer : Symbol(Outer, Decl(soundFreshnessNested.ts, 13, 1))
+>inner : Symbol(inner, Decl(soundFreshnessNested.ts, 21, 36))
+>pet : Symbol(pet, Decl(soundFreshnessNested.ts, 21, 45))
+>dog : Symbol(dog, Decl(soundFreshnessNested.ts, 18, 13))
+
+// Rejected: the inner object is a live binding.
+const held = { pet: dog };
+>held : Symbol(held, Decl(soundFreshnessNested.ts, 24, 5))
+>pet : Symbol(pet, Decl(soundFreshnessNested.ts, 24, 14))
+>dog : Symbol(dog, Decl(soundFreshnessNested.ts, 18, 13))
+
+const withBinding: () => Outer = () => ({ inner: held });
+>withBinding : Symbol(withBinding, Decl(soundFreshnessNested.ts, 25, 5))
+>Outer : Symbol(Outer, Decl(soundFreshnessNested.ts, 13, 1))
+>inner : Symbol(inner, Decl(soundFreshnessNested.ts, 25, 41))
+>held : Symbol(held, Decl(soundFreshnessNested.ts, 24, 5))
+

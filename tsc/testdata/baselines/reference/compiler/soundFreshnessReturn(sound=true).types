@@ -1,0 +1,66 @@
+//// [tests/cases/compiler/soundFreshnessReturn.ts] ////
+
+=== soundFreshnessReturn.ts ===
+// A function that returns an object literal constructs it right there, so at the moment it is
+// returned nothing else holds a reference to it and widening it to the declared return type is
+// safe. The inferred-return-type widening erases that fact before any comparison runs, so the
+// carrier restores it on the source side.
+
+class Animal {
+>Animal : Animal
+
+    private brand: void = undefined;
+>brand : void
+>undefined : undefined
+}
+class Dog extends Animal {
+>Dog : Dog
+>Animal : Animal
+
+    bark(): void {}
+>bark : () => void
+}
+
+interface Holder {
+    pet: Animal;
+>pet : Animal
+}
+
+declare const dog: Dog;
+>dog : Dog
+
+// Accepted: the literal is constructed in the return expression.
+const makeDirect: () => Holder = () => ({ pet: dog });
+>makeDirect : () => Holder
+>() => ({ pet: dog }) : () => { pet: Dog; }
+>({ pet: dog }) : { pet: Dog; }
+>{ pet: dog } : { pet: Dog; }
+>pet : Dog
+>dog : Dog
+
+function makeStatement(): Holder {
+>makeStatement : () => Holder
+
+    return { pet: dog };
+>{ pet: dog } : { pet: Dog; }
+>pet : Dog
+>dog : Dog
+}
+
+// Rejected: the value goes through a variable first, which is a live binding of its own, so
+// widening it there is observable through that binding.
+const makeBound: () => Holder = () => {
+>makeBound : () => Holder
+>() => {    const held = { pet: dog };    return held;} : () => { pet: Dog; }
+
+    const held = { pet: dog };
+>held : { pet: Dog; }
+>{ pet: dog } : { pet: Dog; }
+>pet : Dog
+>dog : Dog
+
+    return held;
+>held : { pet: Dog; }
+
+};
+

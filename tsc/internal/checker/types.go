@@ -646,6 +646,7 @@ const (
 	ObjectFlagsIdenticalBaseTypeExists     = 1 << 28 // has a defined cachedEquivalentBaseType member
 	ObjectFlagsUnresolvedMembers           = 1 << 29 // Member resolution in process
 	ObjectFlagsFromTypeNode                = 1 << 30 // Originates in resolution of AST type node
+	ObjectFlagsSoundFreshReturn            = 1 << 31 // Sound mode: a literal this function returns, whose freshness widening erased
 	// Flags that require TypeFlags.UnionOrIntersection or TypeFlags.Substitution
 	ObjectFlagsIsGenericTypeComputed = 1 << 22 // IsGenericObjectType flag has been computed
 	ObjectFlagsIsGenericObjectType   = 1 << 23 // Union or intersection contains generic object type

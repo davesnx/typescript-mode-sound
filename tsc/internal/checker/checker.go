@@ -133,6 +133,7 @@ const (
 	CachedTypeKindWidened
 	CachedTypeKindRegularObjectLiteral
 	CachedTypeKindPromisedTypeOfPromise
+	CachedTypeKindSoundFreshReturn
 	CachedTypeKindDefaultOnlyType
 	CachedTypeKindSyntheticType
 	CachedTypeKindDecoratorContext

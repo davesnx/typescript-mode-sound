@@ -1,0 +1,49 @@
+soundFreshnessWidened.ts(21,5): error TS2322: Type '{ pet: Dog; }' is not assignable to type 'Holder'.
+  Types of property 'pet' are incompatible.
+soundFreshnessWidened.ts(26,5): error TS2322: Type '{ pet: Dog; }' is not assignable to type 'Holder'.
+  Types of property 'pet' are incompatible.
+
+
+==== soundFreshnessWidened.ts (2 errors) ====
+    // Freshness is a property of the expression, not of the type. Once the literal has been
+    // widened into a declared variable, every later use is a use of that variable, and the
+    // carrier must not reach it.
+    
+    class Animal {
+        private brand: void = undefined;
+    }
+    class Dog extends Animal {
+        bark(): void {}
+    }
+    
+    interface Holder {
+        pet: Animal;
+    }
+    
+    declare const dog: Dog;
+    
+    // Rejected: the literal was widened into `stored` first.
+    const stored = { pet: dog };
+    function passThrough(): Holder {
+        return stored;
+        ~~~~~~
+!!! error TS2322: Type '{ pet: Dog; }' is not assignable to type 'Holder'.
+!!! error TS2322:   Types of property 'pet' are incompatible.
+    }
+    
+    // Rejected: returning a parameter, which the caller owns.
+    function fromParameter(given: { pet: Dog }): Holder {
+        return given;
+        ~~~~~~
+!!! error TS2322: Type '{ pet: Dog; }' is not assignable to type 'Holder'.
+!!! error TS2322:   Types of property 'pet' are incompatible.
+    }
+    
+    // Accepted: constructed in the return expression, even inside a conditional.
+    function conditional(flag: boolean): Holder {
+        if (flag) {
+            return { pet: dog };
+        }
+        return { pet: dog };
+    }
+    

@@ -1547,10 +1547,10 @@ func (c *Checker) hasCovariantVoidArgument(typeArguments []*Type, variances []Va
 }
 
 func (c *Checker) isSignatureAssignableTo(source *Signature, target *Signature, ignoreReturnTypes bool) bool {
-	return c.compareSignaturesRelated(source, target, core.IfElse(ignoreReturnTypes, SignatureCheckModeIgnoreReturnTypes, SignatureCheckModeNone), false /*reportErrors*/, nil /*errorReporter*/, c.compareTypesAssignable, nil /*reportUnreliableMarkers*/) != TernaryFalse
+	return c.compareSignaturesRelated(source, target, core.IfElse(ignoreReturnTypes, SignatureCheckModeIgnoreReturnTypes, SignatureCheckModeNone), false /*reportErrors*/, nil /*errorReporter*/, c.compareTypesAssignable, nil /*reportUnreliableMarkers*/, false /*freshSourceReturn*/) != TernaryFalse
 }
 
-func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature, checkMode SignatureCheckMode, reportErrors bool, errorReporter ErrorReporter, compareTypes TypeComparer, reportUnreliableMarkers *TypeMapper) Ternary {
+func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature, checkMode SignatureCheckMode, reportErrors bool, errorReporter ErrorReporter, compareTypes TypeComparer, reportUnreliableMarkers *TypeMapper, freshSourceReturn bool) Ternary {
 	if source == target {
 		return TernaryTrue
 	}
@@ -1665,7 +1665,7 @@ func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature,
 				c.getTypeFacts(sourceType, TypeFactsIsUndefinedOrNull) == c.getTypeFacts(targetType, TypeFactsIsUndefinedOrNull)
 			var related Ternary
 			if callbacks {
-				related = c.compareSignaturesRelated(targetSig, sourceSig, checkMode&SignatureCheckModeStrictArity|core.IfElse(strictVariance, SignatureCheckModeStrictCallback, SignatureCheckModeBivariantCallback), reportErrors, errorReporter, compareTypes, reportUnreliableMarkers)
+				related = c.compareSignaturesRelated(targetSig, sourceSig, checkMode&SignatureCheckModeStrictArity|core.IfElse(strictVariance, SignatureCheckModeStrictCallback, SignatureCheckModeBivariantCallback), reportErrors, errorReporter, compareTypes, reportUnreliableMarkers, freshSourceReturn)
 			} else {
 				if checkMode&SignatureCheckModeCallback == 0 && !strictVariance {
 					related = compareTypes(sourceType, targetType, false /*reportErrors*/)
@@ -1695,6 +1695,12 @@ func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature,
 			return result
 		}
 		sourceReturnType := c.getNonCircularReturnTypeOfSignature(source)
+		if freshSourceReturn {
+			// The literals this very function returns are unaliased at their own level, but
+			// the widening of an inferred return type erased that. Restore it, as a marked
+			// copy, on the source side only. See soundFreshReturnView.
+			sourceReturnType = c.soundFreshReturnView(source, sourceReturnType)
+		}
 		// The following block preserves behavior forbidding boolean returning functions from being assignable to type guard returning functions
 		targetTypePredicate := c.getTypePredicateOfSignature(target)
 		if targetTypePredicate != nil {
@@ -4190,7 +4196,7 @@ func (r *Relater) soundPropInvariant(source *Type, targetProp *ast.Symbol) bool 
 	if !r.soundVFGate() {
 		return false
 	}
-	if source.objectFlags&(ObjectFlagsFreshLiteral|ObjectFlagsObjectLiteral) != 0 {
+	if source.objectFlags&(ObjectFlagsFreshLiteral|ObjectFlagsObjectLiteral|ObjectFlagsSoundFreshReturn) != 0 {
 		return false
 	}
 	if r.c.isReadonlySymbol(targetProp) {
@@ -4902,7 +4908,7 @@ func (r *Relater) signatureRelatedTo(source *Signature, target *Signature, erase
 	isRelatedToWorker := func(source *Type, target *Type, reportErrors bool) Ternary {
 		return r.isRelatedToEx(source, target, RecursionFlagsBoth, reportErrors, nil /*headMessage*/, intersectionState)
 	}
-	return r.c.compareSignaturesRelated(source, target, checkMode, reportErrors, r.reportError, isRelatedToWorker, r.c.reportUnreliableMapper)
+	return r.c.compareSignaturesRelated(source, target, checkMode, reportErrors, r.reportError, isRelatedToWorker, r.c.reportUnreliableMapper, r.soundVFGate())
 }
 
 func (r *Relater) signaturesIdenticalTo(source *Type, target *Type, kind SignatureKind) Ternary {

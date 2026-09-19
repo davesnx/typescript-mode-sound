@@ -1,0 +1,41 @@
+soundFreshnessReturn.ts(27,7): error TS2322: Type '() => { pet: Dog; }' is not assignable to type '() => Holder'.
+  Type '{ pet: Dog; }' is not assignable to type 'Holder'.
+    Types of property 'pet' are incompatible.
+
+
+==== soundFreshnessReturn.ts (1 errors) ====
+    // A function that returns an object literal constructs it right there, so at the moment it is
+    // returned nothing else holds a reference to it and widening it to the declared return type is
+    // safe. The inferred-return-type widening erases that fact before any comparison runs, so the
+    // carrier restores it on the source side.
+    
+    class Animal {
+        private brand: void = undefined;
+    }
+    class Dog extends Animal {
+        bark(): void {}
+    }
+    
+    interface Holder {
+        pet: Animal;
+    }
+    
+    declare const dog: Dog;
+    
+    // Accepted: the literal is constructed in the return expression.
+    const makeDirect: () => Holder = () => ({ pet: dog });
+    function makeStatement(): Holder {
+        return { pet: dog };
+    }
+    
+    // Rejected: the value goes through a variable first, which is a live binding of its own, so
+    // widening it there is observable through that binding.
+    const makeBound: () => Holder = () => {
+          ~~~~~~~~~
+!!! error TS2322: Type '() => { pet: Dog; }' is not assignable to type '() => Holder'.
+!!! error TS2322:   Type '{ pet: Dog; }' is not assignable to type 'Holder'.
+!!! error TS2322:     Types of property 'pet' are incompatible.
+        const held = { pet: dog };
+        return held;
+    };
+    

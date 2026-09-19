@@ -1,0 +1,67 @@
+//// [tests/cases/compiler/soundFreshnessReturn.ts] ////
+
+=== soundFreshnessReturn.ts ===
+// A function that returns an object literal constructs it right there, so at the moment it is
+// returned nothing else holds a reference to it and widening it to the declared return type is
+// safe. The inferred-return-type widening erases that fact before any comparison runs, so the
+// carrier restores it on the source side.
+
+class Animal {
+>Animal : Symbol(Animal, Decl(soundFreshnessReturn.ts, 0, 0))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(soundFreshnessReturn.ts, 5, 14))
+>undefined : Symbol(undefined)
+}
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundFreshnessReturn.ts, 7, 1))
+>Animal : Symbol(Animal, Decl(soundFreshnessReturn.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundFreshnessReturn.ts, 8, 26))
+}
+
+interface Holder {
+>Holder : Symbol(Holder, Decl(soundFreshnessReturn.ts, 10, 1))
+
+    pet: Animal;
+>pet : Symbol(Holder.pet, Decl(soundFreshnessReturn.ts, 12, 18))
+>Animal : Symbol(Animal, Decl(soundFreshnessReturn.ts, 0, 0))
+}
+
+declare const dog: Dog;
+>dog : Symbol(dog, Decl(soundFreshnessReturn.ts, 16, 13))
+>Dog : Symbol(Dog, Decl(soundFreshnessReturn.ts, 7, 1))
+
+// Accepted: the literal is constructed in the return expression.
+const makeDirect: () => Holder = () => ({ pet: dog });
+>makeDirect : Symbol(makeDirect, Decl(soundFreshnessReturn.ts, 19, 5))
+>Holder : Symbol(Holder, Decl(soundFreshnessReturn.ts, 10, 1))
+>pet : Symbol(pet, Decl(soundFreshnessReturn.ts, 19, 41))
+>dog : Symbol(dog, Decl(soundFreshnessReturn.ts, 16, 13))
+
+function makeStatement(): Holder {
+>makeStatement : Symbol(makeStatement, Decl(soundFreshnessReturn.ts, 19, 54))
+>Holder : Symbol(Holder, Decl(soundFreshnessReturn.ts, 10, 1))
+
+    return { pet: dog };
+>pet : Symbol(pet, Decl(soundFreshnessReturn.ts, 21, 12))
+>dog : Symbol(dog, Decl(soundFreshnessReturn.ts, 16, 13))
+}
+
+// Rejected: the value goes through a variable first, which is a live binding of its own, so
+// widening it there is observable through that binding.
+const makeBound: () => Holder = () => {
+>makeBound : Symbol(makeBound, Decl(soundFreshnessReturn.ts, 26, 5))
+>Holder : Symbol(Holder, Decl(soundFreshnessReturn.ts, 10, 1))
+
+    const held = { pet: dog };
+>held : Symbol(held, Decl(soundFreshnessReturn.ts, 27, 9))
+>pet : Symbol(pet, Decl(soundFreshnessReturn.ts, 27, 18))
+>dog : Symbol(dog, Decl(soundFreshnessReturn.ts, 16, 13))
+
+    return held;
+>held : Symbol(held, Decl(soundFreshnessReturn.ts, 27, 9))
+
+};
+
