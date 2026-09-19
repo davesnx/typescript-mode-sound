@@ -5,6 +5,7 @@
     "scripts": {
         "check": "../../built/local/tsc -p tsconfig.json",
         "check:rejected": "../../built/local/tsc -p tsconfig.rejected.json",
+        "check:baseline": "../../built/local/tsc -p tsconfig.rejected.json --sound false",
         "run": "node --experimental-strip-types index.ts"
     }
 }

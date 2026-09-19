@@ -1,4 +1,4 @@
 {
     "extends": "./tsconfig.json",
-    "include": ["rejected.ts"]
+    "include": ["rejected.ts", "vendor.d.ts"]
 }

@@ -6,5 +6,5 @@
         "target": "ESNext",
         "module": "ESNext"
     },
-    "include": ["index.ts"]
+    "include": ["index.ts", "vendor.d.ts"]
 }

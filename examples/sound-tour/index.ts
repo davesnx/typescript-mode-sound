@@ -1,4 +1,4 @@
-// A tour of sound mode's Phase 1 rules.
+// A tour of the rules sound mode enforces today.
 //
 // Every section below is the SOUND-COMPLIANT way to write a pattern that
 // sound mode would otherwise reject. See rejected.ts for the unsound form of
@@ -8,7 +8,8 @@
 // Run:   npm run run     (node --experimental-strip-types index.ts)
 
 // ---------------------------------------------------------------------------
-// Shared types for this tour.
+// Shared types for this tour. vendor.d.ts holds the declaration-file side of
+// the trust boundary; see the last-but-one section.
 // ---------------------------------------------------------------------------
 class Animal {
     name: string;
@@ -28,6 +29,9 @@ class Cat extends Animal {}
 // properties, when the target interface is declared in a non-.d.ts file.
 // (study 01 §2.6, council2-soundness F7 — no GitHub issue)
 //
+// Unsound otherwise: the implementation narrows the parameter, and a caller
+// going through the interface passes a value the body cannot handle.
+//
 // Sound way: declare the implementation's parameter as the interface's own
 // parameter type. The body then only relies on what every caller-supplied
 // value is guaranteed to have.
@@ -44,10 +48,14 @@ console.log(shelter.adopt(new Dog("Rex")));
 console.log(shelter.adopt(new Cat("Tom")));
 
 // ---------------------------------------------------------------------------
-// Rule: mutable arrays are invariant in their element type. `Dog[]` is not
-// assignable to `Animal[]`; `readonly Animal[]` still accepts `Dog[]`; a
-// fresh array literal is contextually typed and stays fine when widened.
+// Rule: a mutable array's element type must be IDENTICAL to the target's, not
+// merely assignable to it (TS100075). A readonly array stays covariant,
+// because it has no write position left. A fresh array literal keeps the
+// covariant answer, because no other binding holds it yet.
 // (study 01 §2.3 — no GitHub issue)
+//
+// Unsound otherwise: a write through the wider alias lands in the array the
+// narrower alias still reads.
 //
 // Sound way: declare a read-only parameter as `readonly T[]`, and a
 // write-through parameter with the exact element type it writes.
@@ -64,14 +72,48 @@ function fillWithDogs(animals: Dog[]): void {
 fillWithDogs(dogs);
 console.log(`dogs after fill: ${dogs.length}`);
 
-// A fresh array literal has no other live binding to protect, so widening
-// it here is safe.
 const mixed: (string | number)[] = ["a", 1, "b"];
 console.log(`mixed: ${mixed.join(",")}`);
 
 // ---------------------------------------------------------------------------
+// Rule: a writable property must have the IDENTICAL type in source and target
+// when the target property is declared in your own .ts sources (TS100074).
+// `readonly` properties, getters and method-syntax members keep covariance. A
+// fresh object literal is exempt, and so is a literal returned from a function
+// whose return type was inferred. `unknown` gets no pass; `any` does.
+// (S3 in the design — no GitHub issue)
+//
+// Unsound otherwise: a write through the wider alias is read back through the
+// narrower one.
+//
+// Sound way: mark the property `readonly` when nothing writes it, or build the
+// value at the target's own type.
+// ---------------------------------------------------------------------------
+interface Crate {
+    readonly pet: Animal;
+}
+const dogCrate: { readonly pet: Dog; } = { pet: new Dog("Scout") };
+const crate: Crate = dogCrate;
+console.log(`crate holds ${crate.pet.name}`);
+
+interface Pen {
+    pet: Animal;
+}
+const pen: Pen = { pet: new Dog("Fido") };
+const makePen: () => Pen = () => ({ pet: new Dog("Buddy") });
+console.log(`pens hold ${pen.pet.name} and ${makePen().pet.name}`);
+
+// The same widening into a target declared in vendor.d.ts keeps TypeScript's
+// ordinary rule, even from a live binding.
+const heldByBinding = { pet: new Dog("Pip") };
+const vendorHolder: VendorHolder = heldByBinding;
+console.log(`vendor holder holds ${vendorHolder.pet.name}`);
+
+// ---------------------------------------------------------------------------
 // Rule: writing through a union-typed reference must satisfy the
 // intersection of the member property types (TS100070, GitHub #33911).
+//
+// Unsound otherwise: the write satisfies one member and corrupts the other.
 //
 // Sound way: narrow to a single member before writing its property. That
 // turns the write into an ordinary, single-type property write.
@@ -99,6 +141,9 @@ console.log(`cat value: ${catRecord.value}`);
 // ---------------------------------------------------------------------------
 // Rule: `x as never` is rejected (TS100071).
 //
+// Unsound otherwise: `never` is comparable to every type, so the cast turns
+// off the checker for whatever the value is used as next.
+//
 // Sound way: use an explicit exhaustiveness-check function instead — one
 // that only accepts `never`, called from a position the checker has already
 // narrowed to nothing.
@@ -121,6 +166,9 @@ console.log(describe("done"));
 
 // ---------------------------------------------------------------------------
 // Rule: `catch (e: any)` is rejected (TS100072); use `unknown`.
+//
+// Unsound otherwise: the annotation reinstates `any` inside the one block
+// where the value's type is genuinely unknown.
 //
 // Sound way: catch as `unknown` (or leave the annotation off — --strict
 // already makes a bare catch variable `unknown`) and narrow before use.
@@ -148,6 +196,9 @@ console.log(`parsed bad: ${parseNumber("nope")}`);
 // key not in T's constraint can never conflict and stays accepted; two
 // concrete operands with a conflicting property type report TS100073.
 //
+// Unsound otherwise: `A & B` claims both types for a key the later operand
+// overwrites.
+//
 // Sound way: only spread a generic key that is provably absent from the
 // constraint, and let concrete merges flow through the ordinary structural
 // algorithm.
@@ -168,9 +219,83 @@ function withOverrides(overrides: Partial<Options>): Options {
 console.log(JSON.stringify(withOverrides({ label: "custom" })));
 
 // ---------------------------------------------------------------------------
+// Rule: exactOptionalPropertyTypes is forced on, but only for optional
+// properties your own .ts sources declare, and for `Partial<>` of them. An
+// optional property a declaration file or the bundled lib declares keeps
+// TypeScript's ordinary rule. A project that sets the option itself keeps the
+// ordinary rule everywhere.
+//
+// Unsound otherwise: `{ label: undefined }` satisfies `label?: string`, so a
+// read of `label` returns `undefined` where the declared type says `string`.
+//
+// Sound way: leave the property out when you mean "absent", and write
+// `| undefined` into the type when you mean "present and undefined".
+// ---------------------------------------------------------------------------
+interface TourOptions {
+    label?: string;
+    retries?: number | undefined;
+}
+const absentLabel: TourOptions = { retries: undefined };
+const bothGiven: TourOptions = { label: "tour", retries: 2 };
+console.log(`options: ${String(bothGiven.label)}, ${String(absentLabel.retries)}`);
+
+const vendorOptions: VendorOptions = { label: undefined };
+console.log(`vendor label: ${String(vendorOptions.label)}`);
+
+// ---------------------------------------------------------------------------
+// Rule: for a generic declared in your own .ts sources, variance is read off
+// the declaration's syntax instead of probed by comparing two instantiations.
+// An `out T` the members contradict is rejected (TS2636). A type parameter in
+// a conditional type's check clause is unmeasurable, so the comparison falls
+// back to structure rather than trusting a measured variance.
+// (S16 in the design — no GitHub issue)
+//
+// Unsound otherwise: the probe measures a type covariant and then compares
+// only the type arguments, never the members that disagree.
+//
+// Sound way: annotate the variance the members actually have, and give a
+// conditional-typed member no write position.
+// ---------------------------------------------------------------------------
+interface Producer<out T> {
+    produce(): T;
+}
+const dogProducer: Producer<Dog> = { produce: () => new Dog("Nell") };
+const animalProducer: Producer<Animal> = dogProducer;
+console.log(`produced ${animalProducer.produce().name}`);
+
+interface Tagged<T> {
+    readonly tag: T extends string ? "text" : "other";
+}
+const taggedText: Tagged<"x"> = { tag: "text" };
+const taggedWide: Tagged<string | number> = taggedText;
+console.log(`tag: ${taggedWide.tag}`);
+
+// ---------------------------------------------------------------------------
+// Rule: a gate fires where a value flows into a target your own .ts sources
+// declare — an assignment, an argument, a return, a property initializer, a
+// default. A call into a signature a declaration file declares keeps the
+// ordinary rule, and `extends` inside a conditional type is a classification
+// question, not a write, so it keeps TypeScript's covariant answer.
+// (the trust boundary — no GitHub issue)
+//
+// Sound way: nothing to write differently. This is the boundary that keeps
+// the gates off code you did not declare.
+// ---------------------------------------------------------------------------
+const registry: VendorRegistry = {
+    admit(animals) {
+        console.log(`registry admitted ${animals.length}`);
+    },
+};
+registry.admit(dogs);
+
+type IsAnimalArray<T> = T extends Animal[] ? "yes" : "no";
+const classification: IsAnimalArray<Dog[]> = "yes";
+console.log(`Dog[] classified against Animal[]: ${classification}`);
+
+// ---------------------------------------------------------------------------
 // The strict family (strictNullChecks, noImplicitAny,
 // useUnknownInCatchVariables, exactOptionalPropertyTypes, ...) is forced on
-// by sound mode. `Dog[] | undefined` from Array.prototype.find must be
+// by sound mode. `Dog | undefined` from Array.prototype.find must be
 // checked before use, exactly as under plain --strict.
 // ---------------------------------------------------------------------------
 function findDog(name: string): Dog | undefined {
