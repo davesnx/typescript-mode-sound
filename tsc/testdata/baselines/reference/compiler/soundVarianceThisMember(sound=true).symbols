@@ -1,0 +1,47 @@
+//// [tests/cases/compiler/soundVarianceThisMember.ts] ////
+
+=== soundVarianceThisMember.ts ===
+// R-b target: T's only invariant occurrence is a declared-optional member whose type
+// mentions `this`. Excluding it leaves T covariant, from `read(): T`.
+export interface C1Unify<A> {
+>C1Unify : Symbol(C1Unify, Decl(soundVarianceThisMember.ts, 0, 0))
+>A : Symbol(A, Decl(soundVarianceThisMember.ts, 2, 25))
+
+  C1?: () => A extends C1<infer X> ? X : never
+>C1 : Symbol(C1Unify.C1, Decl(soundVarianceThisMember.ts, 2, 29))
+>A : Symbol(A, Decl(soundVarianceThisMember.ts, 2, 25))
+>C1 : Symbol(C1, Decl(soundVarianceThisMember.ts, 4, 1))
+>X : Symbol(X, Decl(soundVarianceThisMember.ts, 3, 31))
+>X : Symbol(X, Decl(soundVarianceThisMember.ts, 3, 31))
+}
+export interface C1<T> {
+>C1 : Symbol(C1, Decl(soundVarianceThisMember.ts, 4, 1))
+>T : Symbol(T, Decl(soundVarianceThisMember.ts, 5, 20))
+
+  readonly tag: "c1"
+>tag : Symbol(C1.tag, Decl(soundVarianceThisMember.ts, 5, 24))
+
+  u?: C1Unify<this>
+>u : Symbol(C1.u, Decl(soundVarianceThisMember.ts, 6, 20))
+>C1Unify : Symbol(C1Unify, Decl(soundVarianceThisMember.ts, 0, 0))
+
+  read(): T
+>read : Symbol(C1.read, Decl(soundVarianceThisMember.ts, 7, 19))
+>T : Symbol(T, Decl(soundVarianceThisMember.ts, 5, 20))
+}
+declare let sub: C1<string>
+>sub : Symbol(sub, Decl(soundVarianceThisMember.ts, 10, 11))
+>C1 : Symbol(C1, Decl(soundVarianceThisMember.ts, 4, 1))
+
+declare let sup: C1<string | number>
+>sup : Symbol(sup, Decl(soundVarianceThisMember.ts, 11, 11))
+>C1 : Symbol(C1, Decl(soundVarianceThisMember.ts, 4, 1))
+
+sup = sub // widening: accepted only once the member is excluded
+>sup : Symbol(sup, Decl(soundVarianceThisMember.ts, 11, 11))
+>sub : Symbol(sub, Decl(soundVarianceThisMember.ts, 10, 11))
+
+sub = sup // narrowing: rejected either way
+>sub : Symbol(sub, Decl(soundVarianceThisMember.ts, 10, 11))
+>sup : Symbol(sup, Decl(soundVarianceThisMember.ts, 11, 11))
+

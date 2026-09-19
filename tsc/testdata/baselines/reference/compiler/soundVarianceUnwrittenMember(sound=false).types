@@ -1,0 +1,34 @@
+//// [tests/cases/compiler/soundVarianceUnwrittenMember.ts] ////
+
+=== soundVarianceUnwrittenMember.ts ===
+// R-a target: two declared-optional members no expression in the program writes.
+export interface C2Unify<A> {
+  c2phantom?: () => A extends C2<infer X> ? X : never
+>c2phantom : (() => A extends C2<infer X> ? X : never) | undefined
+}
+export interface C2<T> {
+  readonly tag: "c2"
+>tag : "c2"
+
+  read(): T
+>read : () => T
+
+  u?: C2Unify<C2<T>>
+>u : C2Unify<C2<T>> | undefined
+}
+declare let sub: C2<string>
+>sub : C2<string>
+
+declare let sup: C2<string | number>
+>sup : C2<string | number>
+
+sup = sub
+>sup = sub : C2<string>
+>sup : C2<string | number>
+>sub : C2<string>
+
+sub = sup
+>sub = sup : C2<string | number>
+>sub : C2<string>
+>sup : C2<string | number>
+

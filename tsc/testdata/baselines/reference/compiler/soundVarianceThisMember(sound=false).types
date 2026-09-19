@@ -1,0 +1,35 @@
+//// [tests/cases/compiler/soundVarianceThisMember.ts] ////
+
+=== soundVarianceThisMember.ts ===
+// R-b target: T's only invariant occurrence is a declared-optional member whose type
+// mentions `this`. Excluding it leaves T covariant, from `read(): T`.
+export interface C1Unify<A> {
+  C1?: () => A extends C1<infer X> ? X : never
+>C1 : (() => A extends C1<infer X> ? X : never) | undefined
+}
+export interface C1<T> {
+  readonly tag: "c1"
+>tag : "c1"
+
+  u?: C1Unify<this>
+>u : C1Unify<this> | undefined
+
+  read(): T
+>read : () => T
+}
+declare let sub: C1<string>
+>sub : C1<string>
+
+declare let sup: C1<string | number>
+>sup : C1<string | number>
+
+sup = sub // widening: accepted only once the member is excluded
+>sup = sub : C1<string>
+>sup : C1<string | number>
+>sub : C1<string>
+
+sub = sup // narrowing: rejected either way
+>sub = sup : C1<string | number>
+>sub : C1<string>
+>sup : C1<string | number>
+

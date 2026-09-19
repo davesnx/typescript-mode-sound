@@ -1,0 +1,48 @@
+//// [tests/cases/compiler/soundVarianceUnwrittenMember.ts] ////
+
+=== soundVarianceUnwrittenMember.ts ===
+// R-a target: two declared-optional members no expression in the program writes.
+export interface C2Unify<A> {
+>C2Unify : Symbol(C2Unify, Decl(soundVarianceUnwrittenMember.ts, 0, 0))
+>A : Symbol(A, Decl(soundVarianceUnwrittenMember.ts, 1, 25))
+
+  c2phantom?: () => A extends C2<infer X> ? X : never
+>c2phantom : Symbol(C2Unify.c2phantom, Decl(soundVarianceUnwrittenMember.ts, 1, 29))
+>A : Symbol(A, Decl(soundVarianceUnwrittenMember.ts, 1, 25))
+>C2 : Symbol(C2, Decl(soundVarianceUnwrittenMember.ts, 3, 1))
+>X : Symbol(X, Decl(soundVarianceUnwrittenMember.ts, 2, 38))
+>X : Symbol(X, Decl(soundVarianceUnwrittenMember.ts, 2, 38))
+}
+export interface C2<T> {
+>C2 : Symbol(C2, Decl(soundVarianceUnwrittenMember.ts, 3, 1))
+>T : Symbol(T, Decl(soundVarianceUnwrittenMember.ts, 4, 20))
+
+  readonly tag: "c2"
+>tag : Symbol(C2.tag, Decl(soundVarianceUnwrittenMember.ts, 4, 24))
+
+  read(): T
+>read : Symbol(C2.read, Decl(soundVarianceUnwrittenMember.ts, 5, 20))
+>T : Symbol(T, Decl(soundVarianceUnwrittenMember.ts, 4, 20))
+
+  u?: C2Unify<C2<T>>
+>u : Symbol(C2.u, Decl(soundVarianceUnwrittenMember.ts, 6, 11))
+>C2Unify : Symbol(C2Unify, Decl(soundVarianceUnwrittenMember.ts, 0, 0))
+>C2 : Symbol(C2, Decl(soundVarianceUnwrittenMember.ts, 3, 1))
+>T : Symbol(T, Decl(soundVarianceUnwrittenMember.ts, 4, 20))
+}
+declare let sub: C2<string>
+>sub : Symbol(sub, Decl(soundVarianceUnwrittenMember.ts, 9, 11))
+>C2 : Symbol(C2, Decl(soundVarianceUnwrittenMember.ts, 3, 1))
+
+declare let sup: C2<string | number>
+>sup : Symbol(sup, Decl(soundVarianceUnwrittenMember.ts, 10, 11))
+>C2 : Symbol(C2, Decl(soundVarianceUnwrittenMember.ts, 3, 1))
+
+sup = sub
+>sup : Symbol(sup, Decl(soundVarianceUnwrittenMember.ts, 10, 11))
+>sub : Symbol(sub, Decl(soundVarianceUnwrittenMember.ts, 9, 11))
+
+sub = sup
+>sub : Symbol(sub, Decl(soundVarianceUnwrittenMember.ts, 9, 11))
+>sup : Symbol(sup, Decl(soundVarianceUnwrittenMember.ts, 10, 11))
+

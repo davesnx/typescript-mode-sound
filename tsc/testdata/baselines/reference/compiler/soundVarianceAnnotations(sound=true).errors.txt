@@ -1,0 +1,43 @@
+soundVarianceAnnotations.ts(19,20): error TS2636: Type 'WrongOut<sub-T>' is not assignable to type 'WrongOut<super-T>' as implied by variance annotation.
+  Types of property 'consume' are incompatible.
+    Type '(value: sub-T) => void' is not assignable to type '(value: super-T) => void'.
+      Types of parameters 'value' and 'value' are incompatible.
+        Type 'super-T' is not assignable to type 'sub-T'.
+
+
+==== soundVarianceAnnotations.ts (1 errors) ====
+    // A declared `in`/`out` annotation wins over the syntactic table, exactly as it wins over
+    // TypeScript's probe. The existing relation-based annotation check still rejects an
+    // annotation the members contradict, so the syntactic rule does not weaken it.
+    
+    interface Producer<out T> {
+        produce(): T;
+    }
+    declare const producesDog: Producer<Dog>;
+    const producesAnimal: Producer<Animal> = producesDog;
+    
+    interface Both<in out T> {
+        produce(): T;
+        consume(value: T): void;
+    }
+    declare const bothDog: Both<Dog>;
+    const bothSame: Both<Dog> = bothDog;
+    
+    // `out T` is contradicted by a method that takes T.
+    interface WrongOut<out T> {
+                       ~~~~~
+!!! error TS2636: Type 'WrongOut<sub-T>' is not assignable to type 'WrongOut<super-T>' as implied by variance annotation.
+!!! error TS2636:   Types of property 'consume' are incompatible.
+!!! error TS2636:     Type '(value: sub-T) => void' is not assignable to type '(value: super-T) => void'.
+!!! error TS2636:       Types of parameters 'value' and 'value' are incompatible.
+!!! error TS2636:         Type 'super-T' is not assignable to type 'sub-T'.
+        consume(value: T): void;
+    }
+    
+    class Animal {
+        private brand: void = undefined;
+    }
+    class Dog extends Animal {
+        bark(): void {}
+    }
+    

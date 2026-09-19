@@ -1,0 +1,41 @@
+//// [tests/cases/compiler/soundVarianceStatic.ts] ////
+
+=== soundVarianceStatic.ts ===
+// A phantom *static* member. synvar skips statics already, so no rule may change this
+// file; the instance member `u` is the one that carries T.
+export class C6<T> {
+>C6 : Symbol(C6, Decl(soundVarianceStatic.ts, 0, 0))
+>T : Symbol(T, Decl(soundVarianceStatic.ts, 2, 16))
+
+  static c6phantom?: { k?: string }
+>c6phantom : Symbol(C6.c6phantom, Decl(soundVarianceStatic.ts, 2, 20))
+>k : Symbol(k, Decl(soundVarianceStatic.ts, 3, 22))
+
+  readonly tag = "c6"
+>tag : Symbol(C6.tag, Decl(soundVarianceStatic.ts, 3, 35))
+
+  read(): T { return undefined as unknown as T }
+>read : Symbol(C6.read, Decl(soundVarianceStatic.ts, 4, 21))
+>T : Symbol(T, Decl(soundVarianceStatic.ts, 2, 16))
+>undefined : Symbol(undefined)
+>T : Symbol(T, Decl(soundVarianceStatic.ts, 2, 16))
+
+  declare u: { c6inst: (t: T) => T }
+>u : Symbol(C6.u, Decl(soundVarianceStatic.ts, 5, 48))
+>c6inst : Symbol(c6inst, Decl(soundVarianceStatic.ts, 6, 14))
+>t : Symbol(t, Decl(soundVarianceStatic.ts, 6, 24))
+>T : Symbol(T, Decl(soundVarianceStatic.ts, 2, 16))
+>T : Symbol(T, Decl(soundVarianceStatic.ts, 2, 16))
+}
+declare let sub: C6<string>
+>sub : Symbol(sub, Decl(soundVarianceStatic.ts, 8, 11))
+>C6 : Symbol(C6, Decl(soundVarianceStatic.ts, 0, 0))
+
+declare let sup: C6<string | number>
+>sup : Symbol(sup, Decl(soundVarianceStatic.ts, 9, 11))
+>C6 : Symbol(C6, Decl(soundVarianceStatic.ts, 0, 0))
+
+sup = sub
+>sup : Symbol(sup, Decl(soundVarianceStatic.ts, 9, 11))
+>sub : Symbol(sub, Decl(soundVarianceStatic.ts, 8, 11))
+

@@ -1,0 +1,43 @@
+//// [tests/cases/compiler/soundVarianceSymbolKey.ts] ////
+
+=== soundVarianceSymbolKey.ts ===
+// R-c target: the phantom member's name is a computed `unique symbol` key.
+export const c7Key: unique symbol = Symbol.for("c7")
+>c7Key : unique symbol
+>Symbol.for("c7") : unique symbol
+>Symbol.for : (key: string) => symbol
+>Symbol : SymbolConstructor
+>for : (key: string) => symbol
+>"c7" : "c7"
+
+export interface C7Unify<A> {
+  c7phantom?: () => A extends C7<infer X> ? X : never
+>c7phantom : (() => A extends C7<infer X> ? X : never) | undefined
+}
+export interface C7<T> {
+  readonly tag: "c7"
+>tag : "c7"
+
+  read(): T
+>read : () => T
+
+  [c7Key]?: C7Unify<C7<T>>
+>[c7Key] : C7Unify<C7<T>> | undefined
+>c7Key : unique symbol
+}
+declare let sub: C7<string>
+>sub : C7<string>
+
+declare let sup: C7<string | number>
+>sup : C7<string | number>
+
+sup = sub
+>sup = sub : C7<string>
+>sup : C7<string | number>
+>sub : C7<string>
+
+sub = sup
+>sub = sup : C7<string | number>
+>sub : C7<string>
+>sup : C7<string | number>
+

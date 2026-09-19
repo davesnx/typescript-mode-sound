@@ -1,0 +1,59 @@
+//// [tests/cases/compiler/soundVarianceWrittenMember.ts] ////
+
+=== soundVarianceWrittenMember.ts ===
+// The same shape, but one object literal writes the T-carrying key, so that member is
+// not phantom and must keep its invariant occurrence under every rule.
+export interface C3Unify<A> {
+>C3Unify : Symbol(C3Unify, Decl(soundVarianceWrittenMember.ts, 0, 0))
+>A : Symbol(A, Decl(soundVarianceWrittenMember.ts, 2, 25))
+
+  c3phantom?: () => A extends C3<infer X> ? X : never
+>c3phantom : Symbol(C3Unify.c3phantom, Decl(soundVarianceWrittenMember.ts, 2, 29))
+>A : Symbol(A, Decl(soundVarianceWrittenMember.ts, 2, 25))
+>C3 : Symbol(C3, Decl(soundVarianceWrittenMember.ts, 4, 1))
+>X : Symbol(X, Decl(soundVarianceWrittenMember.ts, 3, 38))
+>X : Symbol(X, Decl(soundVarianceWrittenMember.ts, 3, 38))
+}
+export interface C3<T> {
+>C3 : Symbol(C3, Decl(soundVarianceWrittenMember.ts, 4, 1))
+>T : Symbol(T, Decl(soundVarianceWrittenMember.ts, 5, 20))
+
+  readonly tag: "c3"
+>tag : Symbol(C3.tag, Decl(soundVarianceWrittenMember.ts, 5, 24))
+
+  read(): T
+>read : Symbol(C3.read, Decl(soundVarianceWrittenMember.ts, 6, 20))
+>T : Symbol(T, Decl(soundVarianceWrittenMember.ts, 5, 20))
+
+  u?: C3Unify<C3<T>>
+>u : Symbol(C3.u, Decl(soundVarianceWrittenMember.ts, 7, 11))
+>C3Unify : Symbol(C3Unify, Decl(soundVarianceWrittenMember.ts, 0, 0))
+>C3 : Symbol(C3, Decl(soundVarianceWrittenMember.ts, 4, 1))
+>T : Symbol(T, Decl(soundVarianceWrittenMember.ts, 5, 20))
+}
+export const writeU: C3<string> = {
+>writeU : Symbol(writeU, Decl(soundVarianceWrittenMember.ts, 10, 12))
+>C3 : Symbol(C3, Decl(soundVarianceWrittenMember.ts, 4, 1))
+
+  tag: "c3",
+>tag : Symbol(tag, Decl(soundVarianceWrittenMember.ts, 10, 35))
+
+  read: () => "s",
+>read : Symbol(read, Decl(soundVarianceWrittenMember.ts, 11, 12))
+
+  u: { c3phantom: () => "s" }
+>u : Symbol(u, Decl(soundVarianceWrittenMember.ts, 12, 18))
+>c3phantom : Symbol(c3phantom, Decl(soundVarianceWrittenMember.ts, 13, 6))
+}
+declare let sub: C3<string>
+>sub : Symbol(sub, Decl(soundVarianceWrittenMember.ts, 15, 11))
+>C3 : Symbol(C3, Decl(soundVarianceWrittenMember.ts, 4, 1))
+
+declare let sup: C3<string | number>
+>sup : Symbol(sup, Decl(soundVarianceWrittenMember.ts, 16, 11))
+>C3 : Symbol(C3, Decl(soundVarianceWrittenMember.ts, 4, 1))
+
+sup = sub
+>sup : Symbol(sup, Decl(soundVarianceWrittenMember.ts, 16, 11))
+>sub : Symbol(sub, Decl(soundVarianceWrittenMember.ts, 15, 11))
+

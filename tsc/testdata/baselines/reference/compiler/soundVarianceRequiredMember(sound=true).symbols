@@ -1,0 +1,44 @@
+//// [tests/cases/compiler/soundVarianceRequiredMember.ts] ////
+
+=== soundVarianceRequiredMember.ts ===
+// The same shape with every member required. No rule may touch it.
+export interface C4Unify<A> {
+>C4Unify : Symbol(C4Unify, Decl(soundVarianceRequiredMember.ts, 0, 0))
+>A : Symbol(A, Decl(soundVarianceRequiredMember.ts, 1, 25))
+
+  c4phantom: () => A extends C4<infer X> ? X : never
+>c4phantom : Symbol(C4Unify.c4phantom, Decl(soundVarianceRequiredMember.ts, 1, 29))
+>A : Symbol(A, Decl(soundVarianceRequiredMember.ts, 1, 25))
+>C4 : Symbol(C4, Decl(soundVarianceRequiredMember.ts, 3, 1))
+>X : Symbol(X, Decl(soundVarianceRequiredMember.ts, 2, 37))
+>X : Symbol(X, Decl(soundVarianceRequiredMember.ts, 2, 37))
+}
+export interface C4<T> {
+>C4 : Symbol(C4, Decl(soundVarianceRequiredMember.ts, 3, 1))
+>T : Symbol(T, Decl(soundVarianceRequiredMember.ts, 4, 20))
+
+  readonly tag: "c4"
+>tag : Symbol(C4.tag, Decl(soundVarianceRequiredMember.ts, 4, 24))
+
+  read(): T
+>read : Symbol(C4.read, Decl(soundVarianceRequiredMember.ts, 5, 20))
+>T : Symbol(T, Decl(soundVarianceRequiredMember.ts, 4, 20))
+
+  u: C4Unify<C4<T>>
+>u : Symbol(C4.u, Decl(soundVarianceRequiredMember.ts, 6, 11))
+>C4Unify : Symbol(C4Unify, Decl(soundVarianceRequiredMember.ts, 0, 0))
+>C4 : Symbol(C4, Decl(soundVarianceRequiredMember.ts, 3, 1))
+>T : Symbol(T, Decl(soundVarianceRequiredMember.ts, 4, 20))
+}
+declare let sub: C4<string>
+>sub : Symbol(sub, Decl(soundVarianceRequiredMember.ts, 9, 11))
+>C4 : Symbol(C4, Decl(soundVarianceRequiredMember.ts, 3, 1))
+
+declare let sup: C4<string | number>
+>sup : Symbol(sup, Decl(soundVarianceRequiredMember.ts, 10, 11))
+>C4 : Symbol(C4, Decl(soundVarianceRequiredMember.ts, 3, 1))
+
+sup = sub
+>sup : Symbol(sup, Decl(soundVarianceRequiredMember.ts, 10, 11))
+>sub : Symbol(sub, Decl(soundVarianceRequiredMember.ts, 9, 11))
+

@@ -1,0 +1,23 @@
+soundVarianceRequiredMember.ts(12,1): error TS2322: Type 'C4<string>' is not assignable to type 'C4<string | number>'.
+  Type 'string | number' is not assignable to type 'string'.
+    Type 'number' is not assignable to type 'string'.
+
+
+==== soundVarianceRequiredMember.ts (1 errors) ====
+    // The same shape with every member required. No rule may touch it.
+    export interface C4Unify<A> {
+      c4phantom: () => A extends C4<infer X> ? X : never
+    }
+    export interface C4<T> {
+      readonly tag: "c4"
+      read(): T
+      u: C4Unify<C4<T>>
+    }
+    declare let sub: C4<string>
+    declare let sup: C4<string | number>
+    sup = sub
+    ~~~
+!!! error TS2322: Type 'C4<string>' is not assignable to type 'C4<string | number>'.
+!!! error TS2322:   Type 'string | number' is not assignable to type 'string'.
+!!! error TS2322:     Type 'number' is not assignable to type 'string'.
+    

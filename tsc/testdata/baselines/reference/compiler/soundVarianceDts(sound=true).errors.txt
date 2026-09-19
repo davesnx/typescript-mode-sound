@@ -1,0 +1,38 @@
+main.ts(10,7): error TS2322: Type 'OwnBox<Dog>' is not assignable to type 'OwnBox<Animal>'.
+  Types of property 'write' are incompatible.
+    Type '(value: Dog) => void' is not assignable to type '(value: Animal) => void'.
+      Types of parameters 'value' and 'value' are incompatible.
+        Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+
+
+==== lib.d.ts (0 errors) ====
+    declare class Animal {
+        private brand: void;
+    }
+    declare class Dog extends Animal {
+        bark(): void;
+    }
+    interface LibBox<T> {
+        read(): T;
+        write(value: T): void;
+    }
+    
+==== main.ts (1 errors) ====
+    interface OwnBox<T> {
+        read(): T;
+        write(value: T): void;
+    }
+    
+    declare const libDog: LibBox<Dog>;
+    declare const ownDog: OwnBox<Dog>;
+    
+    const libWide: LibBox<Animal> = libDog;
+    const ownWide: OwnBox<Animal> = ownDog;
+          ~~~~~~~
+!!! error TS2322: Type 'OwnBox<Dog>' is not assignable to type 'OwnBox<Animal>'.
+!!! error TS2322:   Types of property 'write' are incompatible.
+!!! error TS2322:     Type '(value: Dog) => void' is not assignable to type '(value: Animal) => void'.
+!!! error TS2322:       Types of parameters 'value' and 'value' are incompatible.
+!!! error TS2322:         Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! related TS2728 lib.d.ts:--:--: 'bark' is declared here.
+    

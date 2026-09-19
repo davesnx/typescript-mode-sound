@@ -1,0 +1,76 @@
+//// [tests/cases/compiler/soundVarianceAnnotations.ts] ////
+
+=== soundVarianceAnnotations.ts ===
+// A declared `in`/`out` annotation wins over the syntactic table, exactly as it wins over
+// TypeScript's probe. The existing relation-based annotation check still rejects an
+// annotation the members contradict, so the syntactic rule does not weaken it.
+
+interface Producer<out T> {
+>Producer : Symbol(Producer, Decl(soundVarianceAnnotations.ts, 0, 0))
+>T : Symbol(T, Decl(soundVarianceAnnotations.ts, 4, 19))
+
+    produce(): T;
+>produce : Symbol(Producer.produce, Decl(soundVarianceAnnotations.ts, 4, 27))
+>T : Symbol(T, Decl(soundVarianceAnnotations.ts, 4, 19))
+}
+declare const producesDog: Producer<Dog>;
+>producesDog : Symbol(producesDog, Decl(soundVarianceAnnotations.ts, 7, 13))
+>Producer : Symbol(Producer, Decl(soundVarianceAnnotations.ts, 0, 0))
+>Dog : Symbol(Dog, Decl(soundVarianceAnnotations.ts, 24, 1))
+
+const producesAnimal: Producer<Animal> = producesDog;
+>producesAnimal : Symbol(producesAnimal, Decl(soundVarianceAnnotations.ts, 8, 5))
+>Producer : Symbol(Producer, Decl(soundVarianceAnnotations.ts, 0, 0))
+>Animal : Symbol(Animal, Decl(soundVarianceAnnotations.ts, 20, 1))
+>producesDog : Symbol(producesDog, Decl(soundVarianceAnnotations.ts, 7, 13))
+
+interface Both<in out T> {
+>Both : Symbol(Both, Decl(soundVarianceAnnotations.ts, 8, 53))
+>T : Symbol(T, Decl(soundVarianceAnnotations.ts, 10, 15))
+
+    produce(): T;
+>produce : Symbol(Both.produce, Decl(soundVarianceAnnotations.ts, 10, 26))
+>T : Symbol(T, Decl(soundVarianceAnnotations.ts, 10, 15))
+
+    consume(value: T): void;
+>consume : Symbol(Both.consume, Decl(soundVarianceAnnotations.ts, 11, 17))
+>value : Symbol(value, Decl(soundVarianceAnnotations.ts, 12, 12))
+>T : Symbol(T, Decl(soundVarianceAnnotations.ts, 10, 15))
+}
+declare const bothDog: Both<Dog>;
+>bothDog : Symbol(bothDog, Decl(soundVarianceAnnotations.ts, 14, 13))
+>Both : Symbol(Both, Decl(soundVarianceAnnotations.ts, 8, 53))
+>Dog : Symbol(Dog, Decl(soundVarianceAnnotations.ts, 24, 1))
+
+const bothSame: Both<Dog> = bothDog;
+>bothSame : Symbol(bothSame, Decl(soundVarianceAnnotations.ts, 15, 5))
+>Both : Symbol(Both, Decl(soundVarianceAnnotations.ts, 8, 53))
+>Dog : Symbol(Dog, Decl(soundVarianceAnnotations.ts, 24, 1))
+>bothDog : Symbol(bothDog, Decl(soundVarianceAnnotations.ts, 14, 13))
+
+// `out T` is contradicted by a method that takes T.
+interface WrongOut<out T> {
+>WrongOut : Symbol(WrongOut, Decl(soundVarianceAnnotations.ts, 15, 36))
+>T : Symbol(T, Decl(soundVarianceAnnotations.ts, 18, 19))
+
+    consume(value: T): void;
+>consume : Symbol(WrongOut.consume, Decl(soundVarianceAnnotations.ts, 18, 27))
+>value : Symbol(value, Decl(soundVarianceAnnotations.ts, 19, 12))
+>T : Symbol(T, Decl(soundVarianceAnnotations.ts, 18, 19))
+}
+
+class Animal {
+>Animal : Symbol(Animal, Decl(soundVarianceAnnotations.ts, 20, 1))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(soundVarianceAnnotations.ts, 22, 14))
+>undefined : Symbol(undefined)
+}
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundVarianceAnnotations.ts, 24, 1))
+>Animal : Symbol(Animal, Decl(soundVarianceAnnotations.ts, 20, 1))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundVarianceAnnotations.ts, 25, 26))
+}
+

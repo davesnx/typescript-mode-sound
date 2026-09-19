@@ -1,0 +1,33 @@
+soundVarianceUnwrittenMember.ts(12,1): error TS2375: Type 'C2<string>' is not assignable to type 'C2<string | number>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+  Type 'string | number' is not assignable to type 'string'.
+    Type 'number' is not assignable to type 'string'.
+soundVarianceUnwrittenMember.ts(13,1): error TS2375: Type 'C2<string | number>' is not assignable to type 'C2<string>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+  The types returned by 'read()' are incompatible between these types.
+    Type 'string | number' is not assignable to type 'string'.
+      Type 'number' is not assignable to type 'string'.
+
+
+==== soundVarianceUnwrittenMember.ts (2 errors) ====
+    // R-a target: two declared-optional members no expression in the program writes.
+    export interface C2Unify<A> {
+      c2phantom?: () => A extends C2<infer X> ? X : never
+    }
+    export interface C2<T> {
+      readonly tag: "c2"
+      read(): T
+      u?: C2Unify<C2<T>>
+    }
+    declare let sub: C2<string>
+    declare let sup: C2<string | number>
+    sup = sub
+    ~~~
+!!! error TS2375: Type 'C2<string>' is not assignable to type 'C2<string | number>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+!!! error TS2375:   Type 'string | number' is not assignable to type 'string'.
+!!! error TS2375:     Type 'number' is not assignable to type 'string'.
+    sub = sup
+    ~~~
+!!! error TS2375: Type 'C2<string | number>' is not assignable to type 'C2<string>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+!!! error TS2375:   The types returned by 'read()' are incompatible between these types.
+!!! error TS2375:     Type 'string | number' is not assignable to type 'string'.
+!!! error TS2375:       Type 'number' is not assignable to type 'string'.
+    

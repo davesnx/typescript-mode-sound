@@ -1,0 +1,49 @@
+//// [tests/cases/compiler/soundVarianceDts.ts] ////
+
+=== lib.d.ts ===
+declare class Animal {
+>Animal : Animal
+
+    private brand: void;
+>brand : void
+}
+declare class Dog extends Animal {
+>Dog : Dog
+>Animal : Animal
+
+    bark(): void;
+>bark : () => void
+}
+interface LibBox<T> {
+    read(): T;
+>read : () => T
+
+    write(value: T): void;
+>write : (value: T) => void
+>value : T
+}
+
+=== main.ts ===
+interface OwnBox<T> {
+    read(): T;
+>read : () => T
+
+    write(value: T): void;
+>write : (value: T) => void
+>value : T
+}
+
+declare const libDog: LibBox<Dog>;
+>libDog : LibBox<Dog>
+
+declare const ownDog: OwnBox<Dog>;
+>ownDog : OwnBox<Dog>
+
+const libWide: LibBox<Animal> = libDog;
+>libWide : LibBox<Animal>
+>libDog : LibBox<Dog>
+
+const ownWide: OwnBox<Animal> = ownDog;
+>ownWide : OwnBox<Animal>
+>ownDog : OwnBox<Dog>
+

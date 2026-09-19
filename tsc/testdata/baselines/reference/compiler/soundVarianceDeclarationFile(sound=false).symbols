@@ -1,0 +1,54 @@
+//// [tests/cases/compiler/soundVarianceDeclarationFile.ts] ////
+
+=== lib.d.ts ===
+export interface C5Unify<A> {
+>C5Unify : Symbol(C5Unify, Decl(lib.d.ts, --, --))
+>A : Symbol(A, Decl(lib.d.ts, --, --))
+
+  c5phantom?: () => A extends C5<infer X> ? X : never
+>c5phantom : Symbol(C5Unify.c5phantom, Decl(lib.d.ts, --, --))
+>A : Symbol(A, Decl(lib.d.ts, --, --))
+>C5 : Symbol(C5, Decl(lib.d.ts, --, --))
+>X : Symbol(X, Decl(lib.d.ts, --, --))
+>X : Symbol(X, Decl(lib.d.ts, --, --))
+}
+export interface C5<T> {
+>C5 : Symbol(C5, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+  readonly tag: "c5"
+>tag : Symbol(C5.tag, Decl(lib.d.ts, --, --))
+
+  read(): T
+>read : Symbol(C5.read, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+  u?: C5Unify<C5<T>>
+>u : Symbol(C5.u, Decl(lib.d.ts, --, --))
+>C5Unify : Symbol(C5Unify, Decl(lib.d.ts, --, --))
+>C5 : Symbol(C5, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+}
+
+=== main.ts ===
+// The phantom member is declared in a .d.ts. synvar does not read declaration files
+// while synvardts is off, so no rule may change this file.
+import type { C5 } from "./lib.js"
+>C5 : Symbol(C5, Decl(main.ts, 2, 13))
+
+declare let sub: C5<string>
+>sub : Symbol(sub, Decl(main.ts, 3, 11))
+>C5 : Symbol(C5, Decl(main.ts, 2, 13))
+
+declare let sup: C5<string | number>
+>sup : Symbol(sup, Decl(main.ts, 4, 11))
+>C5 : Symbol(C5, Decl(main.ts, 2, 13))
+
+sup = sub
+>sup : Symbol(sup, Decl(main.ts, 4, 11))
+>sub : Symbol(sub, Decl(main.ts, 3, 11))
+
+sub = sup
+>sub : Symbol(sub, Decl(main.ts, 3, 11))
+>sup : Symbol(sup, Decl(main.ts, 4, 11))
+

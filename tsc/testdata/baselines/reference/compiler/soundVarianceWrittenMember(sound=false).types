@@ -1,0 +1,50 @@
+//// [tests/cases/compiler/soundVarianceWrittenMember.ts] ////
+
+=== soundVarianceWrittenMember.ts ===
+// The same shape, but one object literal writes the T-carrying key, so that member is
+// not phantom and must keep its invariant occurrence under every rule.
+export interface C3Unify<A> {
+  c3phantom?: () => A extends C3<infer X> ? X : never
+>c3phantom : (() => A extends C3<infer X> ? X : never) | undefined
+}
+export interface C3<T> {
+  readonly tag: "c3"
+>tag : "c3"
+
+  read(): T
+>read : () => T
+
+  u?: C3Unify<C3<T>>
+>u : C3Unify<C3<T>> | undefined
+}
+export const writeU: C3<string> = {
+>writeU : C3<string>
+>{  tag: "c3",  read: () => "s",  u: { c3phantom: () => "s" }} : { tag: "c3"; read: () => string; u: { c3phantom: () => string; }; }
+
+  tag: "c3",
+>tag : "c3"
+>"c3" : "c3"
+
+  read: () => "s",
+>read : () => string
+>() => "s" : () => string
+>"s" : "s"
+
+  u: { c3phantom: () => "s" }
+>u : { c3phantom: () => string; }
+>{ c3phantom: () => "s" } : { c3phantom: () => string; }
+>c3phantom : () => string
+>() => "s" : () => string
+>"s" : "s"
+}
+declare let sub: C3<string>
+>sub : C3<string>
+
+declare let sup: C3<string | number>
+>sup : C3<string | number>
+
+sup = sub
+>sup = sub : C3<string>
+>sup : C3<string | number>
+>sub : C3<string>
+

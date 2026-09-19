@@ -1,0 +1,28 @@
+soundVarianceStatic.ts(11,1): error TS2322: Type 'C6<string>' is not assignable to type 'C6<string | number>'.
+  The types of 'u.c6inst' are incompatible between these types.
+    Type '(t: string) => string' is not assignable to type '(t: string | number) => string | number'.
+      Types of parameters 't' and 't' are incompatible.
+        Type 'string | number' is not assignable to type 'string'.
+          Type 'number' is not assignable to type 'string'.
+
+
+==== soundVarianceStatic.ts (1 errors) ====
+    // A phantom *static* member. synvar skips statics already, so no rule may change this
+    // file; the instance member `u` is the one that carries T.
+    export class C6<T> {
+      static c6phantom?: { k?: string }
+      readonly tag = "c6"
+      read(): T { return undefined as unknown as T }
+      declare u: { c6inst: (t: T) => T }
+    }
+    declare let sub: C6<string>
+    declare let sup: C6<string | number>
+    sup = sub
+    ~~~
+!!! error TS2322: Type 'C6<string>' is not assignable to type 'C6<string | number>'.
+!!! error TS2322:   The types of 'u.c6inst' are incompatible between these types.
+!!! error TS2322:     Type '(t: string) => string' is not assignable to type '(t: string | number) => string | number'.
+!!! error TS2322:       Types of parameters 't' and 't' are incompatible.
+!!! error TS2322:         Type 'string | number' is not assignable to type 'string'.
+!!! error TS2322:           Type 'number' is not assignable to type 'string'.
+    

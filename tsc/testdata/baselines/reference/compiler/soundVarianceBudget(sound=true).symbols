@@ -1,0 +1,2133 @@
+//// [tests/cases/compiler/soundVarianceBudget.ts] ////
+
+=== lib.d.ts ===
+declare class Animal {
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+
+    private brand: void;
+>brand : Symbol(Animal.brand, Decl(lib.d.ts, --, --))
+}
+declare class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(lib.d.ts, --, --))
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+
+    bark(): void;
+>bark : Symbol(Dog.bark, Decl(lib.d.ts, --, --))
+}
+interface Wide<T> {
+>Wide : Symbol(Wide, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m0: { a0: { b0: { c0: T } } };
+>m0 : Symbol(Wide.m0, Decl(lib.d.ts, --, --))
+>a0 : Symbol(a0, Decl(lib.d.ts, --, --))
+>b0 : Symbol(b0, Decl(lib.d.ts, --, --))
+>c0 : Symbol(c0, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m1: { a1: { b1: { c1: T } } };
+>m1 : Symbol(Wide.m1, Decl(lib.d.ts, --, --))
+>a1 : Symbol(a1, Decl(lib.d.ts, --, --))
+>b1 : Symbol(b1, Decl(lib.d.ts, --, --))
+>c1 : Symbol(c1, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m2: { a2: { b2: { c2: T } } };
+>m2 : Symbol(Wide.m2, Decl(lib.d.ts, --, --))
+>a2 : Symbol(a2, Decl(lib.d.ts, --, --))
+>b2 : Symbol(b2, Decl(lib.d.ts, --, --))
+>c2 : Symbol(c2, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m3: { a3: { b3: { c3: T } } };
+>m3 : Symbol(Wide.m3, Decl(lib.d.ts, --, --))
+>a3 : Symbol(a3, Decl(lib.d.ts, --, --))
+>b3 : Symbol(b3, Decl(lib.d.ts, --, --))
+>c3 : Symbol(c3, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m4: { a4: { b4: { c4: T } } };
+>m4 : Symbol(Wide.m4, Decl(lib.d.ts, --, --))
+>a4 : Symbol(a4, Decl(lib.d.ts, --, --))
+>b4 : Symbol(b4, Decl(lib.d.ts, --, --))
+>c4 : Symbol(c4, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m5: { a5: { b5: { c5: T } } };
+>m5 : Symbol(Wide.m5, Decl(lib.d.ts, --, --))
+>a5 : Symbol(a5, Decl(lib.d.ts, --, --))
+>b5 : Symbol(b5, Decl(lib.d.ts, --, --))
+>c5 : Symbol(c5, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m6: { a6: { b6: { c6: T } } };
+>m6 : Symbol(Wide.m6, Decl(lib.d.ts, --, --))
+>a6 : Symbol(a6, Decl(lib.d.ts, --, --))
+>b6 : Symbol(b6, Decl(lib.d.ts, --, --))
+>c6 : Symbol(c6, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m7: { a7: { b7: { c7: T } } };
+>m7 : Symbol(Wide.m7, Decl(lib.d.ts, --, --))
+>a7 : Symbol(a7, Decl(lib.d.ts, --, --))
+>b7 : Symbol(b7, Decl(lib.d.ts, --, --))
+>c7 : Symbol(c7, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m8: { a8: { b8: { c8: T } } };
+>m8 : Symbol(Wide.m8, Decl(lib.d.ts, --, --))
+>a8 : Symbol(a8, Decl(lib.d.ts, --, --))
+>b8 : Symbol(b8, Decl(lib.d.ts, --, --))
+>c8 : Symbol(c8, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m9: { a9: { b9: { c9: T } } };
+>m9 : Symbol(Wide.m9, Decl(lib.d.ts, --, --))
+>a9 : Symbol(a9, Decl(lib.d.ts, --, --))
+>b9 : Symbol(b9, Decl(lib.d.ts, --, --))
+>c9 : Symbol(c9, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m10: { a10: { b10: { c10: T } } };
+>m10 : Symbol(Wide.m10, Decl(lib.d.ts, --, --))
+>a10 : Symbol(a10, Decl(lib.d.ts, --, --))
+>b10 : Symbol(b10, Decl(lib.d.ts, --, --))
+>c10 : Symbol(c10, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m11: { a11: { b11: { c11: T } } };
+>m11 : Symbol(Wide.m11, Decl(lib.d.ts, --, --))
+>a11 : Symbol(a11, Decl(lib.d.ts, --, --))
+>b11 : Symbol(b11, Decl(lib.d.ts, --, --))
+>c11 : Symbol(c11, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m12: { a12: { b12: { c12: T } } };
+>m12 : Symbol(Wide.m12, Decl(lib.d.ts, --, --))
+>a12 : Symbol(a12, Decl(lib.d.ts, --, --))
+>b12 : Symbol(b12, Decl(lib.d.ts, --, --))
+>c12 : Symbol(c12, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m13: { a13: { b13: { c13: T } } };
+>m13 : Symbol(Wide.m13, Decl(lib.d.ts, --, --))
+>a13 : Symbol(a13, Decl(lib.d.ts, --, --))
+>b13 : Symbol(b13, Decl(lib.d.ts, --, --))
+>c13 : Symbol(c13, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m14: { a14: { b14: { c14: T } } };
+>m14 : Symbol(Wide.m14, Decl(lib.d.ts, --, --))
+>a14 : Symbol(a14, Decl(lib.d.ts, --, --))
+>b14 : Symbol(b14, Decl(lib.d.ts, --, --))
+>c14 : Symbol(c14, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m15: { a15: { b15: { c15: T } } };
+>m15 : Symbol(Wide.m15, Decl(lib.d.ts, --, --))
+>a15 : Symbol(a15, Decl(lib.d.ts, --, --))
+>b15 : Symbol(b15, Decl(lib.d.ts, --, --))
+>c15 : Symbol(c15, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m16: { a16: { b16: { c16: T } } };
+>m16 : Symbol(Wide.m16, Decl(lib.d.ts, --, --))
+>a16 : Symbol(a16, Decl(lib.d.ts, --, --))
+>b16 : Symbol(b16, Decl(lib.d.ts, --, --))
+>c16 : Symbol(c16, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m17: { a17: { b17: { c17: T } } };
+>m17 : Symbol(Wide.m17, Decl(lib.d.ts, --, --))
+>a17 : Symbol(a17, Decl(lib.d.ts, --, --))
+>b17 : Symbol(b17, Decl(lib.d.ts, --, --))
+>c17 : Symbol(c17, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m18: { a18: { b18: { c18: T } } };
+>m18 : Symbol(Wide.m18, Decl(lib.d.ts, --, --))
+>a18 : Symbol(a18, Decl(lib.d.ts, --, --))
+>b18 : Symbol(b18, Decl(lib.d.ts, --, --))
+>c18 : Symbol(c18, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m19: { a19: { b19: { c19: T } } };
+>m19 : Symbol(Wide.m19, Decl(lib.d.ts, --, --))
+>a19 : Symbol(a19, Decl(lib.d.ts, --, --))
+>b19 : Symbol(b19, Decl(lib.d.ts, --, --))
+>c19 : Symbol(c19, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m20: { a20: { b20: { c20: T } } };
+>m20 : Symbol(Wide.m20, Decl(lib.d.ts, --, --))
+>a20 : Symbol(a20, Decl(lib.d.ts, --, --))
+>b20 : Symbol(b20, Decl(lib.d.ts, --, --))
+>c20 : Symbol(c20, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m21: { a21: { b21: { c21: T } } };
+>m21 : Symbol(Wide.m21, Decl(lib.d.ts, --, --))
+>a21 : Symbol(a21, Decl(lib.d.ts, --, --))
+>b21 : Symbol(b21, Decl(lib.d.ts, --, --))
+>c21 : Symbol(c21, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m22: { a22: { b22: { c22: T } } };
+>m22 : Symbol(Wide.m22, Decl(lib.d.ts, --, --))
+>a22 : Symbol(a22, Decl(lib.d.ts, --, --))
+>b22 : Symbol(b22, Decl(lib.d.ts, --, --))
+>c22 : Symbol(c22, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m23: { a23: { b23: { c23: T } } };
+>m23 : Symbol(Wide.m23, Decl(lib.d.ts, --, --))
+>a23 : Symbol(a23, Decl(lib.d.ts, --, --))
+>b23 : Symbol(b23, Decl(lib.d.ts, --, --))
+>c23 : Symbol(c23, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m24: { a24: { b24: { c24: T } } };
+>m24 : Symbol(Wide.m24, Decl(lib.d.ts, --, --))
+>a24 : Symbol(a24, Decl(lib.d.ts, --, --))
+>b24 : Symbol(b24, Decl(lib.d.ts, --, --))
+>c24 : Symbol(c24, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m25: { a25: { b25: { c25: T } } };
+>m25 : Symbol(Wide.m25, Decl(lib.d.ts, --, --))
+>a25 : Symbol(a25, Decl(lib.d.ts, --, --))
+>b25 : Symbol(b25, Decl(lib.d.ts, --, --))
+>c25 : Symbol(c25, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m26: { a26: { b26: { c26: T } } };
+>m26 : Symbol(Wide.m26, Decl(lib.d.ts, --, --))
+>a26 : Symbol(a26, Decl(lib.d.ts, --, --))
+>b26 : Symbol(b26, Decl(lib.d.ts, --, --))
+>c26 : Symbol(c26, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m27: { a27: { b27: { c27: T } } };
+>m27 : Symbol(Wide.m27, Decl(lib.d.ts, --, --))
+>a27 : Symbol(a27, Decl(lib.d.ts, --, --))
+>b27 : Symbol(b27, Decl(lib.d.ts, --, --))
+>c27 : Symbol(c27, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m28: { a28: { b28: { c28: T } } };
+>m28 : Symbol(Wide.m28, Decl(lib.d.ts, --, --))
+>a28 : Symbol(a28, Decl(lib.d.ts, --, --))
+>b28 : Symbol(b28, Decl(lib.d.ts, --, --))
+>c28 : Symbol(c28, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m29: { a29: { b29: { c29: T } } };
+>m29 : Symbol(Wide.m29, Decl(lib.d.ts, --, --))
+>a29 : Symbol(a29, Decl(lib.d.ts, --, --))
+>b29 : Symbol(b29, Decl(lib.d.ts, --, --))
+>c29 : Symbol(c29, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m30: { a30: { b30: { c30: T } } };
+>m30 : Symbol(Wide.m30, Decl(lib.d.ts, --, --))
+>a30 : Symbol(a30, Decl(lib.d.ts, --, --))
+>b30 : Symbol(b30, Decl(lib.d.ts, --, --))
+>c30 : Symbol(c30, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m31: { a31: { b31: { c31: T } } };
+>m31 : Symbol(Wide.m31, Decl(lib.d.ts, --, --))
+>a31 : Symbol(a31, Decl(lib.d.ts, --, --))
+>b31 : Symbol(b31, Decl(lib.d.ts, --, --))
+>c31 : Symbol(c31, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m32: { a32: { b32: { c32: T } } };
+>m32 : Symbol(Wide.m32, Decl(lib.d.ts, --, --))
+>a32 : Symbol(a32, Decl(lib.d.ts, --, --))
+>b32 : Symbol(b32, Decl(lib.d.ts, --, --))
+>c32 : Symbol(c32, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m33: { a33: { b33: { c33: T } } };
+>m33 : Symbol(Wide.m33, Decl(lib.d.ts, --, --))
+>a33 : Symbol(a33, Decl(lib.d.ts, --, --))
+>b33 : Symbol(b33, Decl(lib.d.ts, --, --))
+>c33 : Symbol(c33, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m34: { a34: { b34: { c34: T } } };
+>m34 : Symbol(Wide.m34, Decl(lib.d.ts, --, --))
+>a34 : Symbol(a34, Decl(lib.d.ts, --, --))
+>b34 : Symbol(b34, Decl(lib.d.ts, --, --))
+>c34 : Symbol(c34, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m35: { a35: { b35: { c35: T } } };
+>m35 : Symbol(Wide.m35, Decl(lib.d.ts, --, --))
+>a35 : Symbol(a35, Decl(lib.d.ts, --, --))
+>b35 : Symbol(b35, Decl(lib.d.ts, --, --))
+>c35 : Symbol(c35, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m36: { a36: { b36: { c36: T } } };
+>m36 : Symbol(Wide.m36, Decl(lib.d.ts, --, --))
+>a36 : Symbol(a36, Decl(lib.d.ts, --, --))
+>b36 : Symbol(b36, Decl(lib.d.ts, --, --))
+>c36 : Symbol(c36, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m37: { a37: { b37: { c37: T } } };
+>m37 : Symbol(Wide.m37, Decl(lib.d.ts, --, --))
+>a37 : Symbol(a37, Decl(lib.d.ts, --, --))
+>b37 : Symbol(b37, Decl(lib.d.ts, --, --))
+>c37 : Symbol(c37, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m38: { a38: { b38: { c38: T } } };
+>m38 : Symbol(Wide.m38, Decl(lib.d.ts, --, --))
+>a38 : Symbol(a38, Decl(lib.d.ts, --, --))
+>b38 : Symbol(b38, Decl(lib.d.ts, --, --))
+>c38 : Symbol(c38, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m39: { a39: { b39: { c39: T } } };
+>m39 : Symbol(Wide.m39, Decl(lib.d.ts, --, --))
+>a39 : Symbol(a39, Decl(lib.d.ts, --, --))
+>b39 : Symbol(b39, Decl(lib.d.ts, --, --))
+>c39 : Symbol(c39, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m40: { a40: { b40: { c40: T } } };
+>m40 : Symbol(Wide.m40, Decl(lib.d.ts, --, --))
+>a40 : Symbol(a40, Decl(lib.d.ts, --, --))
+>b40 : Symbol(b40, Decl(lib.d.ts, --, --))
+>c40 : Symbol(c40, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m41: { a41: { b41: { c41: T } } };
+>m41 : Symbol(Wide.m41, Decl(lib.d.ts, --, --))
+>a41 : Symbol(a41, Decl(lib.d.ts, --, --))
+>b41 : Symbol(b41, Decl(lib.d.ts, --, --))
+>c41 : Symbol(c41, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m42: { a42: { b42: { c42: T } } };
+>m42 : Symbol(Wide.m42, Decl(lib.d.ts, --, --))
+>a42 : Symbol(a42, Decl(lib.d.ts, --, --))
+>b42 : Symbol(b42, Decl(lib.d.ts, --, --))
+>c42 : Symbol(c42, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m43: { a43: { b43: { c43: T } } };
+>m43 : Symbol(Wide.m43, Decl(lib.d.ts, --, --))
+>a43 : Symbol(a43, Decl(lib.d.ts, --, --))
+>b43 : Symbol(b43, Decl(lib.d.ts, --, --))
+>c43 : Symbol(c43, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m44: { a44: { b44: { c44: T } } };
+>m44 : Symbol(Wide.m44, Decl(lib.d.ts, --, --))
+>a44 : Symbol(a44, Decl(lib.d.ts, --, --))
+>b44 : Symbol(b44, Decl(lib.d.ts, --, --))
+>c44 : Symbol(c44, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m45: { a45: { b45: { c45: T } } };
+>m45 : Symbol(Wide.m45, Decl(lib.d.ts, --, --))
+>a45 : Symbol(a45, Decl(lib.d.ts, --, --))
+>b45 : Symbol(b45, Decl(lib.d.ts, --, --))
+>c45 : Symbol(c45, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m46: { a46: { b46: { c46: T } } };
+>m46 : Symbol(Wide.m46, Decl(lib.d.ts, --, --))
+>a46 : Symbol(a46, Decl(lib.d.ts, --, --))
+>b46 : Symbol(b46, Decl(lib.d.ts, --, --))
+>c46 : Symbol(c46, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m47: { a47: { b47: { c47: T } } };
+>m47 : Symbol(Wide.m47, Decl(lib.d.ts, --, --))
+>a47 : Symbol(a47, Decl(lib.d.ts, --, --))
+>b47 : Symbol(b47, Decl(lib.d.ts, --, --))
+>c47 : Symbol(c47, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m48: { a48: { b48: { c48: T } } };
+>m48 : Symbol(Wide.m48, Decl(lib.d.ts, --, --))
+>a48 : Symbol(a48, Decl(lib.d.ts, --, --))
+>b48 : Symbol(b48, Decl(lib.d.ts, --, --))
+>c48 : Symbol(c48, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m49: { a49: { b49: { c49: T } } };
+>m49 : Symbol(Wide.m49, Decl(lib.d.ts, --, --))
+>a49 : Symbol(a49, Decl(lib.d.ts, --, --))
+>b49 : Symbol(b49, Decl(lib.d.ts, --, --))
+>c49 : Symbol(c49, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m50: { a50: { b50: { c50: T } } };
+>m50 : Symbol(Wide.m50, Decl(lib.d.ts, --, --))
+>a50 : Symbol(a50, Decl(lib.d.ts, --, --))
+>b50 : Symbol(b50, Decl(lib.d.ts, --, --))
+>c50 : Symbol(c50, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m51: { a51: { b51: { c51: T } } };
+>m51 : Symbol(Wide.m51, Decl(lib.d.ts, --, --))
+>a51 : Symbol(a51, Decl(lib.d.ts, --, --))
+>b51 : Symbol(b51, Decl(lib.d.ts, --, --))
+>c51 : Symbol(c51, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m52: { a52: { b52: { c52: T } } };
+>m52 : Symbol(Wide.m52, Decl(lib.d.ts, --, --))
+>a52 : Symbol(a52, Decl(lib.d.ts, --, --))
+>b52 : Symbol(b52, Decl(lib.d.ts, --, --))
+>c52 : Symbol(c52, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m53: { a53: { b53: { c53: T } } };
+>m53 : Symbol(Wide.m53, Decl(lib.d.ts, --, --))
+>a53 : Symbol(a53, Decl(lib.d.ts, --, --))
+>b53 : Symbol(b53, Decl(lib.d.ts, --, --))
+>c53 : Symbol(c53, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m54: { a54: { b54: { c54: T } } };
+>m54 : Symbol(Wide.m54, Decl(lib.d.ts, --, --))
+>a54 : Symbol(a54, Decl(lib.d.ts, --, --))
+>b54 : Symbol(b54, Decl(lib.d.ts, --, --))
+>c54 : Symbol(c54, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m55: { a55: { b55: { c55: T } } };
+>m55 : Symbol(Wide.m55, Decl(lib.d.ts, --, --))
+>a55 : Symbol(a55, Decl(lib.d.ts, --, --))
+>b55 : Symbol(b55, Decl(lib.d.ts, --, --))
+>c55 : Symbol(c55, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m56: { a56: { b56: { c56: T } } };
+>m56 : Symbol(Wide.m56, Decl(lib.d.ts, --, --))
+>a56 : Symbol(a56, Decl(lib.d.ts, --, --))
+>b56 : Symbol(b56, Decl(lib.d.ts, --, --))
+>c56 : Symbol(c56, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m57: { a57: { b57: { c57: T } } };
+>m57 : Symbol(Wide.m57, Decl(lib.d.ts, --, --))
+>a57 : Symbol(a57, Decl(lib.d.ts, --, --))
+>b57 : Symbol(b57, Decl(lib.d.ts, --, --))
+>c57 : Symbol(c57, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m58: { a58: { b58: { c58: T } } };
+>m58 : Symbol(Wide.m58, Decl(lib.d.ts, --, --))
+>a58 : Symbol(a58, Decl(lib.d.ts, --, --))
+>b58 : Symbol(b58, Decl(lib.d.ts, --, --))
+>c58 : Symbol(c58, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m59: { a59: { b59: { c59: T } } };
+>m59 : Symbol(Wide.m59, Decl(lib.d.ts, --, --))
+>a59 : Symbol(a59, Decl(lib.d.ts, --, --))
+>b59 : Symbol(b59, Decl(lib.d.ts, --, --))
+>c59 : Symbol(c59, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m60: { a60: { b60: { c60: T } } };
+>m60 : Symbol(Wide.m60, Decl(lib.d.ts, --, --))
+>a60 : Symbol(a60, Decl(lib.d.ts, --, --))
+>b60 : Symbol(b60, Decl(lib.d.ts, --, --))
+>c60 : Symbol(c60, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m61: { a61: { b61: { c61: T } } };
+>m61 : Symbol(Wide.m61, Decl(lib.d.ts, --, --))
+>a61 : Symbol(a61, Decl(lib.d.ts, --, --))
+>b61 : Symbol(b61, Decl(lib.d.ts, --, --))
+>c61 : Symbol(c61, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m62: { a62: { b62: { c62: T } } };
+>m62 : Symbol(Wide.m62, Decl(lib.d.ts, --, --))
+>a62 : Symbol(a62, Decl(lib.d.ts, --, --))
+>b62 : Symbol(b62, Decl(lib.d.ts, --, --))
+>c62 : Symbol(c62, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m63: { a63: { b63: { c63: T } } };
+>m63 : Symbol(Wide.m63, Decl(lib.d.ts, --, --))
+>a63 : Symbol(a63, Decl(lib.d.ts, --, --))
+>b63 : Symbol(b63, Decl(lib.d.ts, --, --))
+>c63 : Symbol(c63, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m64: { a64: { b64: { c64: T } } };
+>m64 : Symbol(Wide.m64, Decl(lib.d.ts, --, --))
+>a64 : Symbol(a64, Decl(lib.d.ts, --, --))
+>b64 : Symbol(b64, Decl(lib.d.ts, --, --))
+>c64 : Symbol(c64, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m65: { a65: { b65: { c65: T } } };
+>m65 : Symbol(Wide.m65, Decl(lib.d.ts, --, --))
+>a65 : Symbol(a65, Decl(lib.d.ts, --, --))
+>b65 : Symbol(b65, Decl(lib.d.ts, --, --))
+>c65 : Symbol(c65, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m66: { a66: { b66: { c66: T } } };
+>m66 : Symbol(Wide.m66, Decl(lib.d.ts, --, --))
+>a66 : Symbol(a66, Decl(lib.d.ts, --, --))
+>b66 : Symbol(b66, Decl(lib.d.ts, --, --))
+>c66 : Symbol(c66, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m67: { a67: { b67: { c67: T } } };
+>m67 : Symbol(Wide.m67, Decl(lib.d.ts, --, --))
+>a67 : Symbol(a67, Decl(lib.d.ts, --, --))
+>b67 : Symbol(b67, Decl(lib.d.ts, --, --))
+>c67 : Symbol(c67, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m68: { a68: { b68: { c68: T } } };
+>m68 : Symbol(Wide.m68, Decl(lib.d.ts, --, --))
+>a68 : Symbol(a68, Decl(lib.d.ts, --, --))
+>b68 : Symbol(b68, Decl(lib.d.ts, --, --))
+>c68 : Symbol(c68, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m69: { a69: { b69: { c69: T } } };
+>m69 : Symbol(Wide.m69, Decl(lib.d.ts, --, --))
+>a69 : Symbol(a69, Decl(lib.d.ts, --, --))
+>b69 : Symbol(b69, Decl(lib.d.ts, --, --))
+>c69 : Symbol(c69, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m70: { a70: { b70: { c70: T } } };
+>m70 : Symbol(Wide.m70, Decl(lib.d.ts, --, --))
+>a70 : Symbol(a70, Decl(lib.d.ts, --, --))
+>b70 : Symbol(b70, Decl(lib.d.ts, --, --))
+>c70 : Symbol(c70, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m71: { a71: { b71: { c71: T } } };
+>m71 : Symbol(Wide.m71, Decl(lib.d.ts, --, --))
+>a71 : Symbol(a71, Decl(lib.d.ts, --, --))
+>b71 : Symbol(b71, Decl(lib.d.ts, --, --))
+>c71 : Symbol(c71, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m72: { a72: { b72: { c72: T } } };
+>m72 : Symbol(Wide.m72, Decl(lib.d.ts, --, --))
+>a72 : Symbol(a72, Decl(lib.d.ts, --, --))
+>b72 : Symbol(b72, Decl(lib.d.ts, --, --))
+>c72 : Symbol(c72, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m73: { a73: { b73: { c73: T } } };
+>m73 : Symbol(Wide.m73, Decl(lib.d.ts, --, --))
+>a73 : Symbol(a73, Decl(lib.d.ts, --, --))
+>b73 : Symbol(b73, Decl(lib.d.ts, --, --))
+>c73 : Symbol(c73, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m74: { a74: { b74: { c74: T } } };
+>m74 : Symbol(Wide.m74, Decl(lib.d.ts, --, --))
+>a74 : Symbol(a74, Decl(lib.d.ts, --, --))
+>b74 : Symbol(b74, Decl(lib.d.ts, --, --))
+>c74 : Symbol(c74, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m75: { a75: { b75: { c75: T } } };
+>m75 : Symbol(Wide.m75, Decl(lib.d.ts, --, --))
+>a75 : Symbol(a75, Decl(lib.d.ts, --, --))
+>b75 : Symbol(b75, Decl(lib.d.ts, --, --))
+>c75 : Symbol(c75, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m76: { a76: { b76: { c76: T } } };
+>m76 : Symbol(Wide.m76, Decl(lib.d.ts, --, --))
+>a76 : Symbol(a76, Decl(lib.d.ts, --, --))
+>b76 : Symbol(b76, Decl(lib.d.ts, --, --))
+>c76 : Symbol(c76, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m77: { a77: { b77: { c77: T } } };
+>m77 : Symbol(Wide.m77, Decl(lib.d.ts, --, --))
+>a77 : Symbol(a77, Decl(lib.d.ts, --, --))
+>b77 : Symbol(b77, Decl(lib.d.ts, --, --))
+>c77 : Symbol(c77, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m78: { a78: { b78: { c78: T } } };
+>m78 : Symbol(Wide.m78, Decl(lib.d.ts, --, --))
+>a78 : Symbol(a78, Decl(lib.d.ts, --, --))
+>b78 : Symbol(b78, Decl(lib.d.ts, --, --))
+>c78 : Symbol(c78, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m79: { a79: { b79: { c79: T } } };
+>m79 : Symbol(Wide.m79, Decl(lib.d.ts, --, --))
+>a79 : Symbol(a79, Decl(lib.d.ts, --, --))
+>b79 : Symbol(b79, Decl(lib.d.ts, --, --))
+>c79 : Symbol(c79, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m80: { a80: { b80: { c80: T } } };
+>m80 : Symbol(Wide.m80, Decl(lib.d.ts, --, --))
+>a80 : Symbol(a80, Decl(lib.d.ts, --, --))
+>b80 : Symbol(b80, Decl(lib.d.ts, --, --))
+>c80 : Symbol(c80, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m81: { a81: { b81: { c81: T } } };
+>m81 : Symbol(Wide.m81, Decl(lib.d.ts, --, --))
+>a81 : Symbol(a81, Decl(lib.d.ts, --, --))
+>b81 : Symbol(b81, Decl(lib.d.ts, --, --))
+>c81 : Symbol(c81, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m82: { a82: { b82: { c82: T } } };
+>m82 : Symbol(Wide.m82, Decl(lib.d.ts, --, --))
+>a82 : Symbol(a82, Decl(lib.d.ts, --, --))
+>b82 : Symbol(b82, Decl(lib.d.ts, --, --))
+>c82 : Symbol(c82, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m83: { a83: { b83: { c83: T } } };
+>m83 : Symbol(Wide.m83, Decl(lib.d.ts, --, --))
+>a83 : Symbol(a83, Decl(lib.d.ts, --, --))
+>b83 : Symbol(b83, Decl(lib.d.ts, --, --))
+>c83 : Symbol(c83, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m84: { a84: { b84: { c84: T } } };
+>m84 : Symbol(Wide.m84, Decl(lib.d.ts, --, --))
+>a84 : Symbol(a84, Decl(lib.d.ts, --, --))
+>b84 : Symbol(b84, Decl(lib.d.ts, --, --))
+>c84 : Symbol(c84, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m85: { a85: { b85: { c85: T } } };
+>m85 : Symbol(Wide.m85, Decl(lib.d.ts, --, --))
+>a85 : Symbol(a85, Decl(lib.d.ts, --, --))
+>b85 : Symbol(b85, Decl(lib.d.ts, --, --))
+>c85 : Symbol(c85, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m86: { a86: { b86: { c86: T } } };
+>m86 : Symbol(Wide.m86, Decl(lib.d.ts, --, --))
+>a86 : Symbol(a86, Decl(lib.d.ts, --, --))
+>b86 : Symbol(b86, Decl(lib.d.ts, --, --))
+>c86 : Symbol(c86, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m87: { a87: { b87: { c87: T } } };
+>m87 : Symbol(Wide.m87, Decl(lib.d.ts, --, --))
+>a87 : Symbol(a87, Decl(lib.d.ts, --, --))
+>b87 : Symbol(b87, Decl(lib.d.ts, --, --))
+>c87 : Symbol(c87, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m88: { a88: { b88: { c88: T } } };
+>m88 : Symbol(Wide.m88, Decl(lib.d.ts, --, --))
+>a88 : Symbol(a88, Decl(lib.d.ts, --, --))
+>b88 : Symbol(b88, Decl(lib.d.ts, --, --))
+>c88 : Symbol(c88, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m89: { a89: { b89: { c89: T } } };
+>m89 : Symbol(Wide.m89, Decl(lib.d.ts, --, --))
+>a89 : Symbol(a89, Decl(lib.d.ts, --, --))
+>b89 : Symbol(b89, Decl(lib.d.ts, --, --))
+>c89 : Symbol(c89, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m90: { a90: { b90: { c90: T } } };
+>m90 : Symbol(Wide.m90, Decl(lib.d.ts, --, --))
+>a90 : Symbol(a90, Decl(lib.d.ts, --, --))
+>b90 : Symbol(b90, Decl(lib.d.ts, --, --))
+>c90 : Symbol(c90, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m91: { a91: { b91: { c91: T } } };
+>m91 : Symbol(Wide.m91, Decl(lib.d.ts, --, --))
+>a91 : Symbol(a91, Decl(lib.d.ts, --, --))
+>b91 : Symbol(b91, Decl(lib.d.ts, --, --))
+>c91 : Symbol(c91, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m92: { a92: { b92: { c92: T } } };
+>m92 : Symbol(Wide.m92, Decl(lib.d.ts, --, --))
+>a92 : Symbol(a92, Decl(lib.d.ts, --, --))
+>b92 : Symbol(b92, Decl(lib.d.ts, --, --))
+>c92 : Symbol(c92, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m93: { a93: { b93: { c93: T } } };
+>m93 : Symbol(Wide.m93, Decl(lib.d.ts, --, --))
+>a93 : Symbol(a93, Decl(lib.d.ts, --, --))
+>b93 : Symbol(b93, Decl(lib.d.ts, --, --))
+>c93 : Symbol(c93, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m94: { a94: { b94: { c94: T } } };
+>m94 : Symbol(Wide.m94, Decl(lib.d.ts, --, --))
+>a94 : Symbol(a94, Decl(lib.d.ts, --, --))
+>b94 : Symbol(b94, Decl(lib.d.ts, --, --))
+>c94 : Symbol(c94, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m95: { a95: { b95: { c95: T } } };
+>m95 : Symbol(Wide.m95, Decl(lib.d.ts, --, --))
+>a95 : Symbol(a95, Decl(lib.d.ts, --, --))
+>b95 : Symbol(b95, Decl(lib.d.ts, --, --))
+>c95 : Symbol(c95, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m96: { a96: { b96: { c96: T } } };
+>m96 : Symbol(Wide.m96, Decl(lib.d.ts, --, --))
+>a96 : Symbol(a96, Decl(lib.d.ts, --, --))
+>b96 : Symbol(b96, Decl(lib.d.ts, --, --))
+>c96 : Symbol(c96, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m97: { a97: { b97: { c97: T } } };
+>m97 : Symbol(Wide.m97, Decl(lib.d.ts, --, --))
+>a97 : Symbol(a97, Decl(lib.d.ts, --, --))
+>b97 : Symbol(b97, Decl(lib.d.ts, --, --))
+>c97 : Symbol(c97, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m98: { a98: { b98: { c98: T } } };
+>m98 : Symbol(Wide.m98, Decl(lib.d.ts, --, --))
+>a98 : Symbol(a98, Decl(lib.d.ts, --, --))
+>b98 : Symbol(b98, Decl(lib.d.ts, --, --))
+>c98 : Symbol(c98, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m99: { a99: { b99: { c99: T } } };
+>m99 : Symbol(Wide.m99, Decl(lib.d.ts, --, --))
+>a99 : Symbol(a99, Decl(lib.d.ts, --, --))
+>b99 : Symbol(b99, Decl(lib.d.ts, --, --))
+>c99 : Symbol(c99, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m100: { a100: { b100: { c100: T } } };
+>m100 : Symbol(Wide.m100, Decl(lib.d.ts, --, --))
+>a100 : Symbol(a100, Decl(lib.d.ts, --, --))
+>b100 : Symbol(b100, Decl(lib.d.ts, --, --))
+>c100 : Symbol(c100, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m101: { a101: { b101: { c101: T } } };
+>m101 : Symbol(Wide.m101, Decl(lib.d.ts, --, --))
+>a101 : Symbol(a101, Decl(lib.d.ts, --, --))
+>b101 : Symbol(b101, Decl(lib.d.ts, --, --))
+>c101 : Symbol(c101, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m102: { a102: { b102: { c102: T } } };
+>m102 : Symbol(Wide.m102, Decl(lib.d.ts, --, --))
+>a102 : Symbol(a102, Decl(lib.d.ts, --, --))
+>b102 : Symbol(b102, Decl(lib.d.ts, --, --))
+>c102 : Symbol(c102, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m103: { a103: { b103: { c103: T } } };
+>m103 : Symbol(Wide.m103, Decl(lib.d.ts, --, --))
+>a103 : Symbol(a103, Decl(lib.d.ts, --, --))
+>b103 : Symbol(b103, Decl(lib.d.ts, --, --))
+>c103 : Symbol(c103, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m104: { a104: { b104: { c104: T } } };
+>m104 : Symbol(Wide.m104, Decl(lib.d.ts, --, --))
+>a104 : Symbol(a104, Decl(lib.d.ts, --, --))
+>b104 : Symbol(b104, Decl(lib.d.ts, --, --))
+>c104 : Symbol(c104, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m105: { a105: { b105: { c105: T } } };
+>m105 : Symbol(Wide.m105, Decl(lib.d.ts, --, --))
+>a105 : Symbol(a105, Decl(lib.d.ts, --, --))
+>b105 : Symbol(b105, Decl(lib.d.ts, --, --))
+>c105 : Symbol(c105, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m106: { a106: { b106: { c106: T } } };
+>m106 : Symbol(Wide.m106, Decl(lib.d.ts, --, --))
+>a106 : Symbol(a106, Decl(lib.d.ts, --, --))
+>b106 : Symbol(b106, Decl(lib.d.ts, --, --))
+>c106 : Symbol(c106, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m107: { a107: { b107: { c107: T } } };
+>m107 : Symbol(Wide.m107, Decl(lib.d.ts, --, --))
+>a107 : Symbol(a107, Decl(lib.d.ts, --, --))
+>b107 : Symbol(b107, Decl(lib.d.ts, --, --))
+>c107 : Symbol(c107, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m108: { a108: { b108: { c108: T } } };
+>m108 : Symbol(Wide.m108, Decl(lib.d.ts, --, --))
+>a108 : Symbol(a108, Decl(lib.d.ts, --, --))
+>b108 : Symbol(b108, Decl(lib.d.ts, --, --))
+>c108 : Symbol(c108, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m109: { a109: { b109: { c109: T } } };
+>m109 : Symbol(Wide.m109, Decl(lib.d.ts, --, --))
+>a109 : Symbol(a109, Decl(lib.d.ts, --, --))
+>b109 : Symbol(b109, Decl(lib.d.ts, --, --))
+>c109 : Symbol(c109, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m110: { a110: { b110: { c110: T } } };
+>m110 : Symbol(Wide.m110, Decl(lib.d.ts, --, --))
+>a110 : Symbol(a110, Decl(lib.d.ts, --, --))
+>b110 : Symbol(b110, Decl(lib.d.ts, --, --))
+>c110 : Symbol(c110, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m111: { a111: { b111: { c111: T } } };
+>m111 : Symbol(Wide.m111, Decl(lib.d.ts, --, --))
+>a111 : Symbol(a111, Decl(lib.d.ts, --, --))
+>b111 : Symbol(b111, Decl(lib.d.ts, --, --))
+>c111 : Symbol(c111, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m112: { a112: { b112: { c112: T } } };
+>m112 : Symbol(Wide.m112, Decl(lib.d.ts, --, --))
+>a112 : Symbol(a112, Decl(lib.d.ts, --, --))
+>b112 : Symbol(b112, Decl(lib.d.ts, --, --))
+>c112 : Symbol(c112, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m113: { a113: { b113: { c113: T } } };
+>m113 : Symbol(Wide.m113, Decl(lib.d.ts, --, --))
+>a113 : Symbol(a113, Decl(lib.d.ts, --, --))
+>b113 : Symbol(b113, Decl(lib.d.ts, --, --))
+>c113 : Symbol(c113, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m114: { a114: { b114: { c114: T } } };
+>m114 : Symbol(Wide.m114, Decl(lib.d.ts, --, --))
+>a114 : Symbol(a114, Decl(lib.d.ts, --, --))
+>b114 : Symbol(b114, Decl(lib.d.ts, --, --))
+>c114 : Symbol(c114, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m115: { a115: { b115: { c115: T } } };
+>m115 : Symbol(Wide.m115, Decl(lib.d.ts, --, --))
+>a115 : Symbol(a115, Decl(lib.d.ts, --, --))
+>b115 : Symbol(b115, Decl(lib.d.ts, --, --))
+>c115 : Symbol(c115, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m116: { a116: { b116: { c116: T } } };
+>m116 : Symbol(Wide.m116, Decl(lib.d.ts, --, --))
+>a116 : Symbol(a116, Decl(lib.d.ts, --, --))
+>b116 : Symbol(b116, Decl(lib.d.ts, --, --))
+>c116 : Symbol(c116, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m117: { a117: { b117: { c117: T } } };
+>m117 : Symbol(Wide.m117, Decl(lib.d.ts, --, --))
+>a117 : Symbol(a117, Decl(lib.d.ts, --, --))
+>b117 : Symbol(b117, Decl(lib.d.ts, --, --))
+>c117 : Symbol(c117, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m118: { a118: { b118: { c118: T } } };
+>m118 : Symbol(Wide.m118, Decl(lib.d.ts, --, --))
+>a118 : Symbol(a118, Decl(lib.d.ts, --, --))
+>b118 : Symbol(b118, Decl(lib.d.ts, --, --))
+>c118 : Symbol(c118, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m119: { a119: { b119: { c119: T } } };
+>m119 : Symbol(Wide.m119, Decl(lib.d.ts, --, --))
+>a119 : Symbol(a119, Decl(lib.d.ts, --, --))
+>b119 : Symbol(b119, Decl(lib.d.ts, --, --))
+>c119 : Symbol(c119, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m120: { a120: { b120: { c120: T } } };
+>m120 : Symbol(Wide.m120, Decl(lib.d.ts, --, --))
+>a120 : Symbol(a120, Decl(lib.d.ts, --, --))
+>b120 : Symbol(b120, Decl(lib.d.ts, --, --))
+>c120 : Symbol(c120, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m121: { a121: { b121: { c121: T } } };
+>m121 : Symbol(Wide.m121, Decl(lib.d.ts, --, --))
+>a121 : Symbol(a121, Decl(lib.d.ts, --, --))
+>b121 : Symbol(b121, Decl(lib.d.ts, --, --))
+>c121 : Symbol(c121, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m122: { a122: { b122: { c122: T } } };
+>m122 : Symbol(Wide.m122, Decl(lib.d.ts, --, --))
+>a122 : Symbol(a122, Decl(lib.d.ts, --, --))
+>b122 : Symbol(b122, Decl(lib.d.ts, --, --))
+>c122 : Symbol(c122, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m123: { a123: { b123: { c123: T } } };
+>m123 : Symbol(Wide.m123, Decl(lib.d.ts, --, --))
+>a123 : Symbol(a123, Decl(lib.d.ts, --, --))
+>b123 : Symbol(b123, Decl(lib.d.ts, --, --))
+>c123 : Symbol(c123, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m124: { a124: { b124: { c124: T } } };
+>m124 : Symbol(Wide.m124, Decl(lib.d.ts, --, --))
+>a124 : Symbol(a124, Decl(lib.d.ts, --, --))
+>b124 : Symbol(b124, Decl(lib.d.ts, --, --))
+>c124 : Symbol(c124, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m125: { a125: { b125: { c125: T } } };
+>m125 : Symbol(Wide.m125, Decl(lib.d.ts, --, --))
+>a125 : Symbol(a125, Decl(lib.d.ts, --, --))
+>b125 : Symbol(b125, Decl(lib.d.ts, --, --))
+>c125 : Symbol(c125, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m126: { a126: { b126: { c126: T } } };
+>m126 : Symbol(Wide.m126, Decl(lib.d.ts, --, --))
+>a126 : Symbol(a126, Decl(lib.d.ts, --, --))
+>b126 : Symbol(b126, Decl(lib.d.ts, --, --))
+>c126 : Symbol(c126, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m127: { a127: { b127: { c127: T } } };
+>m127 : Symbol(Wide.m127, Decl(lib.d.ts, --, --))
+>a127 : Symbol(a127, Decl(lib.d.ts, --, --))
+>b127 : Symbol(b127, Decl(lib.d.ts, --, --))
+>c127 : Symbol(c127, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m128: { a128: { b128: { c128: T } } };
+>m128 : Symbol(Wide.m128, Decl(lib.d.ts, --, --))
+>a128 : Symbol(a128, Decl(lib.d.ts, --, --))
+>b128 : Symbol(b128, Decl(lib.d.ts, --, --))
+>c128 : Symbol(c128, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m129: { a129: { b129: { c129: T } } };
+>m129 : Symbol(Wide.m129, Decl(lib.d.ts, --, --))
+>a129 : Symbol(a129, Decl(lib.d.ts, --, --))
+>b129 : Symbol(b129, Decl(lib.d.ts, --, --))
+>c129 : Symbol(c129, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m130: { a130: { b130: { c130: T } } };
+>m130 : Symbol(Wide.m130, Decl(lib.d.ts, --, --))
+>a130 : Symbol(a130, Decl(lib.d.ts, --, --))
+>b130 : Symbol(b130, Decl(lib.d.ts, --, --))
+>c130 : Symbol(c130, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m131: { a131: { b131: { c131: T } } };
+>m131 : Symbol(Wide.m131, Decl(lib.d.ts, --, --))
+>a131 : Symbol(a131, Decl(lib.d.ts, --, --))
+>b131 : Symbol(b131, Decl(lib.d.ts, --, --))
+>c131 : Symbol(c131, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m132: { a132: { b132: { c132: T } } };
+>m132 : Symbol(Wide.m132, Decl(lib.d.ts, --, --))
+>a132 : Symbol(a132, Decl(lib.d.ts, --, --))
+>b132 : Symbol(b132, Decl(lib.d.ts, --, --))
+>c132 : Symbol(c132, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m133: { a133: { b133: { c133: T } } };
+>m133 : Symbol(Wide.m133, Decl(lib.d.ts, --, --))
+>a133 : Symbol(a133, Decl(lib.d.ts, --, --))
+>b133 : Symbol(b133, Decl(lib.d.ts, --, --))
+>c133 : Symbol(c133, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m134: { a134: { b134: { c134: T } } };
+>m134 : Symbol(Wide.m134, Decl(lib.d.ts, --, --))
+>a134 : Symbol(a134, Decl(lib.d.ts, --, --))
+>b134 : Symbol(b134, Decl(lib.d.ts, --, --))
+>c134 : Symbol(c134, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m135: { a135: { b135: { c135: T } } };
+>m135 : Symbol(Wide.m135, Decl(lib.d.ts, --, --))
+>a135 : Symbol(a135, Decl(lib.d.ts, --, --))
+>b135 : Symbol(b135, Decl(lib.d.ts, --, --))
+>c135 : Symbol(c135, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m136: { a136: { b136: { c136: T } } };
+>m136 : Symbol(Wide.m136, Decl(lib.d.ts, --, --))
+>a136 : Symbol(a136, Decl(lib.d.ts, --, --))
+>b136 : Symbol(b136, Decl(lib.d.ts, --, --))
+>c136 : Symbol(c136, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m137: { a137: { b137: { c137: T } } };
+>m137 : Symbol(Wide.m137, Decl(lib.d.ts, --, --))
+>a137 : Symbol(a137, Decl(lib.d.ts, --, --))
+>b137 : Symbol(b137, Decl(lib.d.ts, --, --))
+>c137 : Symbol(c137, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m138: { a138: { b138: { c138: T } } };
+>m138 : Symbol(Wide.m138, Decl(lib.d.ts, --, --))
+>a138 : Symbol(a138, Decl(lib.d.ts, --, --))
+>b138 : Symbol(b138, Decl(lib.d.ts, --, --))
+>c138 : Symbol(c138, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m139: { a139: { b139: { c139: T } } };
+>m139 : Symbol(Wide.m139, Decl(lib.d.ts, --, --))
+>a139 : Symbol(a139, Decl(lib.d.ts, --, --))
+>b139 : Symbol(b139, Decl(lib.d.ts, --, --))
+>c139 : Symbol(c139, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m140: { a140: { b140: { c140: T } } };
+>m140 : Symbol(Wide.m140, Decl(lib.d.ts, --, --))
+>a140 : Symbol(a140, Decl(lib.d.ts, --, --))
+>b140 : Symbol(b140, Decl(lib.d.ts, --, --))
+>c140 : Symbol(c140, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m141: { a141: { b141: { c141: T } } };
+>m141 : Symbol(Wide.m141, Decl(lib.d.ts, --, --))
+>a141 : Symbol(a141, Decl(lib.d.ts, --, --))
+>b141 : Symbol(b141, Decl(lib.d.ts, --, --))
+>c141 : Symbol(c141, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m142: { a142: { b142: { c142: T } } };
+>m142 : Symbol(Wide.m142, Decl(lib.d.ts, --, --))
+>a142 : Symbol(a142, Decl(lib.d.ts, --, --))
+>b142 : Symbol(b142, Decl(lib.d.ts, --, --))
+>c142 : Symbol(c142, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m143: { a143: { b143: { c143: T } } };
+>m143 : Symbol(Wide.m143, Decl(lib.d.ts, --, --))
+>a143 : Symbol(a143, Decl(lib.d.ts, --, --))
+>b143 : Symbol(b143, Decl(lib.d.ts, --, --))
+>c143 : Symbol(c143, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m144: { a144: { b144: { c144: T } } };
+>m144 : Symbol(Wide.m144, Decl(lib.d.ts, --, --))
+>a144 : Symbol(a144, Decl(lib.d.ts, --, --))
+>b144 : Symbol(b144, Decl(lib.d.ts, --, --))
+>c144 : Symbol(c144, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m145: { a145: { b145: { c145: T } } };
+>m145 : Symbol(Wide.m145, Decl(lib.d.ts, --, --))
+>a145 : Symbol(a145, Decl(lib.d.ts, --, --))
+>b145 : Symbol(b145, Decl(lib.d.ts, --, --))
+>c145 : Symbol(c145, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m146: { a146: { b146: { c146: T } } };
+>m146 : Symbol(Wide.m146, Decl(lib.d.ts, --, --))
+>a146 : Symbol(a146, Decl(lib.d.ts, --, --))
+>b146 : Symbol(b146, Decl(lib.d.ts, --, --))
+>c146 : Symbol(c146, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m147: { a147: { b147: { c147: T } } };
+>m147 : Symbol(Wide.m147, Decl(lib.d.ts, --, --))
+>a147 : Symbol(a147, Decl(lib.d.ts, --, --))
+>b147 : Symbol(b147, Decl(lib.d.ts, --, --))
+>c147 : Symbol(c147, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m148: { a148: { b148: { c148: T } } };
+>m148 : Symbol(Wide.m148, Decl(lib.d.ts, --, --))
+>a148 : Symbol(a148, Decl(lib.d.ts, --, --))
+>b148 : Symbol(b148, Decl(lib.d.ts, --, --))
+>c148 : Symbol(c148, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m149: { a149: { b149: { c149: T } } };
+>m149 : Symbol(Wide.m149, Decl(lib.d.ts, --, --))
+>a149 : Symbol(a149, Decl(lib.d.ts, --, --))
+>b149 : Symbol(b149, Decl(lib.d.ts, --, --))
+>c149 : Symbol(c149, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m150: { a150: { b150: { c150: T } } };
+>m150 : Symbol(Wide.m150, Decl(lib.d.ts, --, --))
+>a150 : Symbol(a150, Decl(lib.d.ts, --, --))
+>b150 : Symbol(b150, Decl(lib.d.ts, --, --))
+>c150 : Symbol(c150, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m151: { a151: { b151: { c151: T } } };
+>m151 : Symbol(Wide.m151, Decl(lib.d.ts, --, --))
+>a151 : Symbol(a151, Decl(lib.d.ts, --, --))
+>b151 : Symbol(b151, Decl(lib.d.ts, --, --))
+>c151 : Symbol(c151, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m152: { a152: { b152: { c152: T } } };
+>m152 : Symbol(Wide.m152, Decl(lib.d.ts, --, --))
+>a152 : Symbol(a152, Decl(lib.d.ts, --, --))
+>b152 : Symbol(b152, Decl(lib.d.ts, --, --))
+>c152 : Symbol(c152, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m153: { a153: { b153: { c153: T } } };
+>m153 : Symbol(Wide.m153, Decl(lib.d.ts, --, --))
+>a153 : Symbol(a153, Decl(lib.d.ts, --, --))
+>b153 : Symbol(b153, Decl(lib.d.ts, --, --))
+>c153 : Symbol(c153, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m154: { a154: { b154: { c154: T } } };
+>m154 : Symbol(Wide.m154, Decl(lib.d.ts, --, --))
+>a154 : Symbol(a154, Decl(lib.d.ts, --, --))
+>b154 : Symbol(b154, Decl(lib.d.ts, --, --))
+>c154 : Symbol(c154, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m155: { a155: { b155: { c155: T } } };
+>m155 : Symbol(Wide.m155, Decl(lib.d.ts, --, --))
+>a155 : Symbol(a155, Decl(lib.d.ts, --, --))
+>b155 : Symbol(b155, Decl(lib.d.ts, --, --))
+>c155 : Symbol(c155, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m156: { a156: { b156: { c156: T } } };
+>m156 : Symbol(Wide.m156, Decl(lib.d.ts, --, --))
+>a156 : Symbol(a156, Decl(lib.d.ts, --, --))
+>b156 : Symbol(b156, Decl(lib.d.ts, --, --))
+>c156 : Symbol(c156, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m157: { a157: { b157: { c157: T } } };
+>m157 : Symbol(Wide.m157, Decl(lib.d.ts, --, --))
+>a157 : Symbol(a157, Decl(lib.d.ts, --, --))
+>b157 : Symbol(b157, Decl(lib.d.ts, --, --))
+>c157 : Symbol(c157, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m158: { a158: { b158: { c158: T } } };
+>m158 : Symbol(Wide.m158, Decl(lib.d.ts, --, --))
+>a158 : Symbol(a158, Decl(lib.d.ts, --, --))
+>b158 : Symbol(b158, Decl(lib.d.ts, --, --))
+>c158 : Symbol(c158, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m159: { a159: { b159: { c159: T } } };
+>m159 : Symbol(Wide.m159, Decl(lib.d.ts, --, --))
+>a159 : Symbol(a159, Decl(lib.d.ts, --, --))
+>b159 : Symbol(b159, Decl(lib.d.ts, --, --))
+>c159 : Symbol(c159, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m160: { a160: { b160: { c160: T } } };
+>m160 : Symbol(Wide.m160, Decl(lib.d.ts, --, --))
+>a160 : Symbol(a160, Decl(lib.d.ts, --, --))
+>b160 : Symbol(b160, Decl(lib.d.ts, --, --))
+>c160 : Symbol(c160, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m161: { a161: { b161: { c161: T } } };
+>m161 : Symbol(Wide.m161, Decl(lib.d.ts, --, --))
+>a161 : Symbol(a161, Decl(lib.d.ts, --, --))
+>b161 : Symbol(b161, Decl(lib.d.ts, --, --))
+>c161 : Symbol(c161, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m162: { a162: { b162: { c162: T } } };
+>m162 : Symbol(Wide.m162, Decl(lib.d.ts, --, --))
+>a162 : Symbol(a162, Decl(lib.d.ts, --, --))
+>b162 : Symbol(b162, Decl(lib.d.ts, --, --))
+>c162 : Symbol(c162, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m163: { a163: { b163: { c163: T } } };
+>m163 : Symbol(Wide.m163, Decl(lib.d.ts, --, --))
+>a163 : Symbol(a163, Decl(lib.d.ts, --, --))
+>b163 : Symbol(b163, Decl(lib.d.ts, --, --))
+>c163 : Symbol(c163, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m164: { a164: { b164: { c164: T } } };
+>m164 : Symbol(Wide.m164, Decl(lib.d.ts, --, --))
+>a164 : Symbol(a164, Decl(lib.d.ts, --, --))
+>b164 : Symbol(b164, Decl(lib.d.ts, --, --))
+>c164 : Symbol(c164, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m165: { a165: { b165: { c165: T } } };
+>m165 : Symbol(Wide.m165, Decl(lib.d.ts, --, --))
+>a165 : Symbol(a165, Decl(lib.d.ts, --, --))
+>b165 : Symbol(b165, Decl(lib.d.ts, --, --))
+>c165 : Symbol(c165, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m166: { a166: { b166: { c166: T } } };
+>m166 : Symbol(Wide.m166, Decl(lib.d.ts, --, --))
+>a166 : Symbol(a166, Decl(lib.d.ts, --, --))
+>b166 : Symbol(b166, Decl(lib.d.ts, --, --))
+>c166 : Symbol(c166, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m167: { a167: { b167: { c167: T } } };
+>m167 : Symbol(Wide.m167, Decl(lib.d.ts, --, --))
+>a167 : Symbol(a167, Decl(lib.d.ts, --, --))
+>b167 : Symbol(b167, Decl(lib.d.ts, --, --))
+>c167 : Symbol(c167, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m168: { a168: { b168: { c168: T } } };
+>m168 : Symbol(Wide.m168, Decl(lib.d.ts, --, --))
+>a168 : Symbol(a168, Decl(lib.d.ts, --, --))
+>b168 : Symbol(b168, Decl(lib.d.ts, --, --))
+>c168 : Symbol(c168, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m169: { a169: { b169: { c169: T } } };
+>m169 : Symbol(Wide.m169, Decl(lib.d.ts, --, --))
+>a169 : Symbol(a169, Decl(lib.d.ts, --, --))
+>b169 : Symbol(b169, Decl(lib.d.ts, --, --))
+>c169 : Symbol(c169, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m170: { a170: { b170: { c170: T } } };
+>m170 : Symbol(Wide.m170, Decl(lib.d.ts, --, --))
+>a170 : Symbol(a170, Decl(lib.d.ts, --, --))
+>b170 : Symbol(b170, Decl(lib.d.ts, --, --))
+>c170 : Symbol(c170, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m171: { a171: { b171: { c171: T } } };
+>m171 : Symbol(Wide.m171, Decl(lib.d.ts, --, --))
+>a171 : Symbol(a171, Decl(lib.d.ts, --, --))
+>b171 : Symbol(b171, Decl(lib.d.ts, --, --))
+>c171 : Symbol(c171, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m172: { a172: { b172: { c172: T } } };
+>m172 : Symbol(Wide.m172, Decl(lib.d.ts, --, --))
+>a172 : Symbol(a172, Decl(lib.d.ts, --, --))
+>b172 : Symbol(b172, Decl(lib.d.ts, --, --))
+>c172 : Symbol(c172, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m173: { a173: { b173: { c173: T } } };
+>m173 : Symbol(Wide.m173, Decl(lib.d.ts, --, --))
+>a173 : Symbol(a173, Decl(lib.d.ts, --, --))
+>b173 : Symbol(b173, Decl(lib.d.ts, --, --))
+>c173 : Symbol(c173, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m174: { a174: { b174: { c174: T } } };
+>m174 : Symbol(Wide.m174, Decl(lib.d.ts, --, --))
+>a174 : Symbol(a174, Decl(lib.d.ts, --, --))
+>b174 : Symbol(b174, Decl(lib.d.ts, --, --))
+>c174 : Symbol(c174, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m175: { a175: { b175: { c175: T } } };
+>m175 : Symbol(Wide.m175, Decl(lib.d.ts, --, --))
+>a175 : Symbol(a175, Decl(lib.d.ts, --, --))
+>b175 : Symbol(b175, Decl(lib.d.ts, --, --))
+>c175 : Symbol(c175, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m176: { a176: { b176: { c176: T } } };
+>m176 : Symbol(Wide.m176, Decl(lib.d.ts, --, --))
+>a176 : Symbol(a176, Decl(lib.d.ts, --, --))
+>b176 : Symbol(b176, Decl(lib.d.ts, --, --))
+>c176 : Symbol(c176, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m177: { a177: { b177: { c177: T } } };
+>m177 : Symbol(Wide.m177, Decl(lib.d.ts, --, --))
+>a177 : Symbol(a177, Decl(lib.d.ts, --, --))
+>b177 : Symbol(b177, Decl(lib.d.ts, --, --))
+>c177 : Symbol(c177, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m178: { a178: { b178: { c178: T } } };
+>m178 : Symbol(Wide.m178, Decl(lib.d.ts, --, --))
+>a178 : Symbol(a178, Decl(lib.d.ts, --, --))
+>b178 : Symbol(b178, Decl(lib.d.ts, --, --))
+>c178 : Symbol(c178, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m179: { a179: { b179: { c179: T } } };
+>m179 : Symbol(Wide.m179, Decl(lib.d.ts, --, --))
+>a179 : Symbol(a179, Decl(lib.d.ts, --, --))
+>b179 : Symbol(b179, Decl(lib.d.ts, --, --))
+>c179 : Symbol(c179, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m180: { a180: { b180: { c180: T } } };
+>m180 : Symbol(Wide.m180, Decl(lib.d.ts, --, --))
+>a180 : Symbol(a180, Decl(lib.d.ts, --, --))
+>b180 : Symbol(b180, Decl(lib.d.ts, --, --))
+>c180 : Symbol(c180, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m181: { a181: { b181: { c181: T } } };
+>m181 : Symbol(Wide.m181, Decl(lib.d.ts, --, --))
+>a181 : Symbol(a181, Decl(lib.d.ts, --, --))
+>b181 : Symbol(b181, Decl(lib.d.ts, --, --))
+>c181 : Symbol(c181, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m182: { a182: { b182: { c182: T } } };
+>m182 : Symbol(Wide.m182, Decl(lib.d.ts, --, --))
+>a182 : Symbol(a182, Decl(lib.d.ts, --, --))
+>b182 : Symbol(b182, Decl(lib.d.ts, --, --))
+>c182 : Symbol(c182, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m183: { a183: { b183: { c183: T } } };
+>m183 : Symbol(Wide.m183, Decl(lib.d.ts, --, --))
+>a183 : Symbol(a183, Decl(lib.d.ts, --, --))
+>b183 : Symbol(b183, Decl(lib.d.ts, --, --))
+>c183 : Symbol(c183, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m184: { a184: { b184: { c184: T } } };
+>m184 : Symbol(Wide.m184, Decl(lib.d.ts, --, --))
+>a184 : Symbol(a184, Decl(lib.d.ts, --, --))
+>b184 : Symbol(b184, Decl(lib.d.ts, --, --))
+>c184 : Symbol(c184, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m185: { a185: { b185: { c185: T } } };
+>m185 : Symbol(Wide.m185, Decl(lib.d.ts, --, --))
+>a185 : Symbol(a185, Decl(lib.d.ts, --, --))
+>b185 : Symbol(b185, Decl(lib.d.ts, --, --))
+>c185 : Symbol(c185, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m186: { a186: { b186: { c186: T } } };
+>m186 : Symbol(Wide.m186, Decl(lib.d.ts, --, --))
+>a186 : Symbol(a186, Decl(lib.d.ts, --, --))
+>b186 : Symbol(b186, Decl(lib.d.ts, --, --))
+>c186 : Symbol(c186, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m187: { a187: { b187: { c187: T } } };
+>m187 : Symbol(Wide.m187, Decl(lib.d.ts, --, --))
+>a187 : Symbol(a187, Decl(lib.d.ts, --, --))
+>b187 : Symbol(b187, Decl(lib.d.ts, --, --))
+>c187 : Symbol(c187, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m188: { a188: { b188: { c188: T } } };
+>m188 : Symbol(Wide.m188, Decl(lib.d.ts, --, --))
+>a188 : Symbol(a188, Decl(lib.d.ts, --, --))
+>b188 : Symbol(b188, Decl(lib.d.ts, --, --))
+>c188 : Symbol(c188, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m189: { a189: { b189: { c189: T } } };
+>m189 : Symbol(Wide.m189, Decl(lib.d.ts, --, --))
+>a189 : Symbol(a189, Decl(lib.d.ts, --, --))
+>b189 : Symbol(b189, Decl(lib.d.ts, --, --))
+>c189 : Symbol(c189, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m190: { a190: { b190: { c190: T } } };
+>m190 : Symbol(Wide.m190, Decl(lib.d.ts, --, --))
+>a190 : Symbol(a190, Decl(lib.d.ts, --, --))
+>b190 : Symbol(b190, Decl(lib.d.ts, --, --))
+>c190 : Symbol(c190, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m191: { a191: { b191: { c191: T } } };
+>m191 : Symbol(Wide.m191, Decl(lib.d.ts, --, --))
+>a191 : Symbol(a191, Decl(lib.d.ts, --, --))
+>b191 : Symbol(b191, Decl(lib.d.ts, --, --))
+>c191 : Symbol(c191, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m192: { a192: { b192: { c192: T } } };
+>m192 : Symbol(Wide.m192, Decl(lib.d.ts, --, --))
+>a192 : Symbol(a192, Decl(lib.d.ts, --, --))
+>b192 : Symbol(b192, Decl(lib.d.ts, --, --))
+>c192 : Symbol(c192, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m193: { a193: { b193: { c193: T } } };
+>m193 : Symbol(Wide.m193, Decl(lib.d.ts, --, --))
+>a193 : Symbol(a193, Decl(lib.d.ts, --, --))
+>b193 : Symbol(b193, Decl(lib.d.ts, --, --))
+>c193 : Symbol(c193, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m194: { a194: { b194: { c194: T } } };
+>m194 : Symbol(Wide.m194, Decl(lib.d.ts, --, --))
+>a194 : Symbol(a194, Decl(lib.d.ts, --, --))
+>b194 : Symbol(b194, Decl(lib.d.ts, --, --))
+>c194 : Symbol(c194, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m195: { a195: { b195: { c195: T } } };
+>m195 : Symbol(Wide.m195, Decl(lib.d.ts, --, --))
+>a195 : Symbol(a195, Decl(lib.d.ts, --, --))
+>b195 : Symbol(b195, Decl(lib.d.ts, --, --))
+>c195 : Symbol(c195, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m196: { a196: { b196: { c196: T } } };
+>m196 : Symbol(Wide.m196, Decl(lib.d.ts, --, --))
+>a196 : Symbol(a196, Decl(lib.d.ts, --, --))
+>b196 : Symbol(b196, Decl(lib.d.ts, --, --))
+>c196 : Symbol(c196, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m197: { a197: { b197: { c197: T } } };
+>m197 : Symbol(Wide.m197, Decl(lib.d.ts, --, --))
+>a197 : Symbol(a197, Decl(lib.d.ts, --, --))
+>b197 : Symbol(b197, Decl(lib.d.ts, --, --))
+>c197 : Symbol(c197, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m198: { a198: { b198: { c198: T } } };
+>m198 : Symbol(Wide.m198, Decl(lib.d.ts, --, --))
+>a198 : Symbol(a198, Decl(lib.d.ts, --, --))
+>b198 : Symbol(b198, Decl(lib.d.ts, --, --))
+>c198 : Symbol(c198, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m199: { a199: { b199: { c199: T } } };
+>m199 : Symbol(Wide.m199, Decl(lib.d.ts, --, --))
+>a199 : Symbol(a199, Decl(lib.d.ts, --, --))
+>b199 : Symbol(b199, Decl(lib.d.ts, --, --))
+>c199 : Symbol(c199, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m200: { a200: { b200: { c200: T } } };
+>m200 : Symbol(Wide.m200, Decl(lib.d.ts, --, --))
+>a200 : Symbol(a200, Decl(lib.d.ts, --, --))
+>b200 : Symbol(b200, Decl(lib.d.ts, --, --))
+>c200 : Symbol(c200, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m201: { a201: { b201: { c201: T } } };
+>m201 : Symbol(Wide.m201, Decl(lib.d.ts, --, --))
+>a201 : Symbol(a201, Decl(lib.d.ts, --, --))
+>b201 : Symbol(b201, Decl(lib.d.ts, --, --))
+>c201 : Symbol(c201, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m202: { a202: { b202: { c202: T } } };
+>m202 : Symbol(Wide.m202, Decl(lib.d.ts, --, --))
+>a202 : Symbol(a202, Decl(lib.d.ts, --, --))
+>b202 : Symbol(b202, Decl(lib.d.ts, --, --))
+>c202 : Symbol(c202, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m203: { a203: { b203: { c203: T } } };
+>m203 : Symbol(Wide.m203, Decl(lib.d.ts, --, --))
+>a203 : Symbol(a203, Decl(lib.d.ts, --, --))
+>b203 : Symbol(b203, Decl(lib.d.ts, --, --))
+>c203 : Symbol(c203, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m204: { a204: { b204: { c204: T } } };
+>m204 : Symbol(Wide.m204, Decl(lib.d.ts, --, --))
+>a204 : Symbol(a204, Decl(lib.d.ts, --, --))
+>b204 : Symbol(b204, Decl(lib.d.ts, --, --))
+>c204 : Symbol(c204, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m205: { a205: { b205: { c205: T } } };
+>m205 : Symbol(Wide.m205, Decl(lib.d.ts, --, --))
+>a205 : Symbol(a205, Decl(lib.d.ts, --, --))
+>b205 : Symbol(b205, Decl(lib.d.ts, --, --))
+>c205 : Symbol(c205, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m206: { a206: { b206: { c206: T } } };
+>m206 : Symbol(Wide.m206, Decl(lib.d.ts, --, --))
+>a206 : Symbol(a206, Decl(lib.d.ts, --, --))
+>b206 : Symbol(b206, Decl(lib.d.ts, --, --))
+>c206 : Symbol(c206, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m207: { a207: { b207: { c207: T } } };
+>m207 : Symbol(Wide.m207, Decl(lib.d.ts, --, --))
+>a207 : Symbol(a207, Decl(lib.d.ts, --, --))
+>b207 : Symbol(b207, Decl(lib.d.ts, --, --))
+>c207 : Symbol(c207, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m208: { a208: { b208: { c208: T } } };
+>m208 : Symbol(Wide.m208, Decl(lib.d.ts, --, --))
+>a208 : Symbol(a208, Decl(lib.d.ts, --, --))
+>b208 : Symbol(b208, Decl(lib.d.ts, --, --))
+>c208 : Symbol(c208, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m209: { a209: { b209: { c209: T } } };
+>m209 : Symbol(Wide.m209, Decl(lib.d.ts, --, --))
+>a209 : Symbol(a209, Decl(lib.d.ts, --, --))
+>b209 : Symbol(b209, Decl(lib.d.ts, --, --))
+>c209 : Symbol(c209, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m210: { a210: { b210: { c210: T } } };
+>m210 : Symbol(Wide.m210, Decl(lib.d.ts, --, --))
+>a210 : Symbol(a210, Decl(lib.d.ts, --, --))
+>b210 : Symbol(b210, Decl(lib.d.ts, --, --))
+>c210 : Symbol(c210, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m211: { a211: { b211: { c211: T } } };
+>m211 : Symbol(Wide.m211, Decl(lib.d.ts, --, --))
+>a211 : Symbol(a211, Decl(lib.d.ts, --, --))
+>b211 : Symbol(b211, Decl(lib.d.ts, --, --))
+>c211 : Symbol(c211, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m212: { a212: { b212: { c212: T } } };
+>m212 : Symbol(Wide.m212, Decl(lib.d.ts, --, --))
+>a212 : Symbol(a212, Decl(lib.d.ts, --, --))
+>b212 : Symbol(b212, Decl(lib.d.ts, --, --))
+>c212 : Symbol(c212, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m213: { a213: { b213: { c213: T } } };
+>m213 : Symbol(Wide.m213, Decl(lib.d.ts, --, --))
+>a213 : Symbol(a213, Decl(lib.d.ts, --, --))
+>b213 : Symbol(b213, Decl(lib.d.ts, --, --))
+>c213 : Symbol(c213, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m214: { a214: { b214: { c214: T } } };
+>m214 : Symbol(Wide.m214, Decl(lib.d.ts, --, --))
+>a214 : Symbol(a214, Decl(lib.d.ts, --, --))
+>b214 : Symbol(b214, Decl(lib.d.ts, --, --))
+>c214 : Symbol(c214, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m215: { a215: { b215: { c215: T } } };
+>m215 : Symbol(Wide.m215, Decl(lib.d.ts, --, --))
+>a215 : Symbol(a215, Decl(lib.d.ts, --, --))
+>b215 : Symbol(b215, Decl(lib.d.ts, --, --))
+>c215 : Symbol(c215, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m216: { a216: { b216: { c216: T } } };
+>m216 : Symbol(Wide.m216, Decl(lib.d.ts, --, --))
+>a216 : Symbol(a216, Decl(lib.d.ts, --, --))
+>b216 : Symbol(b216, Decl(lib.d.ts, --, --))
+>c216 : Symbol(c216, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m217: { a217: { b217: { c217: T } } };
+>m217 : Symbol(Wide.m217, Decl(lib.d.ts, --, --))
+>a217 : Symbol(a217, Decl(lib.d.ts, --, --))
+>b217 : Symbol(b217, Decl(lib.d.ts, --, --))
+>c217 : Symbol(c217, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m218: { a218: { b218: { c218: T } } };
+>m218 : Symbol(Wide.m218, Decl(lib.d.ts, --, --))
+>a218 : Symbol(a218, Decl(lib.d.ts, --, --))
+>b218 : Symbol(b218, Decl(lib.d.ts, --, --))
+>c218 : Symbol(c218, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m219: { a219: { b219: { c219: T } } };
+>m219 : Symbol(Wide.m219, Decl(lib.d.ts, --, --))
+>a219 : Symbol(a219, Decl(lib.d.ts, --, --))
+>b219 : Symbol(b219, Decl(lib.d.ts, --, --))
+>c219 : Symbol(c219, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m220: { a220: { b220: { c220: T } } };
+>m220 : Symbol(Wide.m220, Decl(lib.d.ts, --, --))
+>a220 : Symbol(a220, Decl(lib.d.ts, --, --))
+>b220 : Symbol(b220, Decl(lib.d.ts, --, --))
+>c220 : Symbol(c220, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m221: { a221: { b221: { c221: T } } };
+>m221 : Symbol(Wide.m221, Decl(lib.d.ts, --, --))
+>a221 : Symbol(a221, Decl(lib.d.ts, --, --))
+>b221 : Symbol(b221, Decl(lib.d.ts, --, --))
+>c221 : Symbol(c221, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m222: { a222: { b222: { c222: T } } };
+>m222 : Symbol(Wide.m222, Decl(lib.d.ts, --, --))
+>a222 : Symbol(a222, Decl(lib.d.ts, --, --))
+>b222 : Symbol(b222, Decl(lib.d.ts, --, --))
+>c222 : Symbol(c222, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m223: { a223: { b223: { c223: T } } };
+>m223 : Symbol(Wide.m223, Decl(lib.d.ts, --, --))
+>a223 : Symbol(a223, Decl(lib.d.ts, --, --))
+>b223 : Symbol(b223, Decl(lib.d.ts, --, --))
+>c223 : Symbol(c223, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m224: { a224: { b224: { c224: T } } };
+>m224 : Symbol(Wide.m224, Decl(lib.d.ts, --, --))
+>a224 : Symbol(a224, Decl(lib.d.ts, --, --))
+>b224 : Symbol(b224, Decl(lib.d.ts, --, --))
+>c224 : Symbol(c224, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m225: { a225: { b225: { c225: T } } };
+>m225 : Symbol(Wide.m225, Decl(lib.d.ts, --, --))
+>a225 : Symbol(a225, Decl(lib.d.ts, --, --))
+>b225 : Symbol(b225, Decl(lib.d.ts, --, --))
+>c225 : Symbol(c225, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m226: { a226: { b226: { c226: T } } };
+>m226 : Symbol(Wide.m226, Decl(lib.d.ts, --, --))
+>a226 : Symbol(a226, Decl(lib.d.ts, --, --))
+>b226 : Symbol(b226, Decl(lib.d.ts, --, --))
+>c226 : Symbol(c226, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m227: { a227: { b227: { c227: T } } };
+>m227 : Symbol(Wide.m227, Decl(lib.d.ts, --, --))
+>a227 : Symbol(a227, Decl(lib.d.ts, --, --))
+>b227 : Symbol(b227, Decl(lib.d.ts, --, --))
+>c227 : Symbol(c227, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m228: { a228: { b228: { c228: T } } };
+>m228 : Symbol(Wide.m228, Decl(lib.d.ts, --, --))
+>a228 : Symbol(a228, Decl(lib.d.ts, --, --))
+>b228 : Symbol(b228, Decl(lib.d.ts, --, --))
+>c228 : Symbol(c228, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m229: { a229: { b229: { c229: T } } };
+>m229 : Symbol(Wide.m229, Decl(lib.d.ts, --, --))
+>a229 : Symbol(a229, Decl(lib.d.ts, --, --))
+>b229 : Symbol(b229, Decl(lib.d.ts, --, --))
+>c229 : Symbol(c229, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m230: { a230: { b230: { c230: T } } };
+>m230 : Symbol(Wide.m230, Decl(lib.d.ts, --, --))
+>a230 : Symbol(a230, Decl(lib.d.ts, --, --))
+>b230 : Symbol(b230, Decl(lib.d.ts, --, --))
+>c230 : Symbol(c230, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m231: { a231: { b231: { c231: T } } };
+>m231 : Symbol(Wide.m231, Decl(lib.d.ts, --, --))
+>a231 : Symbol(a231, Decl(lib.d.ts, --, --))
+>b231 : Symbol(b231, Decl(lib.d.ts, --, --))
+>c231 : Symbol(c231, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m232: { a232: { b232: { c232: T } } };
+>m232 : Symbol(Wide.m232, Decl(lib.d.ts, --, --))
+>a232 : Symbol(a232, Decl(lib.d.ts, --, --))
+>b232 : Symbol(b232, Decl(lib.d.ts, --, --))
+>c232 : Symbol(c232, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m233: { a233: { b233: { c233: T } } };
+>m233 : Symbol(Wide.m233, Decl(lib.d.ts, --, --))
+>a233 : Symbol(a233, Decl(lib.d.ts, --, --))
+>b233 : Symbol(b233, Decl(lib.d.ts, --, --))
+>c233 : Symbol(c233, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m234: { a234: { b234: { c234: T } } };
+>m234 : Symbol(Wide.m234, Decl(lib.d.ts, --, --))
+>a234 : Symbol(a234, Decl(lib.d.ts, --, --))
+>b234 : Symbol(b234, Decl(lib.d.ts, --, --))
+>c234 : Symbol(c234, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m235: { a235: { b235: { c235: T } } };
+>m235 : Symbol(Wide.m235, Decl(lib.d.ts, --, --))
+>a235 : Symbol(a235, Decl(lib.d.ts, --, --))
+>b235 : Symbol(b235, Decl(lib.d.ts, --, --))
+>c235 : Symbol(c235, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m236: { a236: { b236: { c236: T } } };
+>m236 : Symbol(Wide.m236, Decl(lib.d.ts, --, --))
+>a236 : Symbol(a236, Decl(lib.d.ts, --, --))
+>b236 : Symbol(b236, Decl(lib.d.ts, --, --))
+>c236 : Symbol(c236, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m237: { a237: { b237: { c237: T } } };
+>m237 : Symbol(Wide.m237, Decl(lib.d.ts, --, --))
+>a237 : Symbol(a237, Decl(lib.d.ts, --, --))
+>b237 : Symbol(b237, Decl(lib.d.ts, --, --))
+>c237 : Symbol(c237, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m238: { a238: { b238: { c238: T } } };
+>m238 : Symbol(Wide.m238, Decl(lib.d.ts, --, --))
+>a238 : Symbol(a238, Decl(lib.d.ts, --, --))
+>b238 : Symbol(b238, Decl(lib.d.ts, --, --))
+>c238 : Symbol(c238, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m239: { a239: { b239: { c239: T } } };
+>m239 : Symbol(Wide.m239, Decl(lib.d.ts, --, --))
+>a239 : Symbol(a239, Decl(lib.d.ts, --, --))
+>b239 : Symbol(b239, Decl(lib.d.ts, --, --))
+>c239 : Symbol(c239, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m240: { a240: { b240: { c240: T } } };
+>m240 : Symbol(Wide.m240, Decl(lib.d.ts, --, --))
+>a240 : Symbol(a240, Decl(lib.d.ts, --, --))
+>b240 : Symbol(b240, Decl(lib.d.ts, --, --))
+>c240 : Symbol(c240, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m241: { a241: { b241: { c241: T } } };
+>m241 : Symbol(Wide.m241, Decl(lib.d.ts, --, --))
+>a241 : Symbol(a241, Decl(lib.d.ts, --, --))
+>b241 : Symbol(b241, Decl(lib.d.ts, --, --))
+>c241 : Symbol(c241, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m242: { a242: { b242: { c242: T } } };
+>m242 : Symbol(Wide.m242, Decl(lib.d.ts, --, --))
+>a242 : Symbol(a242, Decl(lib.d.ts, --, --))
+>b242 : Symbol(b242, Decl(lib.d.ts, --, --))
+>c242 : Symbol(c242, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m243: { a243: { b243: { c243: T } } };
+>m243 : Symbol(Wide.m243, Decl(lib.d.ts, --, --))
+>a243 : Symbol(a243, Decl(lib.d.ts, --, --))
+>b243 : Symbol(b243, Decl(lib.d.ts, --, --))
+>c243 : Symbol(c243, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m244: { a244: { b244: { c244: T } } };
+>m244 : Symbol(Wide.m244, Decl(lib.d.ts, --, --))
+>a244 : Symbol(a244, Decl(lib.d.ts, --, --))
+>b244 : Symbol(b244, Decl(lib.d.ts, --, --))
+>c244 : Symbol(c244, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m245: { a245: { b245: { c245: T } } };
+>m245 : Symbol(Wide.m245, Decl(lib.d.ts, --, --))
+>a245 : Symbol(a245, Decl(lib.d.ts, --, --))
+>b245 : Symbol(b245, Decl(lib.d.ts, --, --))
+>c245 : Symbol(c245, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m246: { a246: { b246: { c246: T } } };
+>m246 : Symbol(Wide.m246, Decl(lib.d.ts, --, --))
+>a246 : Symbol(a246, Decl(lib.d.ts, --, --))
+>b246 : Symbol(b246, Decl(lib.d.ts, --, --))
+>c246 : Symbol(c246, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m247: { a247: { b247: { c247: T } } };
+>m247 : Symbol(Wide.m247, Decl(lib.d.ts, --, --))
+>a247 : Symbol(a247, Decl(lib.d.ts, --, --))
+>b247 : Symbol(b247, Decl(lib.d.ts, --, --))
+>c247 : Symbol(c247, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m248: { a248: { b248: { c248: T } } };
+>m248 : Symbol(Wide.m248, Decl(lib.d.ts, --, --))
+>a248 : Symbol(a248, Decl(lib.d.ts, --, --))
+>b248 : Symbol(b248, Decl(lib.d.ts, --, --))
+>c248 : Symbol(c248, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m249: { a249: { b249: { c249: T } } };
+>m249 : Symbol(Wide.m249, Decl(lib.d.ts, --, --))
+>a249 : Symbol(a249, Decl(lib.d.ts, --, --))
+>b249 : Symbol(b249, Decl(lib.d.ts, --, --))
+>c249 : Symbol(c249, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m250: { a250: { b250: { c250: T } } };
+>m250 : Symbol(Wide.m250, Decl(lib.d.ts, --, --))
+>a250 : Symbol(a250, Decl(lib.d.ts, --, --))
+>b250 : Symbol(b250, Decl(lib.d.ts, --, --))
+>c250 : Symbol(c250, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m251: { a251: { b251: { c251: T } } };
+>m251 : Symbol(Wide.m251, Decl(lib.d.ts, --, --))
+>a251 : Symbol(a251, Decl(lib.d.ts, --, --))
+>b251 : Symbol(b251, Decl(lib.d.ts, --, --))
+>c251 : Symbol(c251, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m252: { a252: { b252: { c252: T } } };
+>m252 : Symbol(Wide.m252, Decl(lib.d.ts, --, --))
+>a252 : Symbol(a252, Decl(lib.d.ts, --, --))
+>b252 : Symbol(b252, Decl(lib.d.ts, --, --))
+>c252 : Symbol(c252, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m253: { a253: { b253: { c253: T } } };
+>m253 : Symbol(Wide.m253, Decl(lib.d.ts, --, --))
+>a253 : Symbol(a253, Decl(lib.d.ts, --, --))
+>b253 : Symbol(b253, Decl(lib.d.ts, --, --))
+>c253 : Symbol(c253, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m254: { a254: { b254: { c254: T } } };
+>m254 : Symbol(Wide.m254, Decl(lib.d.ts, --, --))
+>a254 : Symbol(a254, Decl(lib.d.ts, --, --))
+>b254 : Symbol(b254, Decl(lib.d.ts, --, --))
+>c254 : Symbol(c254, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m255: { a255: { b255: { c255: T } } };
+>m255 : Symbol(Wide.m255, Decl(lib.d.ts, --, --))
+>a255 : Symbol(a255, Decl(lib.d.ts, --, --))
+>b255 : Symbol(b255, Decl(lib.d.ts, --, --))
+>c255 : Symbol(c255, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m256: { a256: { b256: { c256: T } } };
+>m256 : Symbol(Wide.m256, Decl(lib.d.ts, --, --))
+>a256 : Symbol(a256, Decl(lib.d.ts, --, --))
+>b256 : Symbol(b256, Decl(lib.d.ts, --, --))
+>c256 : Symbol(c256, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m257: { a257: { b257: { c257: T } } };
+>m257 : Symbol(Wide.m257, Decl(lib.d.ts, --, --))
+>a257 : Symbol(a257, Decl(lib.d.ts, --, --))
+>b257 : Symbol(b257, Decl(lib.d.ts, --, --))
+>c257 : Symbol(c257, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m258: { a258: { b258: { c258: T } } };
+>m258 : Symbol(Wide.m258, Decl(lib.d.ts, --, --))
+>a258 : Symbol(a258, Decl(lib.d.ts, --, --))
+>b258 : Symbol(b258, Decl(lib.d.ts, --, --))
+>c258 : Symbol(c258, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m259: { a259: { b259: { c259: T } } };
+>m259 : Symbol(Wide.m259, Decl(lib.d.ts, --, --))
+>a259 : Symbol(a259, Decl(lib.d.ts, --, --))
+>b259 : Symbol(b259, Decl(lib.d.ts, --, --))
+>c259 : Symbol(c259, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m260: { a260: { b260: { c260: T } } };
+>m260 : Symbol(Wide.m260, Decl(lib.d.ts, --, --))
+>a260 : Symbol(a260, Decl(lib.d.ts, --, --))
+>b260 : Symbol(b260, Decl(lib.d.ts, --, --))
+>c260 : Symbol(c260, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m261: { a261: { b261: { c261: T } } };
+>m261 : Symbol(Wide.m261, Decl(lib.d.ts, --, --))
+>a261 : Symbol(a261, Decl(lib.d.ts, --, --))
+>b261 : Symbol(b261, Decl(lib.d.ts, --, --))
+>c261 : Symbol(c261, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m262: { a262: { b262: { c262: T } } };
+>m262 : Symbol(Wide.m262, Decl(lib.d.ts, --, --))
+>a262 : Symbol(a262, Decl(lib.d.ts, --, --))
+>b262 : Symbol(b262, Decl(lib.d.ts, --, --))
+>c262 : Symbol(c262, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m263: { a263: { b263: { c263: T } } };
+>m263 : Symbol(Wide.m263, Decl(lib.d.ts, --, --))
+>a263 : Symbol(a263, Decl(lib.d.ts, --, --))
+>b263 : Symbol(b263, Decl(lib.d.ts, --, --))
+>c263 : Symbol(c263, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m264: { a264: { b264: { c264: T } } };
+>m264 : Symbol(Wide.m264, Decl(lib.d.ts, --, --))
+>a264 : Symbol(a264, Decl(lib.d.ts, --, --))
+>b264 : Symbol(b264, Decl(lib.d.ts, --, --))
+>c264 : Symbol(c264, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m265: { a265: { b265: { c265: T } } };
+>m265 : Symbol(Wide.m265, Decl(lib.d.ts, --, --))
+>a265 : Symbol(a265, Decl(lib.d.ts, --, --))
+>b265 : Symbol(b265, Decl(lib.d.ts, --, --))
+>c265 : Symbol(c265, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m266: { a266: { b266: { c266: T } } };
+>m266 : Symbol(Wide.m266, Decl(lib.d.ts, --, --))
+>a266 : Symbol(a266, Decl(lib.d.ts, --, --))
+>b266 : Symbol(b266, Decl(lib.d.ts, --, --))
+>c266 : Symbol(c266, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m267: { a267: { b267: { c267: T } } };
+>m267 : Symbol(Wide.m267, Decl(lib.d.ts, --, --))
+>a267 : Symbol(a267, Decl(lib.d.ts, --, --))
+>b267 : Symbol(b267, Decl(lib.d.ts, --, --))
+>c267 : Symbol(c267, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m268: { a268: { b268: { c268: T } } };
+>m268 : Symbol(Wide.m268, Decl(lib.d.ts, --, --))
+>a268 : Symbol(a268, Decl(lib.d.ts, --, --))
+>b268 : Symbol(b268, Decl(lib.d.ts, --, --))
+>c268 : Symbol(c268, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m269: { a269: { b269: { c269: T } } };
+>m269 : Symbol(Wide.m269, Decl(lib.d.ts, --, --))
+>a269 : Symbol(a269, Decl(lib.d.ts, --, --))
+>b269 : Symbol(b269, Decl(lib.d.ts, --, --))
+>c269 : Symbol(c269, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m270: { a270: { b270: { c270: T } } };
+>m270 : Symbol(Wide.m270, Decl(lib.d.ts, --, --))
+>a270 : Symbol(a270, Decl(lib.d.ts, --, --))
+>b270 : Symbol(b270, Decl(lib.d.ts, --, --))
+>c270 : Symbol(c270, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m271: { a271: { b271: { c271: T } } };
+>m271 : Symbol(Wide.m271, Decl(lib.d.ts, --, --))
+>a271 : Symbol(a271, Decl(lib.d.ts, --, --))
+>b271 : Symbol(b271, Decl(lib.d.ts, --, --))
+>c271 : Symbol(c271, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m272: { a272: { b272: { c272: T } } };
+>m272 : Symbol(Wide.m272, Decl(lib.d.ts, --, --))
+>a272 : Symbol(a272, Decl(lib.d.ts, --, --))
+>b272 : Symbol(b272, Decl(lib.d.ts, --, --))
+>c272 : Symbol(c272, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m273: { a273: { b273: { c273: T } } };
+>m273 : Symbol(Wide.m273, Decl(lib.d.ts, --, --))
+>a273 : Symbol(a273, Decl(lib.d.ts, --, --))
+>b273 : Symbol(b273, Decl(lib.d.ts, --, --))
+>c273 : Symbol(c273, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m274: { a274: { b274: { c274: T } } };
+>m274 : Symbol(Wide.m274, Decl(lib.d.ts, --, --))
+>a274 : Symbol(a274, Decl(lib.d.ts, --, --))
+>b274 : Symbol(b274, Decl(lib.d.ts, --, --))
+>c274 : Symbol(c274, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m275: { a275: { b275: { c275: T } } };
+>m275 : Symbol(Wide.m275, Decl(lib.d.ts, --, --))
+>a275 : Symbol(a275, Decl(lib.d.ts, --, --))
+>b275 : Symbol(b275, Decl(lib.d.ts, --, --))
+>c275 : Symbol(c275, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m276: { a276: { b276: { c276: T } } };
+>m276 : Symbol(Wide.m276, Decl(lib.d.ts, --, --))
+>a276 : Symbol(a276, Decl(lib.d.ts, --, --))
+>b276 : Symbol(b276, Decl(lib.d.ts, --, --))
+>c276 : Symbol(c276, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m277: { a277: { b277: { c277: T } } };
+>m277 : Symbol(Wide.m277, Decl(lib.d.ts, --, --))
+>a277 : Symbol(a277, Decl(lib.d.ts, --, --))
+>b277 : Symbol(b277, Decl(lib.d.ts, --, --))
+>c277 : Symbol(c277, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m278: { a278: { b278: { c278: T } } };
+>m278 : Symbol(Wide.m278, Decl(lib.d.ts, --, --))
+>a278 : Symbol(a278, Decl(lib.d.ts, --, --))
+>b278 : Symbol(b278, Decl(lib.d.ts, --, --))
+>c278 : Symbol(c278, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m279: { a279: { b279: { c279: T } } };
+>m279 : Symbol(Wide.m279, Decl(lib.d.ts, --, --))
+>a279 : Symbol(a279, Decl(lib.d.ts, --, --))
+>b279 : Symbol(b279, Decl(lib.d.ts, --, --))
+>c279 : Symbol(c279, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m280: { a280: { b280: { c280: T } } };
+>m280 : Symbol(Wide.m280, Decl(lib.d.ts, --, --))
+>a280 : Symbol(a280, Decl(lib.d.ts, --, --))
+>b280 : Symbol(b280, Decl(lib.d.ts, --, --))
+>c280 : Symbol(c280, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m281: { a281: { b281: { c281: T } } };
+>m281 : Symbol(Wide.m281, Decl(lib.d.ts, --, --))
+>a281 : Symbol(a281, Decl(lib.d.ts, --, --))
+>b281 : Symbol(b281, Decl(lib.d.ts, --, --))
+>c281 : Symbol(c281, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m282: { a282: { b282: { c282: T } } };
+>m282 : Symbol(Wide.m282, Decl(lib.d.ts, --, --))
+>a282 : Symbol(a282, Decl(lib.d.ts, --, --))
+>b282 : Symbol(b282, Decl(lib.d.ts, --, --))
+>c282 : Symbol(c282, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m283: { a283: { b283: { c283: T } } };
+>m283 : Symbol(Wide.m283, Decl(lib.d.ts, --, --))
+>a283 : Symbol(a283, Decl(lib.d.ts, --, --))
+>b283 : Symbol(b283, Decl(lib.d.ts, --, --))
+>c283 : Symbol(c283, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m284: { a284: { b284: { c284: T } } };
+>m284 : Symbol(Wide.m284, Decl(lib.d.ts, --, --))
+>a284 : Symbol(a284, Decl(lib.d.ts, --, --))
+>b284 : Symbol(b284, Decl(lib.d.ts, --, --))
+>c284 : Symbol(c284, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m285: { a285: { b285: { c285: T } } };
+>m285 : Symbol(Wide.m285, Decl(lib.d.ts, --, --))
+>a285 : Symbol(a285, Decl(lib.d.ts, --, --))
+>b285 : Symbol(b285, Decl(lib.d.ts, --, --))
+>c285 : Symbol(c285, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m286: { a286: { b286: { c286: T } } };
+>m286 : Symbol(Wide.m286, Decl(lib.d.ts, --, --))
+>a286 : Symbol(a286, Decl(lib.d.ts, --, --))
+>b286 : Symbol(b286, Decl(lib.d.ts, --, --))
+>c286 : Symbol(c286, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m287: { a287: { b287: { c287: T } } };
+>m287 : Symbol(Wide.m287, Decl(lib.d.ts, --, --))
+>a287 : Symbol(a287, Decl(lib.d.ts, --, --))
+>b287 : Symbol(b287, Decl(lib.d.ts, --, --))
+>c287 : Symbol(c287, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m288: { a288: { b288: { c288: T } } };
+>m288 : Symbol(Wide.m288, Decl(lib.d.ts, --, --))
+>a288 : Symbol(a288, Decl(lib.d.ts, --, --))
+>b288 : Symbol(b288, Decl(lib.d.ts, --, --))
+>c288 : Symbol(c288, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m289: { a289: { b289: { c289: T } } };
+>m289 : Symbol(Wide.m289, Decl(lib.d.ts, --, --))
+>a289 : Symbol(a289, Decl(lib.d.ts, --, --))
+>b289 : Symbol(b289, Decl(lib.d.ts, --, --))
+>c289 : Symbol(c289, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m290: { a290: { b290: { c290: T } } };
+>m290 : Symbol(Wide.m290, Decl(lib.d.ts, --, --))
+>a290 : Symbol(a290, Decl(lib.d.ts, --, --))
+>b290 : Symbol(b290, Decl(lib.d.ts, --, --))
+>c290 : Symbol(c290, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m291: { a291: { b291: { c291: T } } };
+>m291 : Symbol(Wide.m291, Decl(lib.d.ts, --, --))
+>a291 : Symbol(a291, Decl(lib.d.ts, --, --))
+>b291 : Symbol(b291, Decl(lib.d.ts, --, --))
+>c291 : Symbol(c291, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m292: { a292: { b292: { c292: T } } };
+>m292 : Symbol(Wide.m292, Decl(lib.d.ts, --, --))
+>a292 : Symbol(a292, Decl(lib.d.ts, --, --))
+>b292 : Symbol(b292, Decl(lib.d.ts, --, --))
+>c292 : Symbol(c292, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m293: { a293: { b293: { c293: T } } };
+>m293 : Symbol(Wide.m293, Decl(lib.d.ts, --, --))
+>a293 : Symbol(a293, Decl(lib.d.ts, --, --))
+>b293 : Symbol(b293, Decl(lib.d.ts, --, --))
+>c293 : Symbol(c293, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m294: { a294: { b294: { c294: T } } };
+>m294 : Symbol(Wide.m294, Decl(lib.d.ts, --, --))
+>a294 : Symbol(a294, Decl(lib.d.ts, --, --))
+>b294 : Symbol(b294, Decl(lib.d.ts, --, --))
+>c294 : Symbol(c294, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m295: { a295: { b295: { c295: T } } };
+>m295 : Symbol(Wide.m295, Decl(lib.d.ts, --, --))
+>a295 : Symbol(a295, Decl(lib.d.ts, --, --))
+>b295 : Symbol(b295, Decl(lib.d.ts, --, --))
+>c295 : Symbol(c295, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m296: { a296: { b296: { c296: T } } };
+>m296 : Symbol(Wide.m296, Decl(lib.d.ts, --, --))
+>a296 : Symbol(a296, Decl(lib.d.ts, --, --))
+>b296 : Symbol(b296, Decl(lib.d.ts, --, --))
+>c296 : Symbol(c296, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m297: { a297: { b297: { c297: T } } };
+>m297 : Symbol(Wide.m297, Decl(lib.d.ts, --, --))
+>a297 : Symbol(a297, Decl(lib.d.ts, --, --))
+>b297 : Symbol(b297, Decl(lib.d.ts, --, --))
+>c297 : Symbol(c297, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m298: { a298: { b298: { c298: T } } };
+>m298 : Symbol(Wide.m298, Decl(lib.d.ts, --, --))
+>a298 : Symbol(a298, Decl(lib.d.ts, --, --))
+>b298 : Symbol(b298, Decl(lib.d.ts, --, --))
+>c298 : Symbol(c298, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    m299: { a299: { b299: { c299: T } } };
+>m299 : Symbol(Wide.m299, Decl(lib.d.ts, --, --))
+>a299 : Symbol(a299, Decl(lib.d.ts, --, --))
+>b299 : Symbol(b299, Decl(lib.d.ts, --, --))
+>c299 : Symbol(c299, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+}
+
+=== main.ts ===
+declare const narrow: Wide<Dog>;
+>narrow : Symbol(narrow, Decl(main.ts, 0, 13))
+>Wide : Symbol(Wide, Decl(lib.d.ts, --, --))
+>Dog : Symbol(Dog, Decl(lib.d.ts, --, --))
+
+const wide: Wide<Animal> = narrow;
+>wide : Symbol(wide, Decl(main.ts, 1, 5))
+>Wide : Symbol(Wide, Decl(lib.d.ts, --, --))
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+>narrow : Symbol(narrow, Decl(main.ts, 0, 13))
+

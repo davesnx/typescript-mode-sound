@@ -1,0 +1,79 @@
+//// [tests/cases/compiler/soundVarianceWitness.ts] ////
+
+=== factory.d.ts ===
+import type { C8, C8Unify, c8Key } from "./main"
+>C8 : C8<T>
+>C8Unify : C8Unify<A>
+>c8Key : any
+
+export declare function make<T>(v: T): C8<T> & { [c8Key]: C8Unify<C8<T>> & { get: () => T } }
+>make : <T>(v: T) => C8<T> & { [c8Key]: C8Unify<C8<T>> & { get: () => T; }; }
+>v : T
+>[c8Key] : C8Unify<C8<T>> & { get: () => T; }
+>c8Key : unique symbol
+>get : () => T
+
+=== main.ts ===
+// Witness: a member all three rules call phantom, that a value really carries. Nothing
+// in the program writes the key; the key is a unique symbol; the declared type mentions
+// `this`. The value still gets the member, from a .d.ts-declared factory.
+import { make } from "./factory"
+>make : <T>(v: T) => C8<T> & { [c8Key]: C8Unify<C8<T>> & { get: () => T; }; }
+
+export const c8Key: unique symbol = Symbol.for("c8")
+>c8Key : unique symbol
+>Symbol.for("c8") : unique symbol
+>Symbol.for : (key: string) => symbol
+>Symbol : SymbolConstructor
+>for : (key: string) => symbol
+>"c8" : "c8"
+
+export interface C8Unify<A> {
+  get?: A extends C8<infer X> ? () => X : never
+>get : (A extends C8<infer X> ? () => X : never) | undefined
+}
+
+export interface C8<T> {
+  readonly tag: "c8"
+>tag : "c8"
+
+  [c8Key]?: C8Unify<this>
+>[c8Key] : C8Unify<this> | undefined
+>c8Key : unique symbol
+}
+
+export function leak(): number {
+>leak : () => number
+
+  const wide: C8<string | number> = make<string | number>(7)
+>wide : C8<string | number>
+>make<string | number>(7) : C8<string | number> & { [c8Key]: C8Unify<C8<string | number>> & { get: () => string | number; }; }
+>make : <T>(v: T) => C8<T> & { [c8Key]: C8Unify<C8<T>> & { get: () => T; }; }
+>7 : 7
+
+  const narrow: C8<string> = wide // no cast: only the variance rule allows this
+>narrow : C8<string>
+>wide : C8<string | number>
+
+  const u = narrow[c8Key]
+>u : C8Unify<C8<string>> | undefined
+>narrow[c8Key] : C8Unify<C8<string>> | undefined
+>narrow : C8<string>
+>c8Key : unique symbol
+
+  const f = u?.get
+>f : (() => string) | undefined
+>u?.get : (() => string) | undefined
+>u : C8Unify<C8<string>> | undefined
+>get : (() => string) | undefined
+
+  return f ? f().length : 0 // `length` of a number at run time
+>f ? f().length : 0 : number
+>f : (() => string) | undefined
+>f().length : number
+>f() : string
+>f : () => string
+>length : number
+>0 : 0
+}
+

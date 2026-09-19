@@ -367,7 +367,14 @@ func (c *Checker) checkTypeRelatedToEx(
 	r.relation = relation
 	r.errorNode = errorNode
 	r.relationCount = (16_000_000 - relation.size()) / 8
+	measuringVariance := c.sound && len(c.varianceStack) != 0
 	result := r.isRelatedToEx(source, target, RecursionFlagsBoth, errorNode != nil /*reportErrors*/, headMessage, IntersectionStateNone)
+	if r.overflow && measuringVariance {
+		// Budget exhausted inside a variance measurement: not something the user can act
+		// on, so the measurement simply takes the conservative answer.
+		c.putRelater(r)
+		return false
+	}
 	if r.overflow {
 		// Record this relation as having failed such that we don't attempt the overflowing operation again.
 		id, _ := getRelationKey(source, target, IntersectionStateNone, relation == c.identityRelation, false /*ignoreConstraints*/)
@@ -1366,6 +1373,12 @@ func (c *Checker) getAliasVariances(symbol *ast.Symbol) []VarianceFlags {
 // returns an empty slice when invoked recursively for the given generic type.
 func (c *Checker) getVariancesWorker(symbol *ast.Symbol, typeParameters []*Type) []VarianceFlags {
 	links := c.varianceLinks.Get(symbol)
+	if links.variances == nil && c.sound && len(typeParameters) != 0 && c.synvarApplies(symbol) {
+		// Sound mode computes variance from the declaration's syntax instead of probing it
+		// with the ordinary relation (synvar.go). The probe still runs for everything the
+		// trust boundary exempts, which is where the budget below applies.
+		return c.synvarVariances(symbol, typeParameters)
+	}
 	if links.variances == nil {
 		var traceArgs map[string]any
 		if tr := c.tracer; tr != nil {
@@ -1408,6 +1421,18 @@ func (c *Checker) getVariancesWorker(symbol *ast.Symbol, typeParameters []*Type)
 					// invariance, covariance, contravariance or bivariance.
 					typeWithSuper := c.createMarkerType(symbol, tp, c.markerSuperType)
 					typeWithSub := c.createMarkerType(symbol, tp, c.markerSubType)
+					// A probe-based measurement under sound mode gets a bounded work
+					// budget. On exhaustion the measurement answers "not related", which
+					// combines to Invariant: it rejects more and accepts nothing new.
+					// Answering Covariant instead would re-open, for any generic whose
+					// measurement is too expensive, the very hole the array rule closes.
+					// An exhausted budget is not a capacity diagnostic and is never
+					// reported.
+					saveMeasuring, saveBudget := c.varianceMeasuring, c.varianceBudget
+					if c.sound {
+						c.varianceMeasuring = true
+						c.varianceBudget = soundVarianceBudget
+					}
 					variance = core.IfElse(c.isTypeAssignableTo(typeWithSub, typeWithSuper), VarianceFlagsCovariant, 0) |
 						core.IfElse(c.isTypeAssignableTo(typeWithSuper, typeWithSub), VarianceFlagsContravariant, 0)
 					// If the instantiations appear to be related bivariantly it may be because the
@@ -1417,6 +1442,7 @@ func (c *Checker) getVariancesWorker(symbol *ast.Symbol, typeParameters []*Type)
 					if variance == VarianceFlagsBivariant && c.isTypeAssignableTo(c.createMarkerType(symbol, tp, c.markerOtherType), typeWithSuper) {
 						variance = VarianceFlagsIndependent
 					}
+					c.varianceMeasuring, c.varianceBudget = saveMeasuring, saveBudget
 					if c.reliabilityFlags&RelationComparisonResultReportsUnmeasurable != 0 {
 						variance |= VarianceFlagsUnmeasurable
 					}
@@ -3140,6 +3166,18 @@ func (r *Relater) recursiveTypeRelatedTo(source *Type, target *Type, reportError
 		// important to have well-defined behavior even in cases that shouldn't normally occur.
 		return TernaryFalse
 	}
+	if r.c.varianceMeasuring {
+		if r.c.varianceBudget <= 0 {
+			// Out of budget inside a variance measurement. Marking the relater overflowed
+			// makes every enclosing frame answer False without consulting or writing the
+			// relation cache, and checkTypeRelatedToEx treats an overflow inside a
+			// measurement as the conservative answer rather than as a TS2589.
+			r.overflow = true
+			r.relationCount = 0
+			return TernaryFalse
+		}
+		r.c.varianceBudget--
+	}
 	id, constrained := getRelationKey(source, target, intersectionState, r.relation == r.c.identityRelation, false /*ignoreConstraints*/)
 	// R2. Set when sound mode re-walks a pair the relation already records as failed. The walk
 	// then runs for its text only: its verdict is discarded and the recorded failure stands.
@@ -4062,6 +4100,11 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 // statement of the rule and the one the crash demands.
 const soundArridDepth = 1
 
+// soundVarianceBudget bounds one probe-based variance measurement under sound mode. 500 is
+// the measured value; the scratch binary's own 2000 default is not what the recorded corpus
+// numbers were produced with.
+const soundVarianceBudget = 500
+
 // soundArrayElementsIdentical answers whether the two array types' element types are identical.
 // The second result is false when it declines to answer, and a decline is not a verdict: it is
 // neither "identical", which would assert what was not checked, nor "not identical", which
@@ -4122,7 +4165,21 @@ func (r *Relater) typeArgumentsRelatedTo(sources []*Type, targets []*Type, varia
 			s := sources[i]
 			t := targets[i]
 			var related Ternary
-			if varianceFlags&VarianceFlagsUnmeasurable != 0 {
+			if r.c.sound && varianceFlags&VarianceFlagsUnmeasurable != 0 && (s.flags&TypeFlagsAny != 0 || t.flags&TypeFlagsAny != 0) {
+				// `any` relates to everything in the covariant, contravariant, invariant and
+				// bivariant branches. Only this one withheld it, because it asks for
+				// identity and nothing is identical to `any`. Under sound mode the syntactic
+				// table marks a conditional type's check-clause parameter Unmeasurable far
+				// more often than the probe ever did, so demanding identity here invents
+				// diagnostics: twenty false positives on one library alone. Sound mode's
+				// policy on `any` lives in its own gates, so the parity opens no hole.
+				//
+				// Sound-only, because outside sound mode this branch falls through to the
+				// caller's structural comparison, which can legitimately fail: a `-?` mapped
+				// type over `any` becomes an index-signature object that is not assignable
+				// to a target with required properties. Answering True here would lose that.
+				related = TernaryTrue
+			} else if varianceFlags&VarianceFlagsUnmeasurable != 0 {
 				// Even an `Unmeasurable` variance works out without a structural check if the source and target are _identical_.
 				// We can't simply assume invariance, because `Unmeasurable` marks nonlinear relations, for example, a relation tainted by
 				// the `-?` modifier in a mapped type (where, no matter how the inputs are related, the outputs still might not be)

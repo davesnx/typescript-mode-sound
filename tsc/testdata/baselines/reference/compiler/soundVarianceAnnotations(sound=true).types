@@ -1,0 +1,55 @@
+//// [tests/cases/compiler/soundVarianceAnnotations.ts] ////
+
+=== soundVarianceAnnotations.ts ===
+// A declared `in`/`out` annotation wins over the syntactic table, exactly as it wins over
+// TypeScript's probe. The existing relation-based annotation check still rejects an
+// annotation the members contradict, so the syntactic rule does not weaken it.
+
+interface Producer<out T> {
+    produce(): T;
+>produce : () => T
+}
+declare const producesDog: Producer<Dog>;
+>producesDog : Producer<Dog>
+
+const producesAnimal: Producer<Animal> = producesDog;
+>producesAnimal : Producer<Animal>
+>producesDog : Producer<Dog>
+
+interface Both<in out T> {
+    produce(): T;
+>produce : () => T
+
+    consume(value: T): void;
+>consume : (value: T) => void
+>value : T
+}
+declare const bothDog: Both<Dog>;
+>bothDog : Both<Dog>
+
+const bothSame: Both<Dog> = bothDog;
+>bothSame : Both<Dog>
+>bothDog : Both<Dog>
+
+// `out T` is contradicted by a method that takes T.
+interface WrongOut<out T> {
+    consume(value: T): void;
+>consume : (value: T) => void
+>value : T
+}
+
+class Animal {
+>Animal : Animal
+
+    private brand: void = undefined;
+>brand : void
+>undefined : undefined
+}
+class Dog extends Animal {
+>Dog : Dog
+>Animal : Animal
+
+    bark(): void {}
+>bark : () => void
+}
+

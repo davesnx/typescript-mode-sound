@@ -799,6 +799,12 @@ type Checker struct {
 	resolutionStart                             int
 	varianceStack                               []VarianceStackEntry
 	callResolutionStack                         []*ast.Node
+	synvarStack                                 []VarianceStackEntry
+	synvarProv                                  map[*ast.Symbol][]VarianceFlags
+	synvarDone                                  map[*ast.Symbol]bool
+	synvarDirty                                 bool
+	varianceMeasuring                           bool
+	varianceBudget                              int
 	apparentArgumentCount                       *int
 	lastGetCombinedNodeFlagsNode                *ast.Node
 	lastGetCombinedNodeFlagsResult              ast.NodeFlags

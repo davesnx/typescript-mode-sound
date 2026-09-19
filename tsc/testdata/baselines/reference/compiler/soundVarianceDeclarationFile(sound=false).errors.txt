@@ -1,0 +1,28 @@
+main.ts(7,1): error TS2322: Type 'C5<string | number>' is not assignable to type 'C5<string>'.
+  Type 'string | number' is not assignable to type 'string'.
+    Type 'number' is not assignable to type 'string'.
+
+
+==== lib.d.ts (0 errors) ====
+    export interface C5Unify<A> {
+      c5phantom?: () => A extends C5<infer X> ? X : never
+    }
+    export interface C5<T> {
+      readonly tag: "c5"
+      read(): T
+      u?: C5Unify<C5<T>>
+    }
+    
+==== main.ts (1 errors) ====
+    // The phantom member is declared in a .d.ts. synvar does not read declaration files
+    // while synvardts is off, so no rule may change this file.
+    import type { C5 } from "./lib.js"
+    declare let sub: C5<string>
+    declare let sup: C5<string | number>
+    sup = sub
+    sub = sup
+    ~~~
+!!! error TS2322: Type 'C5<string | number>' is not assignable to type 'C5<string>'.
+!!! error TS2322:   Type 'string | number' is not assignable to type 'string'.
+!!! error TS2322:     Type 'number' is not assignable to type 'string'.
+    

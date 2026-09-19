@@ -1,0 +1,55 @@
+//// [tests/cases/compiler/soundVarianceSymbolKey.ts] ////
+
+=== soundVarianceSymbolKey.ts ===
+// R-c target: the phantom member's name is a computed `unique symbol` key.
+export const c7Key: unique symbol = Symbol.for("c7")
+>c7Key : Symbol(c7Key, Decl(soundVarianceSymbolKey.ts, 1, 12))
+>Symbol.for : Symbol(SymbolConstructor.for, Decl(lib.es2015.symbol.d.ts, --, --))
+>Symbol : Symbol(Symbol, Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.symbol.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --), Decl(lib.es2019.symbol.d.ts, --, --))
+>for : Symbol(SymbolConstructor.for, Decl(lib.es2015.symbol.d.ts, --, --))
+
+export interface C7Unify<A> {
+>C7Unify : Symbol(C7Unify, Decl(soundVarianceSymbolKey.ts, 1, 52))
+>A : Symbol(A, Decl(soundVarianceSymbolKey.ts, 2, 25))
+
+  c7phantom?: () => A extends C7<infer X> ? X : never
+>c7phantom : Symbol(C7Unify.c7phantom, Decl(soundVarianceSymbolKey.ts, 2, 29))
+>A : Symbol(A, Decl(soundVarianceSymbolKey.ts, 2, 25))
+>C7 : Symbol(C7, Decl(soundVarianceSymbolKey.ts, 4, 1))
+>X : Symbol(X, Decl(soundVarianceSymbolKey.ts, 3, 38))
+>X : Symbol(X, Decl(soundVarianceSymbolKey.ts, 3, 38))
+}
+export interface C7<T> {
+>C7 : Symbol(C7, Decl(soundVarianceSymbolKey.ts, 4, 1))
+>T : Symbol(T, Decl(soundVarianceSymbolKey.ts, 5, 20))
+
+  readonly tag: "c7"
+>tag : Symbol(C7.tag, Decl(soundVarianceSymbolKey.ts, 5, 24))
+
+  read(): T
+>read : Symbol(C7.read, Decl(soundVarianceSymbolKey.ts, 6, 20))
+>T : Symbol(T, Decl(soundVarianceSymbolKey.ts, 5, 20))
+
+  [c7Key]?: C7Unify<C7<T>>
+>[c7Key] : Symbol(C7[c7Key], Decl(soundVarianceSymbolKey.ts, 7, 11))
+>c7Key : Symbol(c7Key, Decl(soundVarianceSymbolKey.ts, 1, 12))
+>C7Unify : Symbol(C7Unify, Decl(soundVarianceSymbolKey.ts, 1, 52))
+>C7 : Symbol(C7, Decl(soundVarianceSymbolKey.ts, 4, 1))
+>T : Symbol(T, Decl(soundVarianceSymbolKey.ts, 5, 20))
+}
+declare let sub: C7<string>
+>sub : Symbol(sub, Decl(soundVarianceSymbolKey.ts, 10, 11))
+>C7 : Symbol(C7, Decl(soundVarianceSymbolKey.ts, 4, 1))
+
+declare let sup: C7<string | number>
+>sup : Symbol(sup, Decl(soundVarianceSymbolKey.ts, 11, 11))
+>C7 : Symbol(C7, Decl(soundVarianceSymbolKey.ts, 4, 1))
+
+sup = sub
+>sup : Symbol(sup, Decl(soundVarianceSymbolKey.ts, 11, 11))
+>sub : Symbol(sub, Decl(soundVarianceSymbolKey.ts, 10, 11))
+
+sub = sup
+>sub : Symbol(sub, Decl(soundVarianceSymbolKey.ts, 10, 11))
+>sup : Symbol(sup, Decl(soundVarianceSymbolKey.ts, 11, 11))
+

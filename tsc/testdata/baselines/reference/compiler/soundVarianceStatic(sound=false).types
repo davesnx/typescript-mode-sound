@@ -1,0 +1,38 @@
+//// [tests/cases/compiler/soundVarianceStatic.ts] ////
+
+=== soundVarianceStatic.ts ===
+// A phantom *static* member. synvar skips statics already, so no rule may change this
+// file; the instance member `u` is the one that carries T.
+export class C6<T> {
+>C6 : C6<T>
+
+  static c6phantom?: { k?: string }
+>c6phantom : { k?: string; } | undefined
+>k : string | undefined
+
+  readonly tag = "c6"
+>tag : "c6"
+>"c6" : "c6"
+
+  read(): T { return undefined as unknown as T }
+>read : () => T
+>undefined as unknown as T : T
+>undefined as unknown : unknown
+>undefined : undefined
+
+  declare u: { c6inst: (t: T) => T }
+>u : { c6inst: (t: T) => T; }
+>c6inst : (t: T) => T
+>t : T
+}
+declare let sub: C6<string>
+>sub : C6<string>
+
+declare let sup: C6<string | number>
+>sup : C6<string | number>
+
+sup = sub
+>sup = sub : C6<string>
+>sup : C6<string | number>
+>sub : C6<string>
+
