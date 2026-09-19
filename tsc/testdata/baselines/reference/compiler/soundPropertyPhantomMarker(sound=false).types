@@ -1,0 +1,81 @@
+//// [tests/cases/compiler/soundPropertyPhantomMarker.ts] ////
+
+=== soundPropertyPhantomMarker.ts ===
+// A phantom variance marker carries a type argument that no holder of the value can observe.
+// Calling it needs an argument of type `never`, which no expression produces: an assertion to
+// `never` is rejected by sound mode, an ambient declaration is a trust boundary, and a
+// narrowing branch that reaches `never` is unreachable. Every other observation on a function
+// value ignores its type arguments. So the property is exempt from invariance.
+
+class Animal {
+>Animal : Animal
+
+    private brand: void = undefined;
+>brand : void
+>undefined : undefined
+}
+class Dog extends Animal {
+>Dog : Dog
+>Animal : Animal
+
+    bark(): void {}
+>bark : () => void
+}
+
+// Accepted: the property's type is a marker, callable only with `never`.
+interface DogVariance {
+    _A: (_: never) => Dog;
+>_A : (_: never) => Dog
+>_ : never
+}
+interface AnimalVariance {
+    _A: (_: never) => Animal;
+>_A : (_: never) => Animal
+>_ : never
+}
+declare const dogVariance: DogVariance;
+>dogVariance : DogVariance
+
+const widened: AnimalVariance = dogVariance;
+>widened : AnimalVariance
+>dogVariance : DogVariance
+
+// Rejected: the property's type has a member besides its call signature, and that member
+// exposes the type argument.
+interface DogExposed {
+    marker: { (_: never): Dog; extra: Dog };
+>marker : { (_: never): Dog; extra: Dog; }
+>_ : never
+>extra : Dog
+}
+interface AnimalExposed {
+    marker: { (_: never): Animal; extra: Animal };
+>marker : { (_: never): Animal; extra: Animal; }
+>_ : never
+>extra : Animal
+}
+declare const dogExposed: DogExposed;
+>dogExposed : DogExposed
+
+const exposedWide: AnimalExposed = dogExposed;
+>exposedWide : AnimalExposed
+>dogExposed : DogExposed
+
+// Rejected: a marker that can actually be called is observable through its return value.
+interface DogCallable {
+    marker: (x: string) => Dog;
+>marker : (x: string) => Dog
+>x : string
+}
+interface AnimalCallable {
+    marker: (x: string) => Animal;
+>marker : (x: string) => Animal
+>x : string
+}
+declare const dogCallable: DogCallable;
+>dogCallable : DogCallable
+
+const callableWide: AnimalCallable = dogCallable;
+>callableWide : AnimalCallable
+>dogCallable : DogCallable
+

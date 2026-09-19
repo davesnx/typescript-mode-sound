@@ -1,0 +1,72 @@
+//// [tests/cases/compiler/soundPropertyOptionalUndefined.ts] ////
+
+=== soundPropertyOptionalUndefined.ts ===
+// An optional property reads as `T | undefined` under every view, so whether its declared type
+// carries the internal `missing` marker or an explicit `undefined` cannot change any read. The
+// only difference is permission to write an explicit `undefined`, which
+// exactOptionalPropertyTypes governs on its own. So the invariance question is about `T`, and
+// the two spellings of the same optional property are identical for it.
+
+interface Terse {
+>Terse : Symbol(Terse, Decl(soundPropertyOptionalUndefined.ts, 0, 0))
+
+    a?: number;
+>a : Symbol(Terse.a, Decl(soundPropertyOptionalUndefined.ts, 6, 17))
+}
+interface Explicit {
+>Explicit : Symbol(Explicit, Decl(soundPropertyOptionalUndefined.ts, 8, 1))
+
+    a?: number | undefined;
+>a : Symbol(Explicit.a, Decl(soundPropertyOptionalUndefined.ts, 9, 20))
+}
+
+// Accepted, and this is the shape the rule exists for. Ordinary exactOptionalPropertyTypes
+// accepts this direction, so before the normalisation it was the invariance rule that rejected
+// it, because `number | missing` and `number | undefined` are not identical types. The source
+// is a live binding, so the freshness exemption does not apply and the rule really is what
+// decides.
+declare const terse: Terse;
+>terse : Symbol(terse, Decl(soundPropertyOptionalUndefined.ts, 18, 13))
+>Terse : Symbol(Terse, Decl(soundPropertyOptionalUndefined.ts, 0, 0))
+
+const toExplicit: Explicit = terse;
+>toExplicit : Symbol(toExplicit, Decl(soundPropertyOptionalUndefined.ts, 19, 5))
+>Explicit : Symbol(Explicit, Decl(soundPropertyOptionalUndefined.ts, 8, 1))
+>terse : Symbol(terse, Decl(soundPropertyOptionalUndefined.ts, 18, 13))
+
+// Rejected: a real difference in the property type, which the normalisation does not touch.
+interface Other {
+>Other : Symbol(Other, Decl(soundPropertyOptionalUndefined.ts, 19, 35))
+
+    a?: string;
+>a : Symbol(Other.a, Decl(soundPropertyOptionalUndefined.ts, 22, 17))
+}
+const toOther: Other = terse;
+>toOther : Symbol(toOther, Decl(soundPropertyOptionalUndefined.ts, 25, 5))
+>Other : Symbol(Other, Decl(soundPropertyOptionalUndefined.ts, 19, 35))
+>terse : Symbol(terse, Decl(soundPropertyOptionalUndefined.ts, 18, 13))
+
+// Rejected: the target property is required, so a read through it is not `T | undefined` and
+// the normalisation does not apply.
+interface RequiredSlot {
+>RequiredSlot : Symbol(RequiredSlot, Decl(soundPropertyOptionalUndefined.ts, 25, 29))
+
+    a: number | undefined;
+>a : Symbol(RequiredSlot.a, Decl(soundPropertyOptionalUndefined.ts, 29, 24))
+}
+const toRequired: RequiredSlot = terse;
+>toRequired : Symbol(toRequired, Decl(soundPropertyOptionalUndefined.ts, 32, 5))
+>RequiredSlot : Symbol(RequiredSlot, Decl(soundPropertyOptionalUndefined.ts, 25, 29))
+>terse : Symbol(terse, Decl(soundPropertyOptionalUndefined.ts, 18, 13))
+
+// Control only. Ordinary exactOptionalPropertyTypes rejects this direction before the
+// invariance rule is consulted, so it is not evidence about the rule either way.
+declare const explicit: Explicit;
+>explicit : Symbol(explicit, Decl(soundPropertyOptionalUndefined.ts, 36, 13))
+>Explicit : Symbol(Explicit, Decl(soundPropertyOptionalUndefined.ts, 8, 1))
+
+const toTerse: Terse = explicit;
+>toTerse : Symbol(toTerse, Decl(soundPropertyOptionalUndefined.ts, 37, 5))
+>Terse : Symbol(Terse, Decl(soundPropertyOptionalUndefined.ts, 0, 0))
+>explicit : Symbol(explicit, Decl(soundPropertyOptionalUndefined.ts, 36, 13))
+

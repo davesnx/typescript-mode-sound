@@ -1,0 +1,61 @@
+soundPropertyPhantomMarker.ts(33,7): error TS2322: Type 'DogExposed' is not assignable to type 'AnimalExposed'.
+  Types of property 'marker' are incompatible.
+    Sound mode: property 'marker' is writable, so its type '{ (_: never): Dog; extra: Dog; }' must be identical to '{ (_: never): Animal; extra: Animal; }'; a wider or narrower type would let a write through one alias be read through the other.
+soundPropertyPhantomMarker.ts(43,7): error TS2322: Type 'DogCallable' is not assignable to type 'AnimalCallable'.
+  Types of property 'marker' are incompatible.
+    Sound mode: property 'marker' is writable, so its type '(x: string) => Dog' must be identical to '(x: string) => Animal'; a wider or narrower type would let a write through one alias be read through the other.
+
+
+==== soundPropertyPhantomMarker.ts (2 errors) ====
+    // A phantom variance marker carries a type argument that no holder of the value can observe.
+    // Calling it needs an argument of type `never`, which no expression produces: an assertion to
+    // `never` is rejected by sound mode, an ambient declaration is a trust boundary, and a
+    // narrowing branch that reaches `never` is unreachable. Every other observation on a function
+    // value ignores its type arguments. So the property is exempt from invariance.
+    
+    class Animal {
+        private brand: void = undefined;
+    }
+    class Dog extends Animal {
+        bark(): void {}
+    }
+    
+    // Accepted: the property's type is a marker, callable only with `never`.
+    interface DogVariance {
+        _A: (_: never) => Dog;
+    }
+    interface AnimalVariance {
+        _A: (_: never) => Animal;
+    }
+    declare const dogVariance: DogVariance;
+    const widened: AnimalVariance = dogVariance;
+    
+    // Rejected: the property's type has a member besides its call signature, and that member
+    // exposes the type argument.
+    interface DogExposed {
+        marker: { (_: never): Dog; extra: Dog };
+    }
+    interface AnimalExposed {
+        marker: { (_: never): Animal; extra: Animal };
+    }
+    declare const dogExposed: DogExposed;
+    const exposedWide: AnimalExposed = dogExposed;
+          ~~~~~~~~~~~
+!!! error TS2322: Type 'DogExposed' is not assignable to type 'AnimalExposed'.
+!!! error TS2322:   Types of property 'marker' are incompatible.
+!!! error TS2322:     Sound mode: property 'marker' is writable, so its type '{ (_: never): Dog; extra: Dog; }' must be identical to '{ (_: never): Animal; extra: Animal; }'; a wider or narrower type would let a write through one alias be read through the other.
+    
+    // Rejected: a marker that can actually be called is observable through its return value.
+    interface DogCallable {
+        marker: (x: string) => Dog;
+    }
+    interface AnimalCallable {
+        marker: (x: string) => Animal;
+    }
+    declare const dogCallable: DogCallable;
+    const callableWide: AnimalCallable = dogCallable;
+          ~~~~~~~~~~~~
+!!! error TS2322: Type 'DogCallable' is not assignable to type 'AnimalCallable'.
+!!! error TS2322:   Types of property 'marker' are incompatible.
+!!! error TS2322:     Sound mode: property 'marker' is writable, so its type '(x: string) => Dog' must be identical to '(x: string) => Animal'; a wider or narrower type would let a write through one alias be read through the other.
+    

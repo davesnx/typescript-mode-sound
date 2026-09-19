@@ -4220,6 +4220,42 @@ func (r *Relater) soundPropInvariant(source *Type, targetProp *ast.Symbol) bool 
 	return slices.ContainsFunc(targetProp.Declarations, r.c.soundGateApplies)
 }
 
+// soundPropUninhabitedMarker reports whether t is a phantom variance marker: an object type
+// whose only members are call signatures, every one of which takes a parameter of type
+// `never`.
+//
+// Such a property is exempt from invariance because the type argument it carries cannot be
+// observed. A holder of the target alias cannot call it: a call needs an argument of type
+// `never`, and no expression produces one except an assertion, which sound mode already
+// rejects, an ambient declaration, which is a trust boundary, or an unreachable narrowing
+// branch. Every other observation on a function value, its `length`, its `name`, its `typeof`,
+// is independent of the type argument. So a write through one alias cannot be read back
+// through the other, which is the only hazard the rule exists to stop.
+//
+// The restriction to call-signature-only types is load-bearing. `{ (_: never): X; extra: X }`
+// exposes X through `extra`, and a construct signature or an index signature would expose it
+// the same way, so any of those makes the marker observable and the exemption does not apply.
+func (c *Checker) soundPropUninhabitedMarker(t *Type) bool {
+	if t == nil || t.flags&TypeFlagsObject == 0 {
+		return false
+	}
+	if len(c.getPropertiesOfType(t)) != 0 || len(c.getIndexInfosOfType(t)) != 0 {
+		return false
+	}
+	if len(c.getSignaturesOfType(t, SignatureKindConstruct)) != 0 {
+		return false
+	}
+	signatures := c.getSignaturesOfType(t, SignatureKindCall)
+	if len(signatures) == 0 {
+		return false
+	}
+	return !slices.ContainsFunc(signatures, func(sig *Signature) bool {
+		return !slices.ContainsFunc(sig.parameters, func(param *ast.Symbol) bool {
+			return c.getTypeOfSymbol(param).flags&TypeFlagsNever != 0
+		})
+	})
+}
+
 // soundPropIdentical is the invariance question itself, with the same crash-safe mechanism as
 // the array rule: a nested identity question declines rather than answers.
 func (r *Relater) soundPropIdentical(sourceType *Type, targetType *Type) (Ternary, bool) {
@@ -4656,9 +4692,18 @@ func (r *Relater) propertyRelatedTo(source *Type, target *Type, sourceProp *ast.
 	if r.relation == r.c.strictSubtypeRelation && r.c.isReadonlySymbol(sourceProp) && !r.c.isReadonlySymbol(targetProp) {
 		return TernaryFalse
 	}
-	if r.soundPropInvariant(source, targetProp) {
+	if r.soundPropInvariant(source, targetProp) && !r.c.soundPropUninhabitedMarker(r.c.getNonMissingTypeOfSymbol(targetProp)) {
 		sourceType := getTypeOfSourceProperty(sourceProp)
 		targetType := r.c.getNonMissingTypeOfSymbol(targetProp)
+		if targetProp.Flags&ast.SymbolFlagsOptional != 0 {
+			// An optional property reads as `T | undefined` under every view, so whether a
+			// declared type carries `missing` or `undefined` cannot change any read. The only
+			// difference is permission to write an explicit `undefined`, which
+			// exactOptionalPropertyTypes governs on its own. Normalise both sides so the
+			// invariance question is about `T`.
+			sourceType = r.c.getTypeWithFacts(sourceType, TypeFactsNEUndefined)
+			targetType = r.c.getTypeWithFacts(targetType, TypeFactsNEUndefined)
+		}
 		if identical, decided := r.soundPropIdentical(sourceType, targetType); decided && identical == TernaryFalse {
 			if reportErrors {
 				// The reason goes on first so it ends the chain: without it the reader is told

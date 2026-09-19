@@ -1,0 +1,107 @@
+//// [tests/cases/compiler/soundPropertyPhantomMarker.ts] ////
+
+=== soundPropertyPhantomMarker.ts ===
+// A phantom variance marker carries a type argument that no holder of the value can observe.
+// Calling it needs an argument of type `never`, which no expression produces: an assertion to
+// `never` is rejected by sound mode, an ambient declaration is a trust boundary, and a
+// narrowing branch that reaches `never` is unreachable. Every other observation on a function
+// value ignores its type arguments. So the property is exempt from invariance.
+
+class Animal {
+>Animal : Symbol(Animal, Decl(soundPropertyPhantomMarker.ts, 0, 0))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(soundPropertyPhantomMarker.ts, 6, 14))
+>undefined : Symbol(undefined)
+}
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundPropertyPhantomMarker.ts, 8, 1))
+>Animal : Symbol(Animal, Decl(soundPropertyPhantomMarker.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundPropertyPhantomMarker.ts, 9, 26))
+}
+
+// Accepted: the property's type is a marker, callable only with `never`.
+interface DogVariance {
+>DogVariance : Symbol(DogVariance, Decl(soundPropertyPhantomMarker.ts, 11, 1))
+
+    _A: (_: never) => Dog;
+>_A : Symbol(DogVariance._A, Decl(soundPropertyPhantomMarker.ts, 14, 23))
+>_ : Symbol(_, Decl(soundPropertyPhantomMarker.ts, 15, 9))
+>Dog : Symbol(Dog, Decl(soundPropertyPhantomMarker.ts, 8, 1))
+}
+interface AnimalVariance {
+>AnimalVariance : Symbol(AnimalVariance, Decl(soundPropertyPhantomMarker.ts, 16, 1))
+
+    _A: (_: never) => Animal;
+>_A : Symbol(AnimalVariance._A, Decl(soundPropertyPhantomMarker.ts, 17, 26))
+>_ : Symbol(_, Decl(soundPropertyPhantomMarker.ts, 18, 9))
+>Animal : Symbol(Animal, Decl(soundPropertyPhantomMarker.ts, 0, 0))
+}
+declare const dogVariance: DogVariance;
+>dogVariance : Symbol(dogVariance, Decl(soundPropertyPhantomMarker.ts, 20, 13))
+>DogVariance : Symbol(DogVariance, Decl(soundPropertyPhantomMarker.ts, 11, 1))
+
+const widened: AnimalVariance = dogVariance;
+>widened : Symbol(widened, Decl(soundPropertyPhantomMarker.ts, 21, 5))
+>AnimalVariance : Symbol(AnimalVariance, Decl(soundPropertyPhantomMarker.ts, 16, 1))
+>dogVariance : Symbol(dogVariance, Decl(soundPropertyPhantomMarker.ts, 20, 13))
+
+// Rejected: the property's type has a member besides its call signature, and that member
+// exposes the type argument.
+interface DogExposed {
+>DogExposed : Symbol(DogExposed, Decl(soundPropertyPhantomMarker.ts, 21, 44))
+
+    marker: { (_: never): Dog; extra: Dog };
+>marker : Symbol(DogExposed.marker, Decl(soundPropertyPhantomMarker.ts, 25, 22))
+>_ : Symbol(_, Decl(soundPropertyPhantomMarker.ts, 26, 15))
+>Dog : Symbol(Dog, Decl(soundPropertyPhantomMarker.ts, 8, 1))
+>extra : Symbol(extra, Decl(soundPropertyPhantomMarker.ts, 26, 30))
+>Dog : Symbol(Dog, Decl(soundPropertyPhantomMarker.ts, 8, 1))
+}
+interface AnimalExposed {
+>AnimalExposed : Symbol(AnimalExposed, Decl(soundPropertyPhantomMarker.ts, 27, 1))
+
+    marker: { (_: never): Animal; extra: Animal };
+>marker : Symbol(AnimalExposed.marker, Decl(soundPropertyPhantomMarker.ts, 28, 25))
+>_ : Symbol(_, Decl(soundPropertyPhantomMarker.ts, 29, 15))
+>Animal : Symbol(Animal, Decl(soundPropertyPhantomMarker.ts, 0, 0))
+>extra : Symbol(extra, Decl(soundPropertyPhantomMarker.ts, 29, 33))
+>Animal : Symbol(Animal, Decl(soundPropertyPhantomMarker.ts, 0, 0))
+}
+declare const dogExposed: DogExposed;
+>dogExposed : Symbol(dogExposed, Decl(soundPropertyPhantomMarker.ts, 31, 13))
+>DogExposed : Symbol(DogExposed, Decl(soundPropertyPhantomMarker.ts, 21, 44))
+
+const exposedWide: AnimalExposed = dogExposed;
+>exposedWide : Symbol(exposedWide, Decl(soundPropertyPhantomMarker.ts, 32, 5))
+>AnimalExposed : Symbol(AnimalExposed, Decl(soundPropertyPhantomMarker.ts, 27, 1))
+>dogExposed : Symbol(dogExposed, Decl(soundPropertyPhantomMarker.ts, 31, 13))
+
+// Rejected: a marker that can actually be called is observable through its return value.
+interface DogCallable {
+>DogCallable : Symbol(DogCallable, Decl(soundPropertyPhantomMarker.ts, 32, 46))
+
+    marker: (x: string) => Dog;
+>marker : Symbol(DogCallable.marker, Decl(soundPropertyPhantomMarker.ts, 35, 23))
+>x : Symbol(x, Decl(soundPropertyPhantomMarker.ts, 36, 13))
+>Dog : Symbol(Dog, Decl(soundPropertyPhantomMarker.ts, 8, 1))
+}
+interface AnimalCallable {
+>AnimalCallable : Symbol(AnimalCallable, Decl(soundPropertyPhantomMarker.ts, 37, 1))
+
+    marker: (x: string) => Animal;
+>marker : Symbol(AnimalCallable.marker, Decl(soundPropertyPhantomMarker.ts, 38, 26))
+>x : Symbol(x, Decl(soundPropertyPhantomMarker.ts, 39, 13))
+>Animal : Symbol(Animal, Decl(soundPropertyPhantomMarker.ts, 0, 0))
+}
+declare const dogCallable: DogCallable;
+>dogCallable : Symbol(dogCallable, Decl(soundPropertyPhantomMarker.ts, 41, 13))
+>DogCallable : Symbol(DogCallable, Decl(soundPropertyPhantomMarker.ts, 32, 46))
+
+const callableWide: AnimalCallable = dogCallable;
+>callableWide : Symbol(callableWide, Decl(soundPropertyPhantomMarker.ts, 42, 5))
+>AnimalCallable : Symbol(AnimalCallable, Decl(soundPropertyPhantomMarker.ts, 37, 1))
+>dogCallable : Symbol(dogCallable, Decl(soundPropertyPhantomMarker.ts, 41, 13))
+
