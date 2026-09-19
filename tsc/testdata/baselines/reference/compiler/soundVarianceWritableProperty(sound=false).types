@@ -1,0 +1,142 @@
+//// [tests/cases/compiler/soundVarianceWritableProperty.ts] ////
+
+=== soundVarianceWritableProperty.ts ===
+// Two references to the same generic are decided by its variance table, never by the
+// structural property comparison, so the table has to say what the property rule says: a
+// writable data property is read and written through the same declared type, which makes the
+// type parameters in it an invariant occurrence. A `readonly` property is a read-only view and
+// stays covariant, and a method keeps the method rule.
+
+class Animal {
+>Animal : Animal
+
+    private brand: void = undefined;
+>brand : void
+>undefined : undefined
+}
+class Dog extends Animal {
+>Dog : Dog
+>Animal : Animal
+
+    bark(): void {}
+>bark : () => void
+}
+
+interface Box<T> {
+    value: T;
+>value : T
+}
+declare const dogBox: Box<Dog>;
+>dogBox : Box<Dog>
+
+// Rejected: `value` is writable, so a write of an `Animal` through the target's view is read
+// as a `Dog` through the source's.
+const animalBox: Box<Animal> = dogBox;
+>animalBox : Box<Animal>
+>dogBox : Box<Dog>
+
+// Accepted: no write position is left.
+interface ReadonlyBox<T> {
+    readonly value: T;
+>value : T
+}
+declare const roDogBox: ReadonlyBox<Dog>;
+>roDogBox : ReadonlyBox<Dog>
+
+const roAnimalBox: ReadonlyBox<Animal> = roDogBox;
+>roAnimalBox : ReadonlyBox<Animal>
+>roDogBox : ReadonlyBox<Dog>
+
+// A class field is as writable as an interface property.
+class Cell<T> {
+>Cell : Cell<T>
+
+    constructor(public value: T) {}
+>value : T
+}
+declare const dogCell: Cell<Dog>;
+>dogCell : Cell<Dog>
+
+const animalCell: Cell<Animal> = dogCell;
+>animalCell : Cell<Animal>
+>dogCell : Cell<Dog>
+
+// A method keeps the method rule: its parameter is a contravariant occurrence and its return
+// type a covariant one, so this type is still contravariant in `T`.
+interface Sink<T> {
+    take(value: T): void;
+>take : (value: T) => void
+>value : T
+}
+declare const animalSink: Sink<Animal>;
+>animalSink : Sink<Animal>
+
+const dogSink: Sink<Dog> = animalSink;
+>dogSink : Sink<Dog>
+>animalSink : Sink<Animal>
+
+// A phantom variance marker is exempt, the same exemption the structural rule makes. The
+// property is writable, but the type argument it carries cannot be observed: calling it needs
+// an argument of type `never`, and nothing produces one. Without this, every library that
+// declares variance with a marker property becomes invariant in every parameter.
+type Covariant<A> = (_: never) => A;
+>Covariant : Covariant<A>
+>_ : never
+
+interface Marked<A> {
+    _A: Covariant<A>;
+>_A : Covariant<A>
+
+    label: string;
+>label : string
+}
+declare const dogMarked: Marked<Dog>;
+>dogMarked : Marked<Dog>
+
+const animalMarked: Marked<Animal> = dogMarked;
+>animalMarked : Marked<Animal>
+>dogMarked : Marked<Dog>
+
+// The exemption reaches the marker itself, not a type that merely holds one: `holder` is a
+// writable property whose type has a property of its own, so the type argument is observable
+// through it and the occurrence is invariant. This is what the structural rule already does.
+interface MarkerHolder<A> {
+    holder: Marked<A>;
+>holder : Marked<A>
+}
+declare const dogHolder: MarkerHolder<Dog>;
+>dogHolder : MarkerHolder<Dog>
+
+const animalHolder: MarkerHolder<Animal> = dogHolder;
+>animalHolder : MarkerHolder<Animal>
+>dogHolder : MarkerHolder<Dog>
+
+// Holding the marker type through a readonly property keeps it covariant, which is the shape
+// a library writes.
+interface ReadonlyMarkerHolder<A> {
+    readonly holder: Marked<A>;
+>holder : Marked<A>
+}
+declare const roDogHolder: ReadonlyMarkerHolder<Dog>;
+>roDogHolder : ReadonlyMarkerHolder<Dog>
+
+const roAnimalHolder: ReadonlyMarkerHolder<Animal> = roDogHolder;
+>roAnimalHolder : ReadonlyMarkerHolder<Animal>
+>roDogHolder : ReadonlyMarkerHolder<Dog>
+
+// An `out` annotation wins over the members, and the existing annotation check is what reports
+// that the members contradict it.
+interface Declared<out T> {
+    value: T;
+>value : T
+}
+
+export { animalBox, roAnimalBox, animalCell, dogSink, animalMarked, animalHolder, roAnimalHolder };
+>animalBox : Box<Animal>
+>roAnimalBox : ReadonlyBox<Animal>
+>animalCell : Cell<Animal>
+>dogSink : Sink<Dog>
+>animalMarked : Marked<Animal>
+>animalHolder : MarkerHolder<Animal>
+>roAnimalHolder : ReadonlyMarkerHolder<Animal>
+

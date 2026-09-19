@@ -1,0 +1,31 @@
+main.ts(9,7): error TS2322: Type 'OwnBox<Dog>' is not assignable to type 'OwnBox<Animal>'.
+  Types of property 'value' are incompatible.
+    Sound mode: property 'value' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
+
+
+==== lib.d.ts (0 errors) ====
+    declare class Animal {
+        private brand: void;
+    }
+    declare class Dog extends Animal {
+        bark(): void;
+    }
+    interface LibBox<T> {
+        value: T;
+    }
+    
+==== main.ts (1 errors) ====
+    interface OwnBox<T> {
+        value: T;
+    }
+    
+    declare const libDog: LibBox<Dog>;
+    declare const ownDog: OwnBox<Dog>;
+    
+    const libWide: LibBox<Animal> = libDog;
+    const ownWide: OwnBox<Animal> = ownDog;
+          ~~~~~~~
+!!! error TS2322: Type 'OwnBox<Dog>' is not assignable to type 'OwnBox<Animal>'.
+!!! error TS2322:   Types of property 'value' are incompatible.
+!!! error TS2322:     Sound mode: property 'value' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
+    

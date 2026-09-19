@@ -1,0 +1,57 @@
+//// [tests/cases/compiler/soundVarianceWritablePropertyDts.ts] ////
+
+=== lib.d.ts ===
+declare class Animal {
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+
+    private brand: void;
+>brand : Symbol(Animal.brand, Decl(lib.d.ts, --, --))
+}
+declare class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(lib.d.ts, --, --))
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+
+    bark(): void;
+>bark : Symbol(Dog.bark, Decl(lib.d.ts, --, --))
+}
+interface LibBox<T> {
+>LibBox : Symbol(LibBox, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+
+    value: T;
+>value : Symbol(LibBox.value, Decl(lib.d.ts, --, --))
+>T : Symbol(T, Decl(lib.d.ts, --, --))
+}
+
+=== main.ts ===
+interface OwnBox<T> {
+>OwnBox : Symbol(OwnBox, Decl(main.ts, 0, 0))
+>T : Symbol(T, Decl(main.ts, 0, 17))
+
+    value: T;
+>value : Symbol(OwnBox.value, Decl(main.ts, 0, 21))
+>T : Symbol(T, Decl(main.ts, 0, 17))
+}
+
+declare const libDog: LibBox<Dog>;
+>libDog : Symbol(libDog, Decl(main.ts, 4, 13))
+>LibBox : Symbol(LibBox, Decl(lib.d.ts, --, --))
+>Dog : Symbol(Dog, Decl(lib.d.ts, --, --))
+
+declare const ownDog: OwnBox<Dog>;
+>ownDog : Symbol(ownDog, Decl(main.ts, 5, 13))
+>OwnBox : Symbol(OwnBox, Decl(main.ts, 0, 0))
+>Dog : Symbol(Dog, Decl(lib.d.ts, --, --))
+
+const libWide: LibBox<Animal> = libDog;
+>libWide : Symbol(libWide, Decl(main.ts, 7, 5))
+>LibBox : Symbol(LibBox, Decl(lib.d.ts, --, --))
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+>libDog : Symbol(libDog, Decl(main.ts, 4, 13))
+
+const ownWide: OwnBox<Animal> = ownDog;
+>ownWide : Symbol(ownWide, Decl(main.ts, 8, 5))
+>OwnBox : Symbol(OwnBox, Decl(main.ts, 0, 0))
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+>ownDog : Symbol(ownDog, Decl(main.ts, 5, 13))
+

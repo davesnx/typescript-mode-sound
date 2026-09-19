@@ -52,10 +52,11 @@ main.ts(28,7): error TS2322: Type '<T>(x: number) => T' is not assignable to typ
 !!! error TS2322:   Types of parameters 'x' and 'x' are incompatible.
 !!! error TS2322:     Type 'string' is not assignable to type 'number'.
     
-    // Accepted, and not by the property rule. Two references to the same generic interface are
-    // decided by its declaration-site variance table, in which a property is a covariant
-    // occurrence, so this walk never reaches the structural property comparison. The positional
-    // witness does not change that either way.
+    // Rejected, and the same hazard as the case above with the writable property behind a named
+    // generic. Two references to the same generic interface are decided by its declaration-site
+    // variance table, and `Box` is invariant in `T` because `value` is writable, so the type
+    // argument fails and the structural fallback reports the reason. The positional witness does
+    // not change that either way.
     interface Box<T> {
         value: T;
     }

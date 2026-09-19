@@ -5,6 +5,10 @@ main.ts(24,7): error TS2322: Type '<T>(x: T) => { value: T; }' is not assignable
 main.ts(28,7): error TS2322: Type '<T>(x: number) => T' is not assignable to type '<T>(x: string) => T'.
   Types of parameters 'x' and 'x' are incompatible.
     Type 'string' is not assignable to type 'number'.
+main.ts(39,7): error TS2322: Type '<T>(x: T) => Box<T>' is not assignable to type '<T>(x: T) => Box<T | undefined>'.
+  Type 'Box<T>' is not assignable to type 'Box<T | undefined>'.
+    Types of property 'value' are incompatible.
+      Sound mode: property 'value' is writable, so its type 'T' must be identical to 'T | undefined'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== pkg.ts (0 errors) ====
@@ -22,7 +26,7 @@ main.ts(28,7): error TS2322: Type '<T>(x: number) => T' is not assignable to typ
     // it. Nothing else here differs from importing the first one.
     export type Same<Out, In extends Out> = In & { [K in Exclude<keyof In, keyof Out>]: never };
     
-==== main.ts (2 errors) ====
+==== main.ts (3 errors) ====
     import type { Opts, Res, Same as PkgSame } from "./pkg";
     import type { Same as VendoredSame } from "./vendored";
     
@@ -61,15 +65,21 @@ main.ts(28,7): error TS2322: Type '<T>(x: number) => T' is not assignable to typ
 !!! error TS2322:   Types of parameters 'x' and 'x' are incompatible.
 !!! error TS2322:     Type 'string' is not assignable to type 'number'.
     
-    // Accepted, and not by the property rule. Two references to the same generic interface are
-    // decided by its declaration-site variance table, in which a property is a covariant
-    // occurrence, so this walk never reaches the structural property comparison. The positional
-    // witness does not change that either way.
+    // Rejected, and the same hazard as the case above with the writable property behind a named
+    // generic. Two references to the same generic interface are decided by its declaration-site
+    // variance table, and `Box` is invariant in `T` because `value` is writable, so the type
+    // argument fails and the structural fallback reports the reason. The positional witness does
+    // not change that either way.
     interface Box<T> {
         value: T;
     }
     declare const boxed: <T>(x: T) => Box<T>;
     const boxedWider: <T>(x: T) => Box<T | undefined> = boxed;
+          ~~~~~~~~~~
+!!! error TS2322: Type '<T>(x: T) => Box<T>' is not assignable to type '<T>(x: T) => Box<T | undefined>'.
+!!! error TS2322:   Type 'Box<T>' is not assignable to type 'Box<T | undefined>'.
+!!! error TS2322:     Types of property 'value' are incompatible.
+!!! error TS2322:       Sound mode: property 'value' is writable, so its type 'T' must be identical to 'T | undefined'; a wider or narrower type would let a write through one alias be read through the other.
     
     export { asPkg, widened, takesString, boxedWider };
     

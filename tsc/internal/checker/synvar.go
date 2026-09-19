@@ -15,10 +15,11 @@ import (
 // ordinary relation, under a rule that makes invariance common, is what cost zod 1,386 s.
 //
 // Occurrence in a method parameter, or in a parameter of a function-typed member with
-// polarity flipped per nesting, is contravariant; a return type, a getter or a property is
-// covariant; a mutable array or tuple element is invariant; occurring in both directions is
-// invariant; occurring nowhere is Independent, which is what TypeScript's unrelated-marker
-// test reports. An occurrence inside another generic's type argument composes with that
+// polarity flipped per nesting, is contravariant; a return type, a getter or a `readonly`
+// property is covariant; a mutable storage slot is invariant, which is a mutable array or
+// tuple element and a writable data property alike, the latter exempt when it holds a
+// phantom variance marker; occurring in both directions is invariant; occurring nowhere is
+// Independent, which is what TypeScript's unrelated-marker test reports. An occurrence inside another generic's type argument composes with that
 // generic's own variance, recursively. A declared `in`/`out` annotation wins outright, and
 // the existing relation-based annotation check still rejects an annotation the members
 // contradict.
@@ -341,7 +342,7 @@ func (w *synvarWalker) walkMember(m *ast.Node, p synPolarity) {
 			w.recordPossiblyReferenced(m, synInv)
 			return
 		}
-		w.walkType(t, p)
+		w.walkType(t, w.propertyPolarity(mods, t, p))
 	case ast.KindMethodSignature, ast.KindMethodDeclaration:
 		w.walkSignatureLike(m, p)
 	case ast.KindGetAccessor:
@@ -377,7 +378,7 @@ func (w *synvarWalker) walkMember(m *ast.Node, p synPolarity) {
 				continue
 			}
 			if pt := param.Type(); pt != nil {
-				w.walkType(pt, p)
+				w.walkType(pt, w.propertyPolarity(param.ModifierFlags(), pt, p))
 			} else {
 				w.recordPossiblyReferenced(param, synInv)
 			}
@@ -434,10 +435,10 @@ func (w *synvarWalker) walkType(n *ast.Node, p synPolarity) {
 		w.recordAll(p)
 	case ast.KindArrayType:
 		// Mutable array: the element position is written through, hence invariant.
-		w.walkType(n.AsArrayTypeNode().ElementType, synvarElementPolarity(p))
+		w.walkType(n.AsArrayTypeNode().ElementType, synvarStoragePolarity(p))
 	case ast.KindTupleType:
 		for _, e := range n.AsTupleTypeNode().Elements.Nodes {
-			w.walkType(e, synvarElementPolarity(p))
+			w.walkType(e, synvarStoragePolarity(p))
 		}
 	case ast.KindTypeOperator:
 		op := n.AsTypeOperatorNode()
@@ -617,14 +618,56 @@ func (w *synvarWalker) popShadow(pushed []string) {
 	}
 }
 
-// synvarElementPolarity is the polarity an array or tuple element takes. A mutable element
-// is a storage slot in a value, so it is an invariant occurrence. Inside a conditional
-// type's check or extends clause there is no value: `[T] extends [Box<infer X>] ? X : never`
-// writes the slot nowhere, it only defeats distribution, so the element keeps the incoming
-// occurrence and the projection helper stays measurable.
-func synvarElementPolarity(p synPolarity) synPolarity {
+// synvarStoragePolarity is the polarity a mutable storage slot takes: an array or tuple
+// element, or a writable data property. The slot is read and written through the same
+// declared type, so an occurrence in it is invariant. Inside a conditional type's check or
+// extends clause there is no value: `[T] extends [Box<infer X>] ? X : never` writes the slot
+// nowhere, it only defeats distribution, so the slot keeps the incoming occurrence and the
+// projection helper stays measurable.
+func synvarStoragePolarity(p synPolarity) synPolarity {
 	if p == synUnmeas {
 		return synUnmeas
 	}
 	return synInv
+}
+
+// propertyPolarity is the polarity of a data-property position, including a constructor
+// parameter property.
+//
+// Two references to the same generic are decided by its variance table and never reach the
+// structural property comparison, so a writable property has to be invariant here or the
+// property rule is silently off for every such pair: `Box<Dog>` stands in for `Box<Animal>`
+// with a writable `value`, which is the hole the rule exists to close.
+//
+// `readonly` has no write position and keeps the incoming polarity. So does a phantom
+// variance marker, for the reason Rule P gives at the structural rule: an uncallable
+// function's type argument cannot be observed, so no write through one alias can be read
+// back through the other. The test is the structural rule's own, so the table cannot demand
+// invariance where the rule itself would exempt the property.
+func (w *synvarWalker) propertyPolarity(mods ast.ModifierFlags, t *ast.Node, p synPolarity) synPolarity {
+	if mods&ast.ModifierFlagsReadonly != 0 {
+		return p
+	}
+	if synvarMarkerCandidate(t) && w.c.soundPropUninhabitedMarker(w.c.getTypeFromTypeNode(t)) {
+		return p
+	}
+	return synvarStoragePolarity(p)
+}
+
+// synvarMarkerCandidate reports whether a type node could denote a call-signature-only
+// object type, which is the only shape Rule P exempts. A keyword, a union, an array or a
+// conditional cannot be one, and the syntactic rule exists to avoid resolving a type for
+// every member it reads, so those are answered without asking the checker.
+func synvarMarkerCandidate(n *ast.Node) bool {
+	for n != nil && n.Kind == ast.KindParenthesizedType {
+		n = n.AsParenthesizedTypeNode().Type
+	}
+	if n == nil {
+		return false
+	}
+	switch n.Kind {
+	case ast.KindFunctionType, ast.KindTypeReference, ast.KindImportType, ast.KindTypeLiteral:
+		return true
+	}
+	return false
 }

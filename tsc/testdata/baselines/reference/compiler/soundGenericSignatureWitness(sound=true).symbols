@@ -139,38 +139,39 @@ const takesString: <T>(x: string) => T = takesNumber;
 >T : Symbol(T, Decl(main.ts, 27, 20))
 >takesNumber : Symbol(takesNumber, Decl(main.ts, 26, 13))
 
-// Accepted, and not by the property rule. Two references to the same generic interface are
-// decided by its declaration-site variance table, in which a property is a covariant
-// occurrence, so this walk never reaches the structural property comparison. The positional
-// witness does not change that either way.
+// Rejected, and the same hazard as the case above with the writable property behind a named
+// generic. Two references to the same generic interface are decided by its declaration-site
+// variance table, and `Box` is invariant in `T` because `value` is writable, so the type
+// argument fails and the structural fallback reports the reason. The positional witness does
+// not change that either way.
 interface Box<T> {
 >Box : Symbol(Box, Decl(main.ts, 27, 53))
->T : Symbol(T, Decl(main.ts, 33, 14))
+>T : Symbol(T, Decl(main.ts, 34, 14))
 
     value: T;
->value : Symbol(Box.value, Decl(main.ts, 33, 18))
->T : Symbol(T, Decl(main.ts, 33, 14))
+>value : Symbol(Box.value, Decl(main.ts, 34, 18))
+>T : Symbol(T, Decl(main.ts, 34, 14))
 }
 declare const boxed: <T>(x: T) => Box<T>;
->boxed : Symbol(boxed, Decl(main.ts, 36, 13))
->T : Symbol(T, Decl(main.ts, 36, 22))
->x : Symbol(x, Decl(main.ts, 36, 25))
->T : Symbol(T, Decl(main.ts, 36, 22))
+>boxed : Symbol(boxed, Decl(main.ts, 37, 13))
+>T : Symbol(T, Decl(main.ts, 37, 22))
+>x : Symbol(x, Decl(main.ts, 37, 25))
+>T : Symbol(T, Decl(main.ts, 37, 22))
 >Box : Symbol(Box, Decl(main.ts, 27, 53))
->T : Symbol(T, Decl(main.ts, 36, 22))
+>T : Symbol(T, Decl(main.ts, 37, 22))
 
 const boxedWider: <T>(x: T) => Box<T | undefined> = boxed;
->boxedWider : Symbol(boxedWider, Decl(main.ts, 37, 5))
->T : Symbol(T, Decl(main.ts, 37, 19))
->x : Symbol(x, Decl(main.ts, 37, 22))
->T : Symbol(T, Decl(main.ts, 37, 19))
+>boxedWider : Symbol(boxedWider, Decl(main.ts, 38, 5))
+>T : Symbol(T, Decl(main.ts, 38, 19))
+>x : Symbol(x, Decl(main.ts, 38, 22))
+>T : Symbol(T, Decl(main.ts, 38, 19))
 >Box : Symbol(Box, Decl(main.ts, 27, 53))
->T : Symbol(T, Decl(main.ts, 37, 19))
->boxed : Symbol(boxed, Decl(main.ts, 36, 13))
+>T : Symbol(T, Decl(main.ts, 38, 19))
+>boxed : Symbol(boxed, Decl(main.ts, 37, 13))
 
 export { asPkg, widened, takesString, boxedWider };
->asPkg : Symbol(asPkg, Decl(main.ts, 39, 8))
->widened : Symbol(widened, Decl(main.ts, 39, 15))
->takesString : Symbol(takesString, Decl(main.ts, 39, 24))
->boxedWider : Symbol(boxedWider, Decl(main.ts, 39, 37))
+>asPkg : Symbol(asPkg, Decl(main.ts, 40, 8))
+>widened : Symbol(widened, Decl(main.ts, 40, 15))
+>takesString : Symbol(takesString, Decl(main.ts, 40, 24))
+>boxedWider : Symbol(boxedWider, Decl(main.ts, 40, 37))
 
