@@ -1,0 +1,61 @@
+//// [tests/cases/compiler/soundPropertyDts.ts] ////
+
+=== lib.d.ts ===
+export declare class Animal {
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+
+    private brand: void;
+>brand : Symbol(Animal.brand, Decl(lib.d.ts, --, --))
+}
+export declare class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(lib.d.ts, --, --))
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+
+    bark(): void;
+>bark : Symbol(Dog.bark, Decl(lib.d.ts, --, --))
+}
+export interface LibHolder {
+>LibHolder : Symbol(LibHolder, Decl(lib.d.ts, --, --))
+
+    pet: Animal;
+>pet : Symbol(LibHolder.pet, Decl(lib.d.ts, --, --))
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+}
+
+=== main.ts ===
+import { Animal, Dog, LibHolder } from "./lib";
+>Animal : Symbol(Animal, Decl(main.ts, 0, 8))
+>Dog : Symbol(Dog, Decl(main.ts, 0, 16))
+>LibHolder : Symbol(LibHolder, Decl(main.ts, 0, 21))
+
+interface OwnHolder {
+>OwnHolder : Symbol(OwnHolder, Decl(main.ts, 0, 47))
+
+    pet: Animal;
+>pet : Symbol(OwnHolder.pet, Decl(main.ts, 2, 21))
+>Animal : Symbol(Animal, Decl(main.ts, 0, 8))
+}
+interface DogHolder {
+>DogHolder : Symbol(DogHolder, Decl(main.ts, 4, 1))
+
+    pet: Dog;
+>pet : Symbol(DogHolder.pet, Decl(main.ts, 5, 21))
+>Dog : Symbol(Dog, Decl(main.ts, 0, 16))
+}
+
+declare const dogHolder: DogHolder;
+>dogHolder : Symbol(dogHolder, Decl(main.ts, 9, 13))
+>DogHolder : Symbol(DogHolder, Decl(main.ts, 4, 1))
+
+// Accepted: the target property is declared in a declaration file.
+const intoLib: LibHolder = dogHolder;
+>intoLib : Symbol(intoLib, Decl(main.ts, 12, 5))
+>LibHolder : Symbol(LibHolder, Decl(main.ts, 0, 21))
+>dogHolder : Symbol(dogHolder, Decl(main.ts, 9, 13))
+
+// Rejected: the target property is declared here.
+const intoOwn: OwnHolder = dogHolder;
+>intoOwn : Symbol(intoOwn, Decl(main.ts, 15, 5))
+>OwnHolder : Symbol(OwnHolder, Decl(main.ts, 0, 47))
+>dogHolder : Symbol(dogHolder, Decl(main.ts, 9, 13))
+

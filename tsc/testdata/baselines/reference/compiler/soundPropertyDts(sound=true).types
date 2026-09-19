@@ -1,0 +1,49 @@
+//// [tests/cases/compiler/soundPropertyDts.ts] ////
+
+=== lib.d.ts ===
+export declare class Animal {
+>Animal : Animal
+
+    private brand: void;
+>brand : void
+}
+export declare class Dog extends Animal {
+>Dog : Dog
+>Animal : Animal
+
+    bark(): void;
+>bark : () => void
+}
+export interface LibHolder {
+    pet: Animal;
+>pet : Animal
+}
+
+=== main.ts ===
+import { Animal, Dog, LibHolder } from "./lib";
+>Animal : typeof Animal
+>Dog : typeof Dog
+>LibHolder : any
+
+interface OwnHolder {
+    pet: Animal;
+>pet : Animal
+}
+interface DogHolder {
+    pet: Dog;
+>pet : Dog
+}
+
+declare const dogHolder: DogHolder;
+>dogHolder : DogHolder
+
+// Accepted: the target property is declared in a declaration file.
+const intoLib: LibHolder = dogHolder;
+>intoLib : LibHolder
+>dogHolder : DogHolder
+
+// Rejected: the target property is declared here.
+const intoOwn: OwnHolder = dogHolder;
+>intoOwn : OwnHolder
+>dogHolder : DogHolder
+

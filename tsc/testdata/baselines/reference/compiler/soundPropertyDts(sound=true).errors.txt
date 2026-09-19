@@ -1,0 +1,36 @@
+main.ts(16,7): error TS2322: Type 'DogHolder' is not assignable to type 'OwnHolder'.
+  Types of property 'pet' are incompatible.
+
+
+==== lib.d.ts (0 errors) ====
+    export declare class Animal {
+        private brand: void;
+    }
+    export declare class Dog extends Animal {
+        bark(): void;
+    }
+    export interface LibHolder {
+        pet: Animal;
+    }
+    
+==== main.ts (1 errors) ====
+    import { Animal, Dog, LibHolder } from "./lib";
+    
+    interface OwnHolder {
+        pet: Animal;
+    }
+    interface DogHolder {
+        pet: Dog;
+    }
+    
+    declare const dogHolder: DogHolder;
+    
+    // Accepted: the target property is declared in a declaration file.
+    const intoLib: LibHolder = dogHolder;
+    
+    // Rejected: the target property is declared here.
+    const intoOwn: OwnHolder = dogHolder;
+          ~~~~~~~
+!!! error TS2322: Type 'DogHolder' is not assignable to type 'OwnHolder'.
+!!! error TS2322:   Types of property 'pet' are incompatible.
+    

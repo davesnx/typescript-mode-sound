@@ -1,0 +1,52 @@
+//// [tests/cases/compiler/soundPropertyFresh.ts] ////
+
+=== soundPropertyFresh.ts ===
+// A fresh object literal has exactly one live binding at the point it is written, so widening
+// it there cannot be observed through another alias. Once it has been assigned to a variable
+// the variable is a live binding of its own, and the widening is observable again.
+
+class Animal {
+>Animal : Symbol(Animal, Decl(soundPropertyFresh.ts, 0, 0))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(soundPropertyFresh.ts, 4, 14))
+>undefined : Symbol(undefined)
+}
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundPropertyFresh.ts, 6, 1))
+>Animal : Symbol(Animal, Decl(soundPropertyFresh.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundPropertyFresh.ts, 7, 26))
+}
+
+interface AnimalHolder {
+>AnimalHolder : Symbol(AnimalHolder, Decl(soundPropertyFresh.ts, 9, 1))
+
+    pet: Animal;
+>pet : Symbol(AnimalHolder.pet, Decl(soundPropertyFresh.ts, 11, 24))
+>Animal : Symbol(Animal, Decl(soundPropertyFresh.ts, 0, 0))
+}
+
+declare const dog: Dog;
+>dog : Symbol(dog, Decl(soundPropertyFresh.ts, 15, 13))
+>Dog : Symbol(Dog, Decl(soundPropertyFresh.ts, 6, 1))
+
+// Accepted: the literal is constructed at the target's type.
+const direct: AnimalHolder = { pet: dog };
+>direct : Symbol(direct, Decl(soundPropertyFresh.ts, 18, 5))
+>AnimalHolder : Symbol(AnimalHolder, Decl(soundPropertyFresh.ts, 9, 1))
+>pet : Symbol(pet, Decl(soundPropertyFresh.ts, 18, 30))
+>dog : Symbol(dog, Decl(soundPropertyFresh.ts, 15, 13))
+
+// Rejected: `bound` is a live binding whose own type has a narrower property.
+const bound = { pet: dog };
+>bound : Symbol(bound, Decl(soundPropertyFresh.ts, 21, 5))
+>pet : Symbol(pet, Decl(soundPropertyFresh.ts, 21, 15))
+>dog : Symbol(dog, Decl(soundPropertyFresh.ts, 15, 13))
+
+const viaBinding: AnimalHolder = bound;
+>viaBinding : Symbol(viaBinding, Decl(soundPropertyFresh.ts, 22, 5))
+>AnimalHolder : Symbol(AnimalHolder, Decl(soundPropertyFresh.ts, 9, 1))
+>bound : Symbol(bound, Decl(soundPropertyFresh.ts, 21, 5))
+

@@ -1,8 +1,5 @@
 soundElaborationBounded.ts(20,7): error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
   Types of property 'consume' are incompatible.
-    Type '(value: Dog) => void' is not assignable to type '(value: Animal) => void'.
-      Types of parameters 'value' and 'value' are incompatible.
-        Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
 
 
 ==== soundElaborationBounded.ts (1 errors) ====
@@ -29,8 +26,4 @@ soundElaborationBounded.ts(20,7): error TS2322: Type 'Inv<Dog>' is not assignabl
           ~~~~
 !!! error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
 !!! error TS2322:   Types of property 'consume' are incompatible.
-!!! error TS2322:     Type '(value: Dog) => void' is not assignable to type '(value: Animal) => void'.
-!!! error TS2322:       Types of parameters 'value' and 'value' are incompatible.
-!!! error TS2322:         Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
-!!! related TS2728 soundElaborationBounded.ts:5:5: 'bark' is declared here.
     

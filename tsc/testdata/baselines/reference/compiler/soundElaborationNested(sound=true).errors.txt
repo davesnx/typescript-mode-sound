@@ -1,7 +1,5 @@
 soundElaborationNested.ts(24,7): error TS2322: Type 'Outer<Dog>' is not assignable to type 'Outer<Animal>'.
   Types of property 'inner' are incompatible.
-    Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
-      Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
 
 
 ==== soundElaborationNested.ts (1 errors) ====
@@ -32,7 +30,4 @@ soundElaborationNested.ts(24,7): error TS2322: Type 'Outer<Dog>' is not assignab
           ~~~~
 !!! error TS2322: Type 'Outer<Dog>' is not assignable to type 'Outer<Animal>'.
 !!! error TS2322:   Types of property 'inner' are incompatible.
-!!! error TS2322:     Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
-!!! error TS2322:       Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
-!!! related TS2728 soundElaborationNested.ts:5:5: 'bark' is declared here.
     

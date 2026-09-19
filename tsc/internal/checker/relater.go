@@ -4152,14 +4152,75 @@ func (r *Relater) soundArrayElementsIdentical(source *Type, target *Type) (Terna
 	if sourceElement == r.c.wildcardType || targetElement == r.c.wildcardType {
 		return TernaryFalse, false
 	}
+	return r.soundIdenticalBounded(sourceElement, targetElement)
+}
+
+// soundIdenticalBounded asks whether two types are identical, under the nesting bound above.
+// The second result is false when it declines, which is not a verdict: the caller falls back
+// to a comparison that runs inside its own relater, where the guards still apply.
+//
+// Only the sound rules use it. The Unmeasurable branch of typeArgumentsRelatedTo shares the
+// fresh-relater hole but must not share the bound, because bounding it would change what a
+// nested Unmeasurable question answers outside sound mode.
+func (r *Relater) soundIdenticalBounded(source *Type, target *Type) (Ternary, bool) {
 	c := r.c
 	if c.arridDepth >= soundArridDepth {
 		return TernaryFalse, false
 	}
 	c.arridDepth++
-	result := c.compareTypesIdentical(sourceElement, targetElement)
+	result := c.compareTypesIdentical(source, target)
 	c.arridDepth--
 	return result, true
+}
+
+// ---- Mutable property invariance ----
+//
+// A mutable data property is read and written through the same declared type, so a source
+// whose property is narrower cannot stand in for the target: a write through the target's
+// view puts a value in it that a reader through the source's view does not expect. Only a
+// property the target itself declares in sound-compiled source is governed, and only when
+// the question is a value flow.
+//
+// Three kinds of member are exempt, each for its own reason. A readonly property has no write
+// position. A method-syntax member is not writable either, so function subtyping already
+// covers it, and the sound method rule handles its parameters; a function-typed data member is
+// as writable as any other field and is not exempt. A fresh object literal has exactly one
+// live binding at this level, so widening it here cannot be observed through another alias.
+func (r *Relater) soundPropInvariant(source *Type, targetProp *ast.Symbol) bool {
+	if !r.soundVFGate() {
+		return false
+	}
+	if source.objectFlags&(ObjectFlagsFreshLiteral|ObjectFlagsObjectLiteral) != 0 {
+		return false
+	}
+	if r.c.isReadonlySymbol(targetProp) {
+		return false
+	}
+	for _, d := range targetProp.Declarations {
+		switch d.Kind {
+		case ast.KindMethodDeclaration, ast.KindMethodSignature,
+			ast.KindGetAccessor, ast.KindSetAccessor,
+			ast.KindFunctionDeclaration, ast.KindConstructor:
+			return false
+		}
+	}
+	return slices.ContainsFunc(targetProp.Declarations, r.c.soundGateApplies)
+}
+
+// soundPropIdentical is the invariance question itself, with the same crash-safe mechanism as
+// the array rule: a nested identity question declines rather than answers.
+func (r *Relater) soundPropIdentical(sourceType *Type, targetType *Type) (Ternary, bool) {
+	if sourceType == targetType {
+		return TernaryTrue, true
+	}
+	// `any` is the declared escape hatch and keeps its pass. `unknown` does not: it is a
+	// legitimate wide type, and a mutable `unknown` property is exactly what this rule has to
+	// protect. Passing it reopens the widening hole the rule exists to close, with no `any`,
+	// no assertion and no declaration file anywhere in the program.
+	if sourceType.flags&TypeFlagsAny != 0 || targetType.flags&TypeFlagsAny != 0 {
+		return TernaryTrue, true
+	}
+	return r.soundIdenticalBounded(sourceType, targetType)
 }
 
 func (r *Relater) typeArgumentsRelatedTo(sources []*Type, targets []*Type, variances []VarianceFlags, reportErrors bool, intersectionState IntersectionState) Ternary {
@@ -4581,6 +4642,16 @@ func (r *Relater) propertyRelatedTo(source *Type, target *Type, sourceProp *ast.
 	// This is only applied during the strictSubtypeRelation -- currently used in subtype reduction
 	if r.relation == r.c.strictSubtypeRelation && r.c.isReadonlySymbol(sourceProp) && !r.c.isReadonlySymbol(targetProp) {
 		return TernaryFalse
+	}
+	if r.soundPropInvariant(source, targetProp) {
+		sourceType := getTypeOfSourceProperty(sourceProp)
+		targetType := r.c.getNonMissingTypeOfSymbol(targetProp)
+		if identical, decided := r.soundPropIdentical(sourceType, targetType); decided && identical == TernaryFalse {
+			if reportErrors {
+				r.reportError(diagnostics.Types_of_property_0_are_incompatible, r.c.symbolToString(targetProp))
+			}
+			return TernaryFalse
+		}
 	}
 	// If the target comes from a partial union prop, allow `undefined` in the target type
 	related := r.isPropertySymbolTypeRelated(sourceProp, targetProp, getTypeOfSourceProperty, reportErrors, intersectionState)

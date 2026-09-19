@@ -1,0 +1,67 @@
+//// [tests/cases/compiler/soundPropertyReadonly.ts] ////
+
+=== soundPropertyReadonly.ts ===
+// A readonly property has no write position, so it keeps TypeScript's covariance. So does a
+// getter, and so does a method-syntax member, whose parameters the method rule already
+// governs.
+
+class Animal {
+>Animal : Animal
+
+    private brand: void = undefined;
+>brand : void
+>undefined : undefined
+}
+class Dog extends Animal {
+>Dog : Dog
+>Animal : Animal
+
+    bark(): void {}
+>bark : () => void
+}
+
+interface ReadonlyDog {
+    readonly pet: Dog;
+>pet : Dog
+}
+interface ReadonlyAnimal {
+    readonly pet: Animal;
+>pet : Animal
+}
+declare const readonlyDog: ReadonlyDog;
+>readonlyDog : ReadonlyDog
+
+const readonlyWide: ReadonlyAnimal = readonlyDog;
+>readonlyWide : ReadonlyAnimal
+>readonlyDog : ReadonlyDog
+
+interface GetsDog {
+    get pet(): Dog;
+>pet : Dog
+}
+interface GetsAnimal {
+    get pet(): Animal;
+>pet : Animal
+}
+declare const getsDog: GetsDog;
+>getsDog : GetsDog
+
+const getsWide: GetsAnimal = getsDog;
+>getsWide : GetsAnimal
+>getsDog : GetsDog
+
+interface MethodDog {
+    produce(): Dog;
+>produce : () => Dog
+}
+interface MethodAnimal {
+    produce(): Animal;
+>produce : () => Animal
+}
+declare const methodDog: MethodDog;
+>methodDog : MethodDog
+
+const methodWide: MethodAnimal = methodDog;
+>methodWide : MethodAnimal
+>methodDog : MethodDog
+

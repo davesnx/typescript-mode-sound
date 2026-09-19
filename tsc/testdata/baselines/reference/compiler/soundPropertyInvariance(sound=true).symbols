@@ -1,0 +1,120 @@
+//// [tests/cases/compiler/soundPropertyInvariance.ts] ////
+
+=== soundPropertyInvariance.ts ===
+// A mutable data property is read and written through the same declared type. A source whose
+// property is narrower cannot stand in for the target: a write through the target's view puts
+// a value in it that a reader through the source's view does not expect.
+
+class Animal {
+>Animal : Symbol(Animal, Decl(soundPropertyInvariance.ts, 0, 0))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(soundPropertyInvariance.ts, 4, 14))
+>undefined : Symbol(undefined)
+}
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundPropertyInvariance.ts, 6, 1))
+>Animal : Symbol(Animal, Decl(soundPropertyInvariance.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundPropertyInvariance.ts, 7, 26))
+}
+
+interface DogHolder {
+>DogHolder : Symbol(DogHolder, Decl(soundPropertyInvariance.ts, 9, 1))
+
+    pet: Dog;
+>pet : Symbol(DogHolder.pet, Decl(soundPropertyInvariance.ts, 11, 21))
+>Dog : Symbol(Dog, Decl(soundPropertyInvariance.ts, 6, 1))
+}
+interface AnimalHolder {
+>AnimalHolder : Symbol(AnimalHolder, Decl(soundPropertyInvariance.ts, 13, 1))
+
+    pet: Animal;
+>pet : Symbol(AnimalHolder.pet, Decl(soundPropertyInvariance.ts, 14, 24))
+>Animal : Symbol(Animal, Decl(soundPropertyInvariance.ts, 0, 0))
+}
+
+declare const dogHolder: DogHolder;
+>dogHolder : Symbol(dogHolder, Decl(soundPropertyInvariance.ts, 18, 13))
+>DogHolder : Symbol(DogHolder, Decl(soundPropertyInvariance.ts, 9, 1))
+
+const widened: AnimalHolder = dogHolder;
+>widened : Symbol(widened, Decl(soundPropertyInvariance.ts, 19, 5))
+>AnimalHolder : Symbol(AnimalHolder, Decl(soundPropertyInvariance.ts, 13, 1))
+>dogHolder : Symbol(dogHolder, Decl(soundPropertyInvariance.ts, 18, 13))
+
+// A function-typed data member is as writable as any other field, so it is governed too.
+interface DogHandler {
+>DogHandler : Symbol(DogHandler, Decl(soundPropertyInvariance.ts, 19, 40))
+
+    handle: (value: Dog) => void;
+>handle : Symbol(DogHandler.handle, Decl(soundPropertyInvariance.ts, 22, 22))
+>value : Symbol(value, Decl(soundPropertyInvariance.ts, 23, 13))
+>Dog : Symbol(Dog, Decl(soundPropertyInvariance.ts, 6, 1))
+}
+interface AnimalHandler {
+>AnimalHandler : Symbol(AnimalHandler, Decl(soundPropertyInvariance.ts, 24, 1))
+
+    handle: (value: Animal) => void;
+>handle : Symbol(AnimalHandler.handle, Decl(soundPropertyInvariance.ts, 25, 25))
+>value : Symbol(value, Decl(soundPropertyInvariance.ts, 26, 13))
+>Animal : Symbol(Animal, Decl(soundPropertyInvariance.ts, 0, 0))
+}
+declare const dogHandler: DogHandler;
+>dogHandler : Symbol(dogHandler, Decl(soundPropertyInvariance.ts, 28, 13))
+>DogHandler : Symbol(DogHandler, Decl(soundPropertyInvariance.ts, 19, 40))
+
+const widenedHandler: AnimalHandler = dogHandler;
+>widenedHandler : Symbol(widenedHandler, Decl(soundPropertyInvariance.ts, 29, 5))
+>AnimalHandler : Symbol(AnimalHandler, Decl(soundPropertyInvariance.ts, 24, 1))
+>dogHandler : Symbol(dogHandler, Decl(soundPropertyInvariance.ts, 28, 13))
+
+// The same property type on both sides is fine.
+interface AlsoDogHolder {
+>AlsoDogHolder : Symbol(AlsoDogHolder, Decl(soundPropertyInvariance.ts, 29, 49))
+
+    pet: Dog;
+>pet : Symbol(AlsoDogHolder.pet, Decl(soundPropertyInvariance.ts, 32, 25))
+>Dog : Symbol(Dog, Decl(soundPropertyInvariance.ts, 6, 1))
+}
+declare const alsoDog: AlsoDogHolder;
+>alsoDog : Symbol(alsoDog, Decl(soundPropertyInvariance.ts, 35, 13))
+>AlsoDogHolder : Symbol(AlsoDogHolder, Decl(soundPropertyInvariance.ts, 29, 49))
+
+const same: DogHolder = alsoDog;
+>same : Symbol(same, Decl(soundPropertyInvariance.ts, 36, 5))
+>DogHolder : Symbol(DogHolder, Decl(soundPropertyInvariance.ts, 9, 1))
+>alsoDog : Symbol(alsoDog, Decl(soundPropertyInvariance.ts, 35, 13))
+
+// `unknown` is not an escape hatch. Accepting a narrower property into a mutable `unknown`
+// one is the widening hole this rule exists to close: the write below stores a number where
+// the other alias still reads a string, and the read crashes at run time. No `any`, no
+// assertion and no declaration file are involved.
+interface UnknownHolder {
+>UnknownHolder : Symbol(UnknownHolder, Decl(soundPropertyInvariance.ts, 36, 32))
+
+    value: unknown;
+>value : Symbol(UnknownHolder.value, Decl(soundPropertyInvariance.ts, 42, 25))
+}
+declare const stringHolder: { value: string };
+>stringHolder : Symbol(stringHolder, Decl(soundPropertyInvariance.ts, 45, 13))
+>value : Symbol(value, Decl(soundPropertyInvariance.ts, 45, 29))
+
+const intoUnknown: UnknownHolder = stringHolder;
+>intoUnknown : Symbol(intoUnknown, Decl(soundPropertyInvariance.ts, 46, 5))
+>UnknownHolder : Symbol(UnknownHolder, Decl(soundPropertyInvariance.ts, 36, 32))
+>stringHolder : Symbol(stringHolder, Decl(soundPropertyInvariance.ts, 45, 13))
+
+// `any` is the declared escape hatch and keeps its pass.
+interface AnyHolder {
+>AnyHolder : Symbol(AnyHolder, Decl(soundPropertyInvariance.ts, 46, 48))
+
+    value: any;
+>value : Symbol(AnyHolder.value, Decl(soundPropertyInvariance.ts, 49, 21))
+}
+const intoAny: AnyHolder = stringHolder;
+>intoAny : Symbol(intoAny, Decl(soundPropertyInvariance.ts, 52, 5))
+>AnyHolder : Symbol(AnyHolder, Decl(soundPropertyInvariance.ts, 46, 48))
+>stringHolder : Symbol(stringHolder, Decl(soundPropertyInvariance.ts, 45, 13))
+

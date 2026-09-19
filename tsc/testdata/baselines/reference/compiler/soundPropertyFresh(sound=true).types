@@ -1,0 +1,48 @@
+//// [tests/cases/compiler/soundPropertyFresh.ts] ////
+
+=== soundPropertyFresh.ts ===
+// A fresh object literal has exactly one live binding at the point it is written, so widening
+// it there cannot be observed through another alias. Once it has been assigned to a variable
+// the variable is a live binding of its own, and the widening is observable again.
+
+class Animal {
+>Animal : Animal
+
+    private brand: void = undefined;
+>brand : void
+>undefined : undefined
+}
+class Dog extends Animal {
+>Dog : Dog
+>Animal : Animal
+
+    bark(): void {}
+>bark : () => void
+}
+
+interface AnimalHolder {
+    pet: Animal;
+>pet : Animal
+}
+
+declare const dog: Dog;
+>dog : Dog
+
+// Accepted: the literal is constructed at the target's type.
+const direct: AnimalHolder = { pet: dog };
+>direct : AnimalHolder
+>{ pet: dog } : { pet: Dog; }
+>pet : Dog
+>dog : Dog
+
+// Rejected: `bound` is a live binding whose own type has a narrower property.
+const bound = { pet: dog };
+>bound : { pet: Dog; }
+>{ pet: dog } : { pet: Dog; }
+>pet : Dog
+>dog : Dog
+
+const viaBinding: AnimalHolder = bound;
+>viaBinding : AnimalHolder
+>bound : { pet: Dog; }
+
