@@ -1,0 +1,114 @@
+{
+    "comment": "Dogfood corpus for sound-mode acceptance. cwd is the checkout this session measured. Re-create a missing one with restore.ts: it clones at the pinned commit and writes back the files under configs/<id>/, which are not in the upstream repository. node_modules are NOT restored; each project needs its own install before it can be checked.",
+    "scratchRoot": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad",
+    "projects": [
+        {
+            "id": "zod",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood/zod",
+            "config": "tsconfig.lib.json",
+            "git": { "dir": ".", "remote": "https://github.com/colinhacks/zod.git", "commit": "ca42965df46b2f7e2747db29c40a26bcb32a51d5" },
+            "localConfigs": ["tsconfig.lib.json"],
+            "note": "ledger 05 and the spike-reach five-project set. Library source only."
+        },
+        {
+            "id": "hono",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood/hono",
+            "config": "tsconfig.build.json",
+            "git": { "dir": ".", "remote": "https://github.com/honojs/hono.git", "commit": "098e11912ab244c5c33931de007f04dc8e3c2929" },
+            "note": "composite. Gives a stale answer without a fresh --tsBuildInfoFile."
+        },
+        {
+            "id": "fastify-demo",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood/fastify-demo",
+            "config": "tsconfig.json",
+            "git": { "dir": ".", "remote": "https://github.com/fastify/demo.git", "commit": "5cd560125b3c2f0d42192bc7f493e8e3b9e75e52" }
+        },
+        {
+            "id": "redux-app",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood/redux-app",
+            "config": "tsconfig.sound.json",
+            "git": { "dir": ".", "remote": "https://github.com/reduxjs/redux-essentials-example-app.git", "commit": "ec4657debf4e516a88bb91839fcc894d735a5a2e" },
+            "localConfigs": ["tsconfig.sound.json"],
+            "note": "tsconfig.sound.json replaces the options TypeScript 7 removed."
+        },
+        {
+            "id": "zx",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood/zx",
+            "config": "tsconfig.json",
+            "git": { "dir": ".", "remote": "https://github.com/google/zx.git", "commit": "65fc542d88baac578967e22bea28cb610976578c" }
+        },
+        {
+            "id": "hono-middleware",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood2/repos/hono-middleware",
+            "packages": { "dir": "packages", "config": "tsconfig.build.json" },
+            "git": { "dir": ".", "remote": "https://github.com/honojs/middleware.git", "commit": "10d755f257ff91cad73f1406302248b13f68e8ab" },
+            "note": "45 of 47 package directories have tsconfig.build.json. One -p --noEmit run per package, because --sound is rejected with --build (TS5094). Diagnostic keys are prefixed packages/<pkg>/."
+        },
+        {
+            "id": "hono-middleware-spec",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood2/repos/hono-middleware",
+            "packages": { "dir": "packages", "config": "tsconfig.spec.json" },
+            "git": { "dir": ".", "remote": "https://github.com/honojs/middleware.git", "commit": "10d755f257ff91cad73f1406302248b13f68e8ab" },
+            "optIn": true,
+            "note": "The same monorepo with the packages' own tests, 45 configs. Opt-in: this is the crash and blow-up canary. Ledger 06 saw 4 stack-overflow crashes here from arrid, and spike-reach saw zod-openapi pass 300 s under the sixth relation without SOUND_INSTCAP. Name it in --projects to run it."
+        },
+        {
+            "id": "commander",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood2/repos/commander",
+            "config": "tsconfig.js.json",
+            "git": { "dir": ".", "remote": "https://github.com/tj/commander.js.git", "commit": "ba6d13ddb4243e5913367734f8c159089ffe7834" },
+            "note": "allowJs/checkJs with JSDoc. This is the config its own CI runs."
+        },
+        {
+            "id": "preact",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood2/repos/preact",
+            "config": "tsconfig.sound.json",
+            "git": { "dir": ".", "remote": "https://github.com/preactjs/preact.git", "commit": "8101ff821690817c7786739c317af215c62a0cff" },
+            "localConfigs": ["tsconfig.sound.json"],
+            "note": "preact ships jsconfig.json with options TypeScript 7 removed. tsconfig.sound.json is the ledger-06 replacement."
+        },
+        {
+            "id": "nest-starter",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood2/repos/nest-starter",
+            "config": "tsconfig.build.json",
+            "git": { "dir": ".", "remote": "https://github.com/nestjs/typescript-starter.git", "commit": "102b0391f8ada7df804288e64b12738275170e95" }
+        },
+        {
+            "id": "class-validator",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood2/repos/class-validator",
+            "config": "tsconfig.sound.json",
+            "git": { "dir": ".", "remote": "https://github.com/typestack/class-validator.git", "commit": "2e1a5c27dbd65b80e27fe96b49bd6e6641fa3603" },
+            "localConfigs": ["tsconfig.sound.json"]
+        },
+        {
+            "id": "dt-semver",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood2/repos/DT/types/semver",
+            "config": "tsconfig.sound.json",
+            "git": { "dir": "../..", "remote": "https://github.com/DefinitelyTyped/DefinitelyTyped.git", "commit": "28fd9030495005fd55f5a7eb3523a84046af8a01" },
+            "localConfigs": ["types/semver/tsconfig.sound.json"],
+            "note": "Types-only package. The config adds the paths the DefinitelyTyped root config normally supplies. Clone with --filter=blob:none; the repository is very large."
+        },
+        {
+            "id": "effect",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood-effect/effect",
+            "config": "packages/effect/tsconfig.json",
+            "git": { "dir": ".", "remote": "https://github.com/Effect-TS/effect.git", "commit": "d62dd0d65252e5d3635538f0e41adc7c08aa9beb" },
+            "localConfigs": ["tsconfig.efftest.json", "tsconfig.platbrowser-dts.json"],
+            "note": "effect@4.0.0-rc.116. node_modules is a symlink to ../deps/node_modules. packages/effect needs only @types/node."
+        },
+        {
+            "id": "effect-tests",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood-effect/effect",
+            "config": "tsconfig.efftest.json",
+            "git": { "dir": ".", "remote": "https://github.com/Effect-TS/effect.git", "commit": "d62dd0d65252e5d3635538f0e41adc7c08aa9beb" },
+            "note": "454 files under packages/effect/test and typetest. Needs vitest, tstyche and fast-check in deps/."
+        },
+        {
+            "id": "effect-platbrowser-dts",
+            "cwd": "/tmp/claude-2020/-home-me-workplace-davesnx-typescript-mode-sound/28ed5a66-1169-4020-b407-317eee72d53a/scratchpad/dogfood-effect/effect",
+            "config": "tsconfig.platbrowser-dts.json",
+            "git": { "dir": ".", "remote": "https://github.com/Effect-TS/effect.git", "commit": "d62dd0d65252e5d3635538f0e41adc7c08aa9beb" },
+            "note": "The consumer view: packages/platform/browser resolved against packages/effect/dist/*.d.ts, which must be built first."
+        }
+    ]
+}

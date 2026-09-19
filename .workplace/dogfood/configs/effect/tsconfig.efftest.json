@@ -1,0 +1,20 @@
+{
+    "extends": "./tsconfig.base.json",
+    "include": ["packages/effect/test/**/*.ts", "packages/effect/typetest/**/*.ts"],
+    "compilerOptions": {
+        "rootDir": ".",
+        "noEmit": true,
+        "composite": false,
+        "declaration": false,
+        "declarationMap": false,
+        "erasableSyntaxOnly": false,
+        "resolveJsonModule": true,
+        "types": ["node"],
+        "paths": {
+            "effect": ["./packages/effect/src/index.ts"],
+            "effect/*": ["./packages/effect/src/*.ts"],
+            "@effect/vitest": ["./packages/vitest/src/index.ts"],
+            "@effect/vitest/*": ["./packages/vitest/src/*.ts"]
+        }
+    }
+}

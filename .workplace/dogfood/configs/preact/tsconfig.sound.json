@@ -1,0 +1,32 @@
+{
+    "compilerOptions": {
+        "allowJs": true,
+        "checkJs": true,
+        "jsx": "react",
+        "jsxFactory": "createElement",
+        "jsxFragmentFactory": "Fragment",
+        "lib": ["dom", "es2015"],
+        "module": "esnext",
+        "moduleResolution": "bundler",
+        "resolveJsonModule": true,
+        "paths": {
+            "preact": ["."],
+            "preact/*": ["./*"]
+        },
+        "target": "ES2015",
+        "noEmit": true,
+        "skipLibCheck": false,
+        "types": []
+    },
+    "include": [
+        "src/**/*",
+        "hooks/src/**/*",
+        "compat/src/**/*",
+        "debug/src/**/*",
+        "devtools/src/**/*",
+        "jsx-runtime/src/**/*",
+        "test-utils/src/**/*",
+        "types/**/*"
+    ],
+    "exclude": ["**/node_modules/**", "**/dist/**", "coverage", "demo", "test", "benchmarks"]
+}

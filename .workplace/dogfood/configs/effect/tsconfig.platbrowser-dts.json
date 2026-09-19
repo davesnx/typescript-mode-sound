@@ -1,0 +1,29 @@
+{
+    "extends": "./tsconfig.base.json",
+    "include": [
+        "packages/platform/browser/src/**/*.ts"
+    ],
+    "compilerOptions": {
+        "rootDir": ".",
+        "noEmit": true,
+        "composite": false,
+        "declaration": false,
+        "declarationMap": false,
+        "types": [
+            "node"
+        ],
+        "lib": [
+            "ES2022",
+            "DOM",
+            "DOM.Iterable"
+        ],
+        "paths": {
+            "effect": [
+                "./packages/effect/dist/index.d.ts"
+            ],
+            "effect/*": [
+                "./packages/effect/dist/*.d.ts"
+            ]
+        }
+    }
+}
