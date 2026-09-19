@@ -1,0 +1,50 @@
+main.ts(13,7): error TS2375: Type '{ a: undefined; }' is not assignable to type 'MyOpts' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+  Types of property 'a' are incompatible.
+    Type 'undefined' is not assignable to type 'string'.
+main.ts(18,7): error TS2375: Type '{ b: undefined; }' is not assignable to type 'Partial<MyReq>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+  Types of property 'b' are incompatible.
+    Type 'undefined' is not assignable to type 'string'.
+
+
+==== lib.d.ts (0 errors) ====
+    interface LibOpts {
+        a?: string;
+    }
+    interface LibReq {
+        b: string;
+    }
+    
+==== main.ts (2 errors) ====
+    interface MyOpts {
+        a?: string;
+    }
+    interface MyReq {
+        b: string;
+    }
+    
+    // Sound mode turns exactOptionalPropertyTypes on. The stricter rule applies only where the
+    // property the write lands on was declared in sound-compiled source: a program does not get
+    // to choose how its dependencies declared their optional properties, and most of the noise
+    // the option produces is on properties the program only consumes.
+    const fromLib: LibOpts = { a: undefined };
+    const fromOwn: MyOpts = { a: undefined };
+          ~~~~~~~
+!!! error TS2375: Type '{ a: undefined; }' is not assignable to type 'MyOpts' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+!!! error TS2375:   Types of property 'a' are incompatible.
+!!! error TS2375:     Type 'undefined' is not assignable to type 'string'.
+    
+    // A mapped type's generated optional is decided by the property it was generated from, not by
+    // the mapped type's own declaration, which is always the bundled lib.
+    const partialLib: Partial<LibReq> = { b: undefined };
+    const partialOwn: Partial<MyReq> = { b: undefined };
+          ~~~~~~~~~~
+!!! error TS2375: Type '{ b: undefined; }' is not assignable to type 'Partial<MyReq>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+!!! error TS2375:   Types of property 'b' are incompatible.
+!!! error TS2375:     Type 'undefined' is not assignable to type 'string'.
+    
+    // Reading is unchanged either way: an optional property reads as possibly undefined.
+    declare const lib: LibOpts;
+    declare const own: MyOpts;
+    const readLib: string | undefined = lib.a;
+    const readOwn: string | undefined = own.a;
+    

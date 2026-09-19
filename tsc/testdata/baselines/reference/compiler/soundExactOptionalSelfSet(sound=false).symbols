@@ -1,0 +1,32 @@
+//// [tests/cases/compiler/soundExactOptionalSelfSet.ts] ////
+
+=== lib.d.ts ===
+interface LibOpts {
+>LibOpts : Symbol(LibOpts, Decl(lib.d.ts, --, --))
+
+    a?: string;
+>a : Symbol(LibOpts.a, Decl(lib.d.ts, --, --))
+}
+
+=== main.ts ===
+interface MyOpts {
+>MyOpts : Symbol(MyOpts, Decl(main.ts, 0, 0))
+
+    a?: string;
+>a : Symbol(MyOpts.a, Decl(main.ts, 0, 18))
+}
+
+// The project asked for exactOptionalPropertyTypes itself, so it keeps TypeScript's own rule
+// everywhere. Sound mode scopes the option only when sound mode is what turned it on.
+const fromLib: LibOpts = { a: undefined };
+>fromLib : Symbol(fromLib, Decl(main.ts, 6, 5))
+>LibOpts : Symbol(LibOpts, Decl(lib.d.ts, --, --))
+>a : Symbol(a, Decl(main.ts, 6, 26))
+>undefined : Symbol(undefined)
+
+const fromOwn: MyOpts = { a: undefined };
+>fromOwn : Symbol(fromOwn, Decl(main.ts, 7, 5))
+>MyOpts : Symbol(MyOpts, Decl(main.ts, 0, 0))
+>a : Symbol(a, Decl(main.ts, 7, 25))
+>undefined : Symbol(undefined)
+

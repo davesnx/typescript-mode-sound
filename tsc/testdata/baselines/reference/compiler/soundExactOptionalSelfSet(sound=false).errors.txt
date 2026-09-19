@@ -1,0 +1,31 @@
+main.ts(7,7): error TS2375: Type '{ a: undefined; }' is not assignable to type 'LibOpts' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+  Types of property 'a' are incompatible.
+    Type 'undefined' is not assignable to type 'string'.
+main.ts(8,7): error TS2375: Type '{ a: undefined; }' is not assignable to type 'MyOpts' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+  Types of property 'a' are incompatible.
+    Type 'undefined' is not assignable to type 'string'.
+
+
+==== lib.d.ts (0 errors) ====
+    interface LibOpts {
+        a?: string;
+    }
+    
+==== main.ts (2 errors) ====
+    interface MyOpts {
+        a?: string;
+    }
+    
+    // The project asked for exactOptionalPropertyTypes itself, so it keeps TypeScript's own rule
+    // everywhere. Sound mode scopes the option only when sound mode is what turned it on.
+    const fromLib: LibOpts = { a: undefined };
+          ~~~~~~~
+!!! error TS2375: Type '{ a: undefined; }' is not assignable to type 'LibOpts' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+!!! error TS2375:   Types of property 'a' are incompatible.
+!!! error TS2375:     Type 'undefined' is not assignable to type 'string'.
+    const fromOwn: MyOpts = { a: undefined };
+          ~~~~~~~
+!!! error TS2375: Type '{ a: undefined; }' is not assignable to type 'MyOpts' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+!!! error TS2375:   Types of property 'a' are incompatible.
+!!! error TS2375:     Type 'undefined' is not assignable to type 'string'.
+    

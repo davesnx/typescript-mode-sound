@@ -617,6 +617,7 @@ type Checker struct {
 	noImplicitThis                              bool
 	useUnknownInCatchVariables                  bool
 	exactOptionalPropertyTypes                  bool
+	soundScopedExactOptional                    bool
 	sound                                       bool
 	canCollectSymbolAliasAccessibilityData      bool
 	wasCanceled                                 bool
@@ -939,9 +940,17 @@ func NewChecker(program Program, tracer *Tracer) (*Checker, *sync.Mutex) {
 	c.exactOptionalPropertyTypes = c.compilerOptions.ExactOptionalPropertyTypes == core.TSTrue
 	// The strict family is forced on by GetStrictOptionValue when sound is set; only
 	// exactOptionalPropertyTypes is outside that family and is forced here.
+	//
+	// Forcing it on every optional property in the program is most of the option's noise,
+	// because it lands on properties a sound program only consumes: a program does not choose
+	// how its dependencies declared theirs. So when sound mode is what turned the option on,
+	// the strict rule is scoped to properties whose declaration is in sound-compiled source
+	// (soundScopedExactOptional). A project that asked for the option itself keeps
+	// TypeScript's rule everywhere, unscoped, which is what it asked for.
 	c.sound = c.compilerOptions.Sound.IsTrue()
-	if c.sound {
+	if c.sound && !c.exactOptionalPropertyTypes {
 		c.exactOptionalPropertyTypes = true
+		c.soundScopedExactOptional = true
 	}
 	c.canCollectSymbolAliasAccessibilityData = c.compilerOptions.VerbatimModuleSyntax.IsFalseOrUnknown()
 	c.arrayVariances = []VarianceFlags{VarianceFlagsCovariant}
@@ -17123,7 +17132,7 @@ func (c *Checker) getTypeForVariableLikeDeclaration(declaration *ast.Node, inclu
 		}
 	}
 	if declaredType != nil {
-		return c.addOptionalityEx(declaredType, isProperty, isOptional)
+		return c.addOptionalityScoped(declaredType, isProperty, isOptional, declaration)
 	}
 	if c.noImplicitAny && ast.IsVariableDeclaration(declaration) && !ast.IsBindingPattern(declaration.Name()) &&
 		c.getCombinedModifierFlagsCached(declaration)&ast.ModifierFlagsExport == 0 && declaration.Flags&ast.NodeFlagsAmbient == 0 {
@@ -17178,7 +17187,7 @@ func (c *Checker) getTypeForVariableLikeDeclaration(declaration *ast.Node, inclu
 	// not a parameter of a contextually typed function
 	if declaration.Initializer() != nil {
 		t := c.widenTypeInferredFromInitializer(declaration, c.checkDeclarationInitializer(declaration, checkMode, nil /*contextualType*/))
-		return c.addOptionalityEx(t, isProperty, isOptional)
+		return c.addOptionalityScoped(t, isProperty, isOptional, declaration)
 	}
 	if c.noImplicitAny && ast.IsPropertyDeclaration(declaration) {
 		// We have a property declaration with no type annotation or initializer, in noImplicitAny mode or a .js file.
@@ -17195,7 +17204,7 @@ func (c *Checker) getTypeForVariableLikeDeclaration(declaration *ast.Node, inclu
 			if t == nil {
 				return nil
 			}
-			return c.addOptionalityEx(t, true /*isProperty*/, isOptional)
+			return c.addOptionalityScoped(t, true /*isProperty*/, isOptional, declaration)
 		} else {
 			staticBlocks := core.Filter(declaration.Parent.Members(), ast.IsClassStaticBlockDeclaration)
 			var t *Type
@@ -17208,7 +17217,7 @@ func (c *Checker) getTypeForVariableLikeDeclaration(declaration *ast.Node, inclu
 			if t == nil {
 				return nil
 			}
-			return c.addOptionalityEx(t, true /*isProperty*/, isOptional)
+			return c.addOptionalityScoped(t, true /*isProperty*/, isOptional, declaration)
 		}
 	}
 	if ast.IsJsxAttribute(declaration) {
@@ -19086,6 +19095,129 @@ func (c *Checker) addOptionalityEx(t *Type, isProperty bool, isOptional bool) *T
 		return c.getOptionalType(t, isProperty)
 	}
 	return t
+}
+
+// ---- exactOptionalPropertyTypes, scoped to the declaring file ----
+//
+// The option's whole effect is that an optional property's declared type carries missingType
+// rather than undefinedType, which is what makes an explicit `undefined` unassignable. Scoping
+// it therefore means one thing: an optional property declared at a trust boundary gets
+// `T | undefined`, a sound-compiled one gets `T | missing`. It is keyed on the declaration
+// itself, never on the rendered type name, which a council round measured as misclassifying
+// four of nine sites on one project.
+//
+// Scoping is symmetric. For a trust-boundary origin the checker behaves exactly as it would
+// with the option off: it adds `undefined` where it would add `missing`, and it strips
+// `undefined` where `-?` would strip only `missing`. Adding without stripping leaves
+// `Required<Pick<LibType, 'p'>>.p` reading as possibly undefined, which turns the option's
+// own motivating case into a cost of the scoping (spike-reach §2).
+
+// addOptionalityScoped is addOptionalityEx for a property whose declaration is known.
+func (c *Checker) addOptionalityScoped(t *Type, isProperty bool, isOptional bool, declaration *ast.Node) *Type {
+	if isProperty && c.soundScopedExactOptional && !c.soundGateApplies(declaration) {
+		isProperty = false
+	}
+	return c.addOptionalityEx(t, isProperty, isOptional)
+}
+
+// A synthetic property has no declaration of its own worth reading: a mapped type's member is
+// declared by `lib.es5.d.ts`'s `Partial`, so scoping on it would exempt every `Partial<T>` in
+// every program. The declaration that decides is the property's origin, which the checker
+// already records as MappedSymbolLinks.syntheticOrigin and as the copied Declarations.
+//
+// This matters because a mapped type's generated optional makes no per-property decision at
+// all: getTemplateTypeFromMappedType resolves `Partial<T>` to `T[P] | missing` once,
+// program-wide, before any instantiation. Where the origin property is itself optional the
+// scoped `T | undefined` from its own declaration absorbs that `missing` in union reduction,
+// which is why declaration-keyed scoping alone appears to work; where the origin is declared
+// required, as `@mswjs/data` declares its query fields, nothing absorbs it and the strict rule
+// applies to a property the program only consumes.
+func (c *Checker) eoptOriginDecls(symbol *ast.Symbol) []*ast.Node {
+	if origin := c.mappedSymbolLinks.Get(symbol).syntheticOrigin; origin != nil && len(origin.Declarations) != 0 {
+		return origin.Declarations
+	}
+	return symbol.Declarations
+}
+
+// eoptOriginIsTrustBoundary reports whether every declaration in decls is outside
+// sound-compiled source. An unreadable origin, meaning an empty list, answers "sound-tier",
+// the stricter of the two, so a missing origin can never silently exempt anything.
+func (c *Checker) eoptOriginIsTrustBoundary(decls []*ast.Node) bool {
+	if len(decls) == 0 {
+		return false
+	}
+	return !slices.ContainsFunc(decls, c.soundGateApplies)
+}
+
+// eoptDemote rewrites `T | missing` to `T | undefined`, which is what an optional property
+// declared at a trust boundary carries. It only ever weakens the option, and only for an
+// origin the trust boundary already exempts, so it cannot invent a diagnostic.
+func (c *Checker) eoptDemote(propType *Type) *Type {
+	if !c.soundScopedExactOptional {
+		return propType
+	}
+	if propType != c.missingType && !(propType.flags&TypeFlagsUnion != 0 && containsType(propType.Types(), c.missingType)) {
+		return propType
+	}
+	return c.getUnionType([]*Type{c.removeType(propType, c.missingType), c.undefinedType})
+}
+
+// eoptScopeMappedProp is the mapped-type member hook, on the fully instantiated property type.
+func (c *Checker) eoptScopeMappedProp(symbol *ast.Symbol, propType *Type) *Type {
+	if !c.soundScopedExactOptional || !c.eoptOriginIsTrustBoundary(c.eoptOriginDecls(symbol)) {
+		return propType
+	}
+	return c.eoptDemote(propType)
+}
+
+// eoptStripMappedProp is the same rule on the removing side, for `-?`.
+func (c *Checker) eoptStripMappedProp(symbol *ast.Symbol, propType *Type) *Type {
+	if c.soundScopedExactOptional && c.eoptOriginIsTrustBoundary(c.eoptOriginDecls(symbol)) {
+		return c.getTypeWithFacts(propType, TypeFactsNEUndefined)
+	}
+	return c.removeMissingOrUndefinedType(propType)
+}
+
+// eoptMappedKeyIsSound answers the same question for a mapped tuple element, whose origin is
+// named by the key rather than carried on a symbol.
+func (c *Checker) eoptMappedKeyIsSound(t *Type, key *Type) bool {
+	if !c.soundScopedExactOptional {
+		return true
+	}
+	mods := c.getModifiersTypeFromMappedType(t)
+	if mods == nil {
+		return true
+	}
+	if key.flags&TypeFlagsStringLiteral != 0 {
+		name := getStringLiteralValue(key)
+		probe := mods
+		if c.getPropertyOfType(probe, name) == nil {
+			// An unresolved conditional still stands between the mapped type and its
+			// modifiers type here, so the lookup has to go through the apparent form too.
+			probe = c.getApparentType(c.getBaseConstraintOrType(mods))
+		}
+		if prop := c.getPropertyOfType(probe, name); prop != nil {
+			return !c.eoptOriginIsTrustBoundary(prop.Declarations)
+		}
+	}
+	if mods.symbol != nil && len(mods.symbol.Declarations) != 0 {
+		return !c.eoptOriginIsTrustBoundary(mods.symbol.Declarations)
+	}
+	return true
+}
+
+func (c *Checker) eoptScopeMappedKey(t *Type, key *Type, propType *Type) *Type {
+	if c.eoptMappedKeyIsSound(t, key) {
+		return propType
+	}
+	return c.eoptDemote(propType)
+}
+
+func (c *Checker) eoptStripMappedKey(t *Type, key *Type, propType *Type) *Type {
+	if c.soundScopedExactOptional && !c.eoptMappedKeyIsSound(t, key) {
+		return c.getTypeWithFacts(propType, TypeFactsNEUndefined)
+	}
+	return c.removeMissingOrUndefinedType(propType)
 }
 
 func (c *Checker) getOptionalType(t *Type, isProperty bool) *Type {
@@ -21450,8 +21582,12 @@ func (c *Checker) getTypeOfMappedSymbol(symbol *ast.Symbol) *Type {
 		case c.strictNullChecks && symbol.Flags&ast.SymbolFlagsOptional != 0 && !c.maybeTypeOfKind(propType, TypeFlagsUndefined|TypeFlagsVoid):
 			propType = c.getOptionalType(propType, true /*isProperty*/)
 		case symbol.CheckFlags&ast.CheckFlagsStripOptional != 0:
-			propType = c.removeMissingOrUndefinedType(propType)
+			propType = c.eoptStripMappedProp(symbol, propType)
 		}
+		// The generated optional carries `missing` from the generic template, which was
+		// resolved once for the whole program with no property in hand, so the scoping has to
+		// be applied here, against this member's own origin.
+		propType = c.eoptScopeMappedProp(symbol, propType)
 		if c.popTypeResolution() {
 			if links.resolvedType == nil {
 				links.resolvedType = propType
@@ -23144,11 +23280,11 @@ func (c *Checker) instantiateMappedTypeTemplate(t *Type, key *Type, isOptional b
 	modifiers := getMappedTypeModifiers(t)
 	switch {
 	case c.strictNullChecks && modifiers&MappedTypeModifiersIncludeOptional != 0 && !c.maybeTypeOfKind(propType, TypeFlagsUndefined|TypeFlagsVoid):
-		return c.getOptionalType(propType, true /*isProperty*/)
+		return c.getOptionalType(propType, c.eoptMappedKeyIsSound(t, key))
 	case c.strictNullChecks && modifiers&MappedTypeModifiersExcludeOptional != 0 && isOptional:
-		return c.removeMissingOrUndefinedType(propType)
+		return c.eoptStripMappedKey(t, key, propType)
 	default:
-		return propType
+		return c.eoptScopeMappedKey(t, key, propType)
 	}
 }
 

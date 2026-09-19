@@ -1,0 +1,71 @@
+//// [tests/cases/compiler/soundExactOptionalOrigin.ts] ////
+
+=== lib.d.ts ===
+interface LibOpts {
+    a?: string;
+>a : string | undefined
+}
+interface LibReq {
+    b: string;
+>b : string
+}
+
+=== main.ts ===
+interface MyOpts {
+    a?: string;
+>a : string | undefined
+}
+interface MyReq {
+    b: string;
+>b : string
+}
+
+// Sound mode turns exactOptionalPropertyTypes on. The stricter rule applies only where the
+// property the write lands on was declared in sound-compiled source: a program does not get
+// to choose how its dependencies declared their optional properties, and most of the noise
+// the option produces is on properties the program only consumes.
+const fromLib: LibOpts = { a: undefined };
+>fromLib : LibOpts
+>{ a: undefined } : { a: undefined; }
+>a : undefined
+>undefined : undefined
+
+const fromOwn: MyOpts = { a: undefined };
+>fromOwn : MyOpts
+>{ a: undefined } : { a: undefined; }
+>a : undefined
+>undefined : undefined
+
+// A mapped type's generated optional is decided by the property it was generated from, not by
+// the mapped type's own declaration, which is always the bundled lib.
+const partialLib: Partial<LibReq> = { b: undefined };
+>partialLib : Partial<LibReq>
+>{ b: undefined } : { b: undefined; }
+>b : undefined
+>undefined : undefined
+
+const partialOwn: Partial<MyReq> = { b: undefined };
+>partialOwn : Partial<MyReq>
+>{ b: undefined } : { b: undefined; }
+>b : undefined
+>undefined : undefined
+
+// Reading is unchanged either way: an optional property reads as possibly undefined.
+declare const lib: LibOpts;
+>lib : LibOpts
+
+declare const own: MyOpts;
+>own : MyOpts
+
+const readLib: string | undefined = lib.a;
+>readLib : string | undefined
+>lib.a : string | undefined
+>lib : LibOpts
+>a : string | undefined
+
+const readOwn: string | undefined = own.a;
+>readOwn : string | undefined
+>own.a : string | undefined
+>own : MyOpts
+>a : string | undefined
+
