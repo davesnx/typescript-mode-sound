@@ -1,0 +1,49 @@
+//// [tests/cases/compiler/soundElaborationBounded.ts] ////
+
+=== soundElaborationBounded.ts ===
+class Animal {
+>Animal : Symbol(Animal, Decl(soundElaborationBounded.ts, 0, 0))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(soundElaborationBounded.ts, 0, 14))
+>undefined : Symbol(undefined)
+}
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundElaborationBounded.ts, 2, 1))
+>Animal : Symbol(Animal, Decl(soundElaborationBounded.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundElaborationBounded.ts, 3, 26))
+}
+
+// `consume` is a function-typed property, so its parameter is contravariant under
+// strictFunctionTypes alone. `Inv<T>` therefore measures Invariant with and without sound
+// mode, and the assignment below fails either way. What differs is the explanation. The
+// checker normally throws the variance verdict away and re-walks the structure to build a
+// chain that restates it. Sound mode makes Invariant the common case, so that re-walk stops
+// being an explanation and becomes the main path, and its cost grows with nesting depth.
+interface Inv<T> {
+>Inv : Symbol(Inv, Decl(soundElaborationBounded.ts, 5, 1))
+>T : Symbol(T, Decl(soundElaborationBounded.ts, 13, 14))
+
+    produce(): T;
+>produce : Symbol(Inv.produce, Decl(soundElaborationBounded.ts, 13, 18))
+>T : Symbol(T, Decl(soundElaborationBounded.ts, 13, 14))
+
+    consume: (value: T) => void;
+>consume : Symbol(Inv.consume, Decl(soundElaborationBounded.ts, 14, 17))
+>value : Symbol(value, Decl(soundElaborationBounded.ts, 15, 14))
+>T : Symbol(T, Decl(soundElaborationBounded.ts, 13, 14))
+}
+
+declare const narrow: Inv<Dog>;
+>narrow : Symbol(narrow, Decl(soundElaborationBounded.ts, 18, 13))
+>Inv : Symbol(Inv, Decl(soundElaborationBounded.ts, 5, 1))
+>Dog : Symbol(Dog, Decl(soundElaborationBounded.ts, 2, 1))
+
+const wide: Inv<Animal> = narrow;
+>wide : Symbol(wide, Decl(soundElaborationBounded.ts, 19, 5))
+>Inv : Symbol(Inv, Decl(soundElaborationBounded.ts, 5, 1))
+>Animal : Symbol(Animal, Decl(soundElaborationBounded.ts, 0, 0))
+>narrow : Symbol(narrow, Decl(soundElaborationBounded.ts, 18, 13))
+

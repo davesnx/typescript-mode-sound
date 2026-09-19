@@ -1,0 +1,64 @@
+soundCachedFailureReuse.ts(20,7): error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
+  Types of property 'consume' are incompatible.
+    Type '(value: Dog) => void' is not assignable to type '(value: Animal) => void'.
+      Types of parameters 'value' and 'value' are incompatible.
+        Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+soundCachedFailureReuse.ts(21,6): error TS2345: Argument of type 'Inv<Dog>' is not assignable to parameter of type 'Inv<Animal>'.
+  Types of property 'consume' are incompatible.
+    Type '(value: Dog) => void' is not assignable to type '(value: Animal) => void'.
+      Types of parameters 'value' and 'value' are incompatible.
+        Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+soundCachedFailureReuse.ts(23,5): error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
+  Types of property 'consume' are incompatible.
+    Type '(value: Dog) => void' is not assignable to type '(value: Animal) => void'.
+      Types of parameters 'value' and 'value' are incompatible.
+        Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+
+
+==== soundCachedFailureReuse.ts (3 errors) ====
+    class Animal {
+        private brand: void = undefined;
+    }
+    class Dog extends Animal {
+        bark(): void {}
+    }
+    
+    interface Inv<T> {
+        produce(): T;
+        consume: (value: T) => void;
+    }
+    
+    // One failing pair, `Inv<Dog>` against `Inv<Animal>`, reached through three reporting sites.
+    // The relation cache records the failure once. Sound mode treats that record as authoritative
+    // while elaborating, rather than re-deriving the walk behind it at each site. The reuse is not
+    // meant to be visible: every site still reports, and every site reports the same text.
+    declare const narrow: Inv<Dog>;
+    declare function take(value: Inv<Animal>): void;
+    
+    const assigned: Inv<Animal> = narrow;
+          ~~~~~~~~
+!!! error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
+!!! error TS2322:   Types of property 'consume' are incompatible.
+!!! error TS2322:     Type '(value: Dog) => void' is not assignable to type '(value: Animal) => void'.
+!!! error TS2322:       Types of parameters 'value' and 'value' are incompatible.
+!!! error TS2322:         Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! related TS2728 soundCachedFailureReuse.ts:5:5: 'bark' is declared here.
+    take(narrow);
+         ~~~~~~
+!!! error TS2345: Argument of type 'Inv<Dog>' is not assignable to parameter of type 'Inv<Animal>'.
+!!! error TS2345:   Types of property 'consume' are incompatible.
+!!! error TS2345:     Type '(value: Dog) => void' is not assignable to type '(value: Animal) => void'.
+!!! error TS2345:       Types of parameters 'value' and 'value' are incompatible.
+!!! error TS2345:         Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! related TS2728 soundCachedFailureReuse.ts:5:5: 'bark' is declared here.
+    function returned(): Inv<Animal> {
+        return narrow;
+        ~~~~~~
+!!! error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
+!!! error TS2322:   Types of property 'consume' are incompatible.
+!!! error TS2322:     Type '(value: Dog) => void' is not assignable to type '(value: Animal) => void'.
+!!! error TS2322:       Types of parameters 'value' and 'value' are incompatible.
+!!! error TS2322:         Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! related TS2728 soundCachedFailureReuse.ts:5:5: 'bark' is declared here.
+    }
+    

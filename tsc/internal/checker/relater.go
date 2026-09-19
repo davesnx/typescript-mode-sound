@@ -2631,7 +2631,12 @@ type Relater struct {
 	expandingFlags ExpandingFlags
 	overflow       bool
 	relationCount  int
-	next           *Relater
+	// soundExplaining is set while the structural walk that explains an invariance failure is
+	// running, so that a failure found inside it is reported as a verdict and not explained
+	// again one level down. See the R1 comment in structuredTypeRelatedToWorker. putRelater
+	// resets the whole struct, so a reused relater starts with it clear.
+	soundExplaining bool
+	next            *Relater
 }
 
 func (c *Checker) getRelater() *Relater {
@@ -3136,10 +3141,28 @@ func (r *Relater) recursiveTypeRelatedTo(source *Type, target *Type, reportError
 		return TernaryFalse
 	}
 	id, constrained := getRelationKey(source, target, intersectionState, r.relation == r.c.identityRelation, false /*ignoreConstraints*/)
+	// R2. Set when sound mode re-walks a pair the relation already records as failed. The walk
+	// then runs for its text only: its verdict is discarded and the recorded failure stands.
+	//
+	// Why the verdict is pinned. The re-walk starts from a different relater state than the
+	// walk that recorded the failure, so nothing makes the two agree. Letting the second one
+	// decide would make the answer depend on whether errors were being reported at that
+	// moment, and under sound mode a failing comparison is reached from many sites, so which
+	// site reports first is not a property of the program (perf-zod §4 makes the same point
+	// about the relation cache being keyed on the type pair alone).
+	//
+	// Why the walk still runs. Suppressing it costs the elaboration on the first report a user
+	// sees, not only on repeats, because the pair is normally compared once without error
+	// reporting before the reporting pass reaches it. Under sound mode that would strip the
+	// reason from exactly the diagnostics sound mode adds. R1 has already removed the
+	// expensive part of this walk, the forced structural re-comparison, so what remains is
+	// affordable.
+	soundPinnedFailure := false
 	if entry := r.relation.get(id); entry != RelationComparisonResultNone {
 		if reportErrors && entry&RelationComparisonResultFailed != 0 && entry&RelationComparisonResultOverflow == 0 {
 			// We are elaborating errors and the cached result is a failure not due to a comparison overflow,
 			// so we will do the comparison again to generate an error message.
+			soundPinnedFailure = r.c.sound
 		} else {
 			r.c.reliabilityFlags |= entry & (RelationComparisonResultReportsUnmeasurable | RelationComparisonResultReportsUnreliable)
 			if reportErrors && entry&RelationComparisonResultOverflow != 0 {
@@ -3232,6 +3255,12 @@ func (r *Relater) recursiveTypeRelatedTo(source *Type, target *Type, reportError
 		r.relation.set(id, RelationComparisonResultFailed|propagatingVarianceFlags)
 		r.relationCount--
 		r.resetMaybeStack(maybeStart, propagatingVarianceFlags, false)
+	}
+	if soundPinnedFailure && result != TernaryFalse {
+		// The walk that ran for its text disagreed with the record. The record wins, and it is
+		// written back because the success path above may have replaced it.
+		r.relation.set(id, RelationComparisonResultFailed|propagatingVarianceFlags)
+		return TernaryFalse
 	}
 	return result
 }
@@ -3364,7 +3393,25 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 			// reveal the reason).
 			// We can switch on `reportErrors` here, since varianceCheckFailed guarantees we return `False`,
 			// we can return `False` early here to skip calculating the structural error message we don't need.
-			if varianceCheckFailed && !(reportErrors && core.Some(variances, func(v VarianceFlags) bool { return (v & VarianceFlagsVarianceMask) == VarianceFlagsInvariant })) {
+			//
+			// R1. The forced re-comparison is an explanation, never a verdict: a few lines
+			// below, a structural comparison that unexpectedly succeeds is discarded and `False`
+			// returned anyway, so nothing it computes can change the answer. The heuristic was
+			// written for strictFunctionTypes, where an invariant type parameter is rare. Sound
+			// mode makes invariance the common case, so the explanation path becomes the main
+			// path, and it is the nesting that is unaffordable: the walk visits every member of
+			// the target, each failing member re-enters this function one level down and starts
+			// its own walk, and on mutually recursive generics whose methods return new
+			// instantiations that tree grows multiplicatively with depth. It stops only on the
+			// work budget and the 100-level backstop, which is where zod's capacity diagnostics
+			// and its 1,386 s came from (perf-zod §4 step 3, perf-design §4.1 and §5 R1).
+			//
+			// So sound mode bounds the tree at depth one rather than removing it: the outermost
+			// failure is still explained member by member, and a failure found inside that walk
+			// reports the variance verdict alone. The cost is then linear in the target's
+			// members. Without this, the diagnostic that sound mode adds most often would name
+			// two type arguments and never say which member made them invariant.
+			if varianceCheckFailed && ((r.c.sound && r.soundExplaining) || !(reportErrors && core.Some(variances, func(v VarianceFlags) bool { return (v & VarianceFlagsVarianceMask) == VarianceFlagsInvariant }))) {
 				return TernaryFalse, true
 			}
 			// We remember the original error information so we can restore it in case the structural
@@ -3950,6 +3997,14 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 		if source.flags&(TypeFlagsObject|TypeFlagsIntersection) != 0 && target.flags&TypeFlagsObject != 0 {
 			// Report structural errors only if we haven't reported any errors yet
 			reportStructuralErrors := reportErrors && r.errorChain == saveErrorState.errorChain && !sourceIsPrimitive
+			// R1, the depth-one bound. Reaching here with varianceCheckFailed set means this is
+			// the explanation walk; the flag makes every invariance failure it finds answer with
+			// its verdict instead of starting a walk of its own. There is no return out of this
+			// block while the flag is set: the one below it is guarded by !varianceCheckFailed.
+			saveSoundExplaining := r.soundExplaining
+			if varianceCheckFailed && r.c.sound {
+				r.soundExplaining = true
+			}
 			result = r.propertiesRelatedTo(source, target, reportStructuralErrors, collections.Set[string]{} /*excludedProperties*/, false /*optionalsOnly*/, intersectionState)
 			if result != TernaryFalse {
 				result &= r.signaturesRelatedTo(source, target, SignatureKindCall, reportStructuralErrors, intersectionState)
@@ -3971,6 +4026,7 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 				}
 				// Use variance error (there is no structural one) and return false
 			}
+			r.soundExplaining = saveSoundExplaining
 		}
 		// If S is an object type and T is a discriminated union, S may be related to T if
 		// there exists a constituent of T for every combination of the discriminants of S

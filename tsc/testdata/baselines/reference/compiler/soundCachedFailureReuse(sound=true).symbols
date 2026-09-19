@@ -1,0 +1,66 @@
+//// [tests/cases/compiler/soundCachedFailureReuse.ts] ////
+
+=== soundCachedFailureReuse.ts ===
+class Animal {
+>Animal : Symbol(Animal, Decl(soundCachedFailureReuse.ts, 0, 0))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(soundCachedFailureReuse.ts, 0, 14))
+>undefined : Symbol(undefined)
+}
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundCachedFailureReuse.ts, 2, 1))
+>Animal : Symbol(Animal, Decl(soundCachedFailureReuse.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundCachedFailureReuse.ts, 3, 26))
+}
+
+interface Inv<T> {
+>Inv : Symbol(Inv, Decl(soundCachedFailureReuse.ts, 5, 1))
+>T : Symbol(T, Decl(soundCachedFailureReuse.ts, 7, 14))
+
+    produce(): T;
+>produce : Symbol(Inv.produce, Decl(soundCachedFailureReuse.ts, 7, 18))
+>T : Symbol(T, Decl(soundCachedFailureReuse.ts, 7, 14))
+
+    consume: (value: T) => void;
+>consume : Symbol(Inv.consume, Decl(soundCachedFailureReuse.ts, 8, 17))
+>value : Symbol(value, Decl(soundCachedFailureReuse.ts, 9, 14))
+>T : Symbol(T, Decl(soundCachedFailureReuse.ts, 7, 14))
+}
+
+// One failing pair, `Inv<Dog>` against `Inv<Animal>`, reached through three reporting sites.
+// The relation cache records the failure once. Sound mode treats that record as authoritative
+// while elaborating, rather than re-deriving the walk behind it at each site. The reuse is not
+// meant to be visible: every site still reports, and every site reports the same text.
+declare const narrow: Inv<Dog>;
+>narrow : Symbol(narrow, Decl(soundCachedFailureReuse.ts, 16, 13))
+>Inv : Symbol(Inv, Decl(soundCachedFailureReuse.ts, 5, 1))
+>Dog : Symbol(Dog, Decl(soundCachedFailureReuse.ts, 2, 1))
+
+declare function take(value: Inv<Animal>): void;
+>take : Symbol(take, Decl(soundCachedFailureReuse.ts, 16, 31))
+>value : Symbol(value, Decl(soundCachedFailureReuse.ts, 17, 22))
+>Inv : Symbol(Inv, Decl(soundCachedFailureReuse.ts, 5, 1))
+>Animal : Symbol(Animal, Decl(soundCachedFailureReuse.ts, 0, 0))
+
+const assigned: Inv<Animal> = narrow;
+>assigned : Symbol(assigned, Decl(soundCachedFailureReuse.ts, 19, 5))
+>Inv : Symbol(Inv, Decl(soundCachedFailureReuse.ts, 5, 1))
+>Animal : Symbol(Animal, Decl(soundCachedFailureReuse.ts, 0, 0))
+>narrow : Symbol(narrow, Decl(soundCachedFailureReuse.ts, 16, 13))
+
+take(narrow);
+>take : Symbol(take, Decl(soundCachedFailureReuse.ts, 16, 31))
+>narrow : Symbol(narrow, Decl(soundCachedFailureReuse.ts, 16, 13))
+
+function returned(): Inv<Animal> {
+>returned : Symbol(returned, Decl(soundCachedFailureReuse.ts, 20, 13))
+>Inv : Symbol(Inv, Decl(soundCachedFailureReuse.ts, 5, 1))
+>Animal : Symbol(Animal, Decl(soundCachedFailureReuse.ts, 0, 0))
+
+    return narrow;
+>narrow : Symbol(narrow, Decl(soundCachedFailureReuse.ts, 16, 13))
+}
+

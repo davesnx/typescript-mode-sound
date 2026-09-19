@@ -1,0 +1,54 @@
+//// [tests/cases/compiler/soundCachedFailureReuse.ts] ////
+
+=== soundCachedFailureReuse.ts ===
+class Animal {
+>Animal : Animal
+
+    private brand: void = undefined;
+>brand : void
+>undefined : undefined
+}
+class Dog extends Animal {
+>Dog : Dog
+>Animal : Animal
+
+    bark(): void {}
+>bark : () => void
+}
+
+interface Inv<T> {
+    produce(): T;
+>produce : () => T
+
+    consume: (value: T) => void;
+>consume : (value: T) => void
+>value : T
+}
+
+// One failing pair, `Inv<Dog>` against `Inv<Animal>`, reached through three reporting sites.
+// The relation cache records the failure once. Sound mode treats that record as authoritative
+// while elaborating, rather than re-deriving the walk behind it at each site. The reuse is not
+// meant to be visible: every site still reports, and every site reports the same text.
+declare const narrow: Inv<Dog>;
+>narrow : Inv<Dog>
+
+declare function take(value: Inv<Animal>): void;
+>take : (value: Inv<Animal>) => void
+>value : Inv<Animal>
+
+const assigned: Inv<Animal> = narrow;
+>assigned : Inv<Animal>
+>narrow : Inv<Dog>
+
+take(narrow);
+>take(narrow) : void
+>take : (value: Inv<Animal>) => void
+>narrow : Inv<Dog>
+
+function returned(): Inv<Animal> {
+>returned : () => Inv<Animal>
+
+    return narrow;
+>narrow : Inv<Dog>
+}
+

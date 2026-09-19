@@ -1,0 +1,63 @@
+//// [tests/cases/compiler/soundElaborationNested.ts] ////
+
+=== soundElaborationNested.ts ===
+class Animal {
+>Animal : Symbol(Animal, Decl(soundElaborationNested.ts, 0, 0))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(soundElaborationNested.ts, 0, 14))
+>undefined : Symbol(undefined)
+}
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundElaborationNested.ts, 2, 1))
+>Animal : Symbol(Animal, Decl(soundElaborationNested.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundElaborationNested.ts, 3, 26))
+}
+
+interface Inv<T> {
+>Inv : Symbol(Inv, Decl(soundElaborationNested.ts, 5, 1))
+>T : Symbol(T, Decl(soundElaborationNested.ts, 7, 14))
+
+    produce(): T;
+>produce : Symbol(Inv.produce, Decl(soundElaborationNested.ts, 7, 18))
+>T : Symbol(T, Decl(soundElaborationNested.ts, 7, 14))
+
+    consume: (value: T) => void;
+>consume : Symbol(Inv.consume, Decl(soundElaborationNested.ts, 8, 17))
+>value : Symbol(value, Decl(soundElaborationNested.ts, 9, 14))
+>T : Symbol(T, Decl(soundElaborationNested.ts, 7, 14))
+}
+
+// The explanation walk has depth one. The outermost failure is explained member by member, so
+// the chain names `inner`, the member that fails. The failure inside that member is reported
+// as the variance verdict alone: it is not explained a second time, because a nested
+// explanation is what turns the cost of this path from linear in the target's members into a
+// tree that grows with nesting depth.
+interface Outer<T> {
+>Outer : Symbol(Outer, Decl(soundElaborationNested.ts, 10, 1))
+>T : Symbol(T, Decl(soundElaborationNested.ts, 17, 16))
+
+    inner: Inv<T>;
+>inner : Symbol(Outer.inner, Decl(soundElaborationNested.ts, 17, 20))
+>Inv : Symbol(Inv, Decl(soundElaborationNested.ts, 5, 1))
+>T : Symbol(T, Decl(soundElaborationNested.ts, 17, 16))
+
+    other: Inv<T>;
+>other : Symbol(Outer.other, Decl(soundElaborationNested.ts, 18, 18))
+>Inv : Symbol(Inv, Decl(soundElaborationNested.ts, 5, 1))
+>T : Symbol(T, Decl(soundElaborationNested.ts, 17, 16))
+}
+
+declare const narrow: Outer<Dog>;
+>narrow : Symbol(narrow, Decl(soundElaborationNested.ts, 22, 13))
+>Outer : Symbol(Outer, Decl(soundElaborationNested.ts, 10, 1))
+>Dog : Symbol(Dog, Decl(soundElaborationNested.ts, 2, 1))
+
+const wide: Outer<Animal> = narrow;
+>wide : Symbol(wide, Decl(soundElaborationNested.ts, 23, 5))
+>Outer : Symbol(Outer, Decl(soundElaborationNested.ts, 10, 1))
+>Animal : Symbol(Animal, Decl(soundElaborationNested.ts, 0, 0))
+>narrow : Symbol(narrow, Decl(soundElaborationNested.ts, 22, 13))
+

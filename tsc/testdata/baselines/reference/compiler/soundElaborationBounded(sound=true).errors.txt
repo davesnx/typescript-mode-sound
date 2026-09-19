@@ -1,0 +1,36 @@
+soundElaborationBounded.ts(20,7): error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
+  Types of property 'consume' are incompatible.
+    Type '(value: Dog) => void' is not assignable to type '(value: Animal) => void'.
+      Types of parameters 'value' and 'value' are incompatible.
+        Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+
+
+==== soundElaborationBounded.ts (1 errors) ====
+    class Animal {
+        private brand: void = undefined;
+    }
+    class Dog extends Animal {
+        bark(): void {}
+    }
+    
+    // `consume` is a function-typed property, so its parameter is contravariant under
+    // strictFunctionTypes alone. `Inv<T>` therefore measures Invariant with and without sound
+    // mode, and the assignment below fails either way. What differs is the explanation. The
+    // checker normally throws the variance verdict away and re-walks the structure to build a
+    // chain that restates it. Sound mode makes Invariant the common case, so that re-walk stops
+    // being an explanation and becomes the main path, and its cost grows with nesting depth.
+    interface Inv<T> {
+        produce(): T;
+        consume: (value: T) => void;
+    }
+    
+    declare const narrow: Inv<Dog>;
+    const wide: Inv<Animal> = narrow;
+          ~~~~
+!!! error TS2322: Type 'Inv<Dog>' is not assignable to type 'Inv<Animal>'.
+!!! error TS2322:   Types of property 'consume' are incompatible.
+!!! error TS2322:     Type '(value: Dog) => void' is not assignable to type '(value: Animal) => void'.
+!!! error TS2322:       Types of parameters 'value' and 'value' are incompatible.
+!!! error TS2322:         Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! related TS2728 soundElaborationBounded.ts:5:5: 'bark' is declared here.
+    
