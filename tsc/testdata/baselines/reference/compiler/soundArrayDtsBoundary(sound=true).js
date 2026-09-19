@@ -1,9 +1,6 @@
 //// [tests/cases/compiler/soundArrayDtsBoundary.ts] ////
 
 //// [lib.d.ts]
-// The trust boundary for the array rule is the file whose declaration is being checked, not
-// the file the target was declared in. A declaration file's own conformance keeps TypeScript's
-// covariance, so the bundled lib still compares itself the way it always has.
 declare class Animal {
     private brand: void;
 }
@@ -21,19 +18,18 @@ declare class DogCage extends Cage {
 interface Kennel {
     pets: Cage[];
 }
-// Accepted: the declaration under check lives in a declaration file.
+// Accepted: a declaration file's own conformance is not a value flow.
 interface DogKennel extends Kennel {
     pets: DogCage[];
 }
 
 //// [main.ts]
-declare function localTake(animals: Animal[]): void;
 declare const dogs: Dog[];
 
-// Both rejected. `libTake` is declared in a `.d.ts` and is still checked by the sound rule,
-// because the boundary is the call site's own file, not the signature's.
+// Accepted, and for two independent reasons. The signature is declared in a `.d.ts`, so the
+// call asks the ordinary relation; and both element types are declared there too, so the
+// array is not a value this program can write through in the first place.
 libTake(dogs);
-localTake(dogs);
 
 declare class Crate {
     private brandCrate: void;
@@ -44,26 +40,22 @@ declare class DogCrate extends Crate {
 interface Store {
     pets: Crate[];
 }
-// Rejected: the same shape as DogKennel, written in sound-compiled source.
+// Accepted: extending an interface is declaration conformance, not a value flow, even though
+// both element types are declared here.
 interface DogStore extends Store {
     pets: DogCrate[];
 }
 
-// Known defect, recorded so that a change to it is visible: the relation cache is keyed on the
-// type pair alone, so the answer the declaration file already obtained for `DogCage[]` against
-// `Cage[]` is reused here and this passes. Until the rule stops consulting the file under
-// check, the answer to one array question depends on which file asked it first.
-interface Shelter {
-    pets: Cage[];
-}
-interface DogShelter extends Shelter {
-    pets: DogCage[];
-}
+// Rejected: a write into a target this program declared, with an element type it declared.
+declare const crates: DogCrate[];
+declare function ownTake(crates: Crate[]): void;
+ownTake(crates);
 
 
 //// [main.js]
 "use strict";
-// Both rejected. `libTake` is declared in a `.d.ts` and is still checked by the sound rule,
-// because the boundary is the call site's own file, not the signature's.
+// Accepted, and for two independent reasons. The signature is declared in a `.d.ts`, so the
+// call asks the ordinary relation; and both element types are declared there too, so the
+// array is not a value this program can write through in the first place.
 libTake(dogs);
-localTake(dogs);
+ownTake(crates);

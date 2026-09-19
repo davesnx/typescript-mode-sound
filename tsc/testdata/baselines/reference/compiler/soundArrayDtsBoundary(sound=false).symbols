@@ -1,9 +1,6 @@
 //// [tests/cases/compiler/soundArrayDtsBoundary.ts] ////
 
 === lib.d.ts ===
-// The trust boundary for the array rule is the file whose declaration is being checked, not
-// the file the target was declared in. A declaration file's own conformance keeps TypeScript's
-// covariance, so the bundled lib still compares itself the way it always has.
 declare class Animal {
 >Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
 
@@ -42,7 +39,7 @@ interface Kennel {
 >pets : Symbol(Kennel.pets, Decl(lib.d.ts, --, --))
 >Cage : Symbol(Cage, Decl(lib.d.ts, --, --))
 }
-// Accepted: the declaration under check lives in a declaration file.
+// Accepted: a declaration file's own conformance is not a value flow.
 interface DogKennel extends Kennel {
 >DogKennel : Symbol(DogKennel, Decl(lib.d.ts, --, --))
 >Kennel : Symbol(Kennel, Decl(lib.d.ts, --, --))
@@ -53,72 +50,59 @@ interface DogKennel extends Kennel {
 }
 
 === main.ts ===
-declare function localTake(animals: Animal[]): void;
->localTake : Symbol(localTake, Decl(main.ts, 0, 0))
->animals : Symbol(animals, Decl(main.ts, 0, 27))
->Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
-
 declare const dogs: Dog[];
->dogs : Symbol(dogs, Decl(main.ts, 1, 13))
+>dogs : Symbol(dogs, Decl(main.ts, 0, 13))
 >Dog : Symbol(Dog, Decl(lib.d.ts, --, --))
 
-// Both rejected. `libTake` is declared in a `.d.ts` and is still checked by the sound rule,
-// because the boundary is the call site's own file, not the signature's.
+// Accepted, and for two independent reasons. The signature is declared in a `.d.ts`, so the
+// call asks the ordinary relation; and both element types are declared there too, so the
+// array is not a value this program can write through in the first place.
 libTake(dogs);
 >libTake : Symbol(libTake, Decl(lib.d.ts, --, --))
->dogs : Symbol(dogs, Decl(main.ts, 1, 13))
-
-localTake(dogs);
->localTake : Symbol(localTake, Decl(main.ts, 0, 0))
->dogs : Symbol(dogs, Decl(main.ts, 1, 13))
+>dogs : Symbol(dogs, Decl(main.ts, 0, 13))
 
 declare class Crate {
->Crate : Symbol(Crate, Decl(main.ts, 6, 16))
+>Crate : Symbol(Crate, Decl(main.ts, 5, 14))
 
     private brandCrate: void;
->brandCrate : Symbol(Crate.brandCrate, Decl(main.ts, 8, 21))
+>brandCrate : Symbol(Crate.brandCrate, Decl(main.ts, 7, 21))
 }
 declare class DogCrate extends Crate {
->DogCrate : Symbol(DogCrate, Decl(main.ts, 10, 1))
->Crate : Symbol(Crate, Decl(main.ts, 6, 16))
+>DogCrate : Symbol(DogCrate, Decl(main.ts, 9, 1))
+>Crate : Symbol(Crate, Decl(main.ts, 5, 14))
 
     bark(): void;
->bark : Symbol(DogCrate.bark, Decl(main.ts, 11, 38))
+>bark : Symbol(DogCrate.bark, Decl(main.ts, 10, 38))
 }
 interface Store {
->Store : Symbol(Store, Decl(main.ts, 13, 1))
+>Store : Symbol(Store, Decl(main.ts, 12, 1))
 
     pets: Crate[];
->pets : Symbol(Store.pets, Decl(main.ts, 14, 17))
->Crate : Symbol(Crate, Decl(main.ts, 6, 16))
+>pets : Symbol(Store.pets, Decl(main.ts, 13, 17))
+>Crate : Symbol(Crate, Decl(main.ts, 5, 14))
 }
-// Rejected: the same shape as DogKennel, written in sound-compiled source.
+// Accepted: extending an interface is declaration conformance, not a value flow, even though
+// both element types are declared here.
 interface DogStore extends Store {
->DogStore : Symbol(DogStore, Decl(main.ts, 16, 1))
->Store : Symbol(Store, Decl(main.ts, 13, 1))
+>DogStore : Symbol(DogStore, Decl(main.ts, 15, 1))
+>Store : Symbol(Store, Decl(main.ts, 12, 1))
 
     pets: DogCrate[];
 >pets : Symbol(DogStore.pets, Decl(main.ts, 18, 34))
->DogCrate : Symbol(DogCrate, Decl(main.ts, 10, 1))
+>DogCrate : Symbol(DogCrate, Decl(main.ts, 9, 1))
 }
 
-// Known defect, recorded so that a change to it is visible: the relation cache is keyed on the
-// type pair alone, so the answer the declaration file already obtained for `DogCage[]` against
-// `Cage[]` is reused here and this passes. Until the rule stops consulting the file under
-// check, the answer to one array question depends on which file asked it first.
-interface Shelter {
->Shelter : Symbol(Shelter, Decl(main.ts, 20, 1))
+// Rejected: a write into a target this program declared, with an element type it declared.
+declare const crates: DogCrate[];
+>crates : Symbol(crates, Decl(main.ts, 23, 13))
+>DogCrate : Symbol(DogCrate, Decl(main.ts, 9, 1))
 
-    pets: Cage[];
->pets : Symbol(Shelter.pets, Decl(main.ts, 26, 19))
->Cage : Symbol(Cage, Decl(lib.d.ts, --, --))
-}
-interface DogShelter extends Shelter {
->DogShelter : Symbol(DogShelter, Decl(main.ts, 28, 1))
->Shelter : Symbol(Shelter, Decl(main.ts, 20, 1))
+declare function ownTake(crates: Crate[]): void;
+>ownTake : Symbol(ownTake, Decl(main.ts, 23, 33))
+>crates : Symbol(crates, Decl(main.ts, 24, 25))
+>Crate : Symbol(Crate, Decl(main.ts, 5, 14))
 
-    pets: DogCage[];
->pets : Symbol(DogShelter.pets, Decl(main.ts, 29, 38))
->DogCage : Symbol(DogCage, Decl(lib.d.ts, --, --))
-}
+ownTake(crates);
+>ownTake : Symbol(ownTake, Decl(main.ts, 23, 33))
+>crates : Symbol(crates, Decl(main.ts, 23, 13))
 

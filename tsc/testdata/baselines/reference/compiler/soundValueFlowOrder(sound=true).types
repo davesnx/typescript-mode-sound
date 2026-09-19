@@ -1,0 +1,86 @@
+//// [tests/cases/compiler/soundValueFlowOrder.ts] ////
+
+=== shapes.d.ts ===
+export declare class Cage {
+>Cage : Cage
+
+    private brandCage: void;
+>brandCage : void
+}
+export declare class DogCage extends Cage {
+>DogCage : DogCage
+>Cage : Cage
+
+    bark(): void;
+>bark : () => void
+}
+
+=== first.ts ===
+import { Cage, DogCage } from "./shapes";
+>Cage : typeof Cage
+>DogCage : typeof DogCage
+
+export class AlphaBase {
+>AlphaBase : AlphaBase
+
+    private brandAlpha: void = undefined;
+>brandAlpha : void
+>undefined : undefined
+}
+export class AlphaDog extends AlphaBase {
+>AlphaDog : AlphaDog
+>AlphaBase : AlphaBase
+
+    bark(): void {}
+>bark : () => void
+}
+
+// a declaration-conformance site: not a value flow, so it keeps the ordinary rule
+interface AlphaKennel {
+    pets: AlphaBase[];
+>pets : AlphaBase[]
+}
+interface AlphaDogKennel extends AlphaKennel {
+    pets: AlphaDog[];
+>pets : AlphaDog[]
+}
+
+declare const alphaDogs: AlphaDog[];
+>alphaDogs : AlphaDog[]
+
+export const alphaWide: AlphaBase[] = alphaDogs;
+>alphaWide : AlphaBase[]
+>alphaDogs : AlphaDog[]
+
+=== second.ts ===
+export class BetaBase {
+>BetaBase : BetaBase
+
+    private brandBeta: void = undefined;
+>brandBeta : void
+>undefined : undefined
+}
+export class BetaDog extends BetaBase {
+>BetaDog : BetaDog
+>BetaBase : BetaBase
+
+    bark(): void {}
+>bark : () => void
+}
+
+declare const betaDogs: BetaDog[];
+>betaDogs : BetaDog[]
+
+export const betaWide: BetaBase[] = betaDogs;
+>betaWide : BetaBase[]
+>betaDogs : BetaDog[]
+
+interface BetaKennel {
+    pets: BetaBase[];
+>pets : BetaBase[]
+}
+interface BetaDogKennel extends BetaKennel {
+    pets: BetaDog[];
+>pets : BetaDog[]
+}
+

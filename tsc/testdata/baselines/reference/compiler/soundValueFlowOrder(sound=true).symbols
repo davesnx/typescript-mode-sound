@@ -1,0 +1,104 @@
+//// [tests/cases/compiler/soundValueFlowOrder.ts] ////
+
+=== shapes.d.ts ===
+export declare class Cage {
+>Cage : Symbol(Cage, Decl(shapes.d.ts, 0, 0))
+
+    private brandCage: void;
+>brandCage : Symbol(Cage.brandCage, Decl(shapes.d.ts, 0, 27))
+}
+export declare class DogCage extends Cage {
+>DogCage : Symbol(DogCage, Decl(shapes.d.ts, 2, 1))
+>Cage : Symbol(Cage, Decl(shapes.d.ts, 0, 0))
+
+    bark(): void;
+>bark : Symbol(DogCage.bark, Decl(shapes.d.ts, 3, 43))
+}
+
+=== first.ts ===
+import { Cage, DogCage } from "./shapes";
+>Cage : Symbol(Cage, Decl(first.ts, 0, 8))
+>DogCage : Symbol(DogCage, Decl(first.ts, 0, 14))
+
+export class AlphaBase {
+>AlphaBase : Symbol(AlphaBase, Decl(first.ts, 0, 41))
+
+    private brandAlpha: void = undefined;
+>brandAlpha : Symbol(AlphaBase.brandAlpha, Decl(first.ts, 2, 24))
+>undefined : Symbol(undefined)
+}
+export class AlphaDog extends AlphaBase {
+>AlphaDog : Symbol(AlphaDog, Decl(first.ts, 4, 1))
+>AlphaBase : Symbol(AlphaBase, Decl(first.ts, 0, 41))
+
+    bark(): void {}
+>bark : Symbol(AlphaDog.bark, Decl(first.ts, 5, 41))
+}
+
+// a declaration-conformance site: not a value flow, so it keeps the ordinary rule
+interface AlphaKennel {
+>AlphaKennel : Symbol(AlphaKennel, Decl(first.ts, 7, 1))
+
+    pets: AlphaBase[];
+>pets : Symbol(AlphaKennel.pets, Decl(first.ts, 10, 23))
+>AlphaBase : Symbol(AlphaBase, Decl(first.ts, 0, 41))
+}
+interface AlphaDogKennel extends AlphaKennel {
+>AlphaDogKennel : Symbol(AlphaDogKennel, Decl(first.ts, 12, 1))
+>AlphaKennel : Symbol(AlphaKennel, Decl(first.ts, 7, 1))
+
+    pets: AlphaDog[];
+>pets : Symbol(AlphaDogKennel.pets, Decl(first.ts, 13, 46))
+>AlphaDog : Symbol(AlphaDog, Decl(first.ts, 4, 1))
+}
+
+declare const alphaDogs: AlphaDog[];
+>alphaDogs : Symbol(alphaDogs, Decl(first.ts, 17, 13))
+>AlphaDog : Symbol(AlphaDog, Decl(first.ts, 4, 1))
+
+export const alphaWide: AlphaBase[] = alphaDogs;
+>alphaWide : Symbol(alphaWide, Decl(first.ts, 18, 12))
+>AlphaBase : Symbol(AlphaBase, Decl(first.ts, 0, 41))
+>alphaDogs : Symbol(alphaDogs, Decl(first.ts, 17, 13))
+
+=== second.ts ===
+export class BetaBase {
+>BetaBase : Symbol(BetaBase, Decl(second.ts, 0, 0))
+
+    private brandBeta: void = undefined;
+>brandBeta : Symbol(BetaBase.brandBeta, Decl(second.ts, 0, 23))
+>undefined : Symbol(undefined)
+}
+export class BetaDog extends BetaBase {
+>BetaDog : Symbol(BetaDog, Decl(second.ts, 2, 1))
+>BetaBase : Symbol(BetaBase, Decl(second.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(BetaDog.bark, Decl(second.ts, 3, 39))
+}
+
+declare const betaDogs: BetaDog[];
+>betaDogs : Symbol(betaDogs, Decl(second.ts, 7, 13))
+>BetaDog : Symbol(BetaDog, Decl(second.ts, 2, 1))
+
+export const betaWide: BetaBase[] = betaDogs;
+>betaWide : Symbol(betaWide, Decl(second.ts, 8, 12))
+>BetaBase : Symbol(BetaBase, Decl(second.ts, 0, 0))
+>betaDogs : Symbol(betaDogs, Decl(second.ts, 7, 13))
+
+interface BetaKennel {
+>BetaKennel : Symbol(BetaKennel, Decl(second.ts, 8, 45))
+
+    pets: BetaBase[];
+>pets : Symbol(BetaKennel.pets, Decl(second.ts, 10, 22))
+>BetaBase : Symbol(BetaBase, Decl(second.ts, 0, 0))
+}
+interface BetaDogKennel extends BetaKennel {
+>BetaDogKennel : Symbol(BetaDogKennel, Decl(second.ts, 12, 1))
+>BetaKennel : Symbol(BetaKennel, Decl(second.ts, 8, 45))
+
+    pets: BetaDog[];
+>pets : Symbol(BetaDogKennel.pets, Decl(second.ts, 13, 44))
+>BetaDog : Symbol(BetaDog, Decl(second.ts, 2, 1))
+}
+

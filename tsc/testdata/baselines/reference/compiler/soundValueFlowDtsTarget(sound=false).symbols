@@ -1,0 +1,52 @@
+//// [tests/cases/compiler/soundValueFlowDtsTarget.ts] ////
+
+=== main.ts ===
+export class Animal {
+>Animal : Symbol(Animal, Decl(main.ts, 0, 0))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(main.ts, 0, 21))
+>undefined : Symbol(undefined)
+}
+export class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(main.ts, 2, 1))
+>Animal : Symbol(Animal, Decl(main.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(main.ts, 3, 33))
+}
+
+=== lib.d.ts ===
+import { Animal } from "./main";
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+
+export declare function libTake(animals: Animal[]): void;
+>libTake : Symbol(libTake, Decl(lib.d.ts, --, --))
+>animals : Symbol(animals, Decl(lib.d.ts, --, --))
+>Animal : Symbol(Animal, Decl(lib.d.ts, --, --))
+
+=== use.ts ===
+import { Animal, Dog } from "./main";
+>Animal : Symbol(Animal, Decl(use.ts, 0, 8))
+>Dog : Symbol(Dog, Decl(use.ts, 0, 16))
+
+import { libTake } from "./lib";
+>libTake : Symbol(libTake, Decl(use.ts, 1, 8))
+
+declare function ownTake(animals: Animal[]): void;
+>ownTake : Symbol(ownTake, Decl(use.ts, 1, 32))
+>animals : Symbol(animals, Decl(use.ts, 3, 25))
+>Animal : Symbol(Animal, Decl(use.ts, 0, 8))
+
+declare const dogs: Dog[];
+>dogs : Symbol(dogs, Decl(use.ts, 4, 13))
+>Dog : Symbol(Dog, Decl(use.ts, 0, 16))
+
+libTake(dogs);
+>libTake : Symbol(libTake, Decl(use.ts, 1, 8))
+>dogs : Symbol(dogs, Decl(use.ts, 4, 13))
+
+ownTake(dogs);
+>ownTake : Symbol(ownTake, Decl(use.ts, 1, 32))
+>dogs : Symbol(dogs, Decl(use.ts, 4, 13))
+

@@ -1,0 +1,51 @@
+//// [tests/cases/compiler/soundValueFlowDtsTarget.ts] ////
+
+=== main.ts ===
+export class Animal {
+>Animal : Animal
+
+    private brand: void = undefined;
+>brand : void
+>undefined : undefined
+}
+export class Dog extends Animal {
+>Dog : Dog
+>Animal : Animal
+
+    bark(): void {}
+>bark : () => void
+}
+
+=== lib.d.ts ===
+import { Animal } from "./main";
+>Animal : typeof Animal
+
+export declare function libTake(animals: Animal[]): void;
+>libTake : (animals: Animal[]) => void
+>animals : Animal[]
+
+=== use.ts ===
+import { Animal, Dog } from "./main";
+>Animal : typeof Animal
+>Dog : typeof Dog
+
+import { libTake } from "./lib";
+>libTake : (animals: Animal[]) => void
+
+declare function ownTake(animals: Animal[]): void;
+>ownTake : (animals: Animal[]) => void
+>animals : Animal[]
+
+declare const dogs: Dog[];
+>dogs : Dog[]
+
+libTake(dogs);
+>libTake(dogs) : void
+>libTake : (animals: Animal[]) => void
+>dogs : Dog[]
+
+ownTake(dogs);
+>ownTake(dogs) : void
+>ownTake : (animals: Animal[]) => void
+>dogs : Dog[]
+

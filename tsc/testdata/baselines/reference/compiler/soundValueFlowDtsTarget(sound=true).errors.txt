@@ -1,0 +1,27 @@
+use.ts(8,9): error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+
+
+==== main.ts (0 errors) ====
+    export class Animal {
+        private brand: void = undefined;
+    }
+    export class Dog extends Animal {
+        bark(): void {}
+    }
+    
+==== lib.d.ts (0 errors) ====
+    import { Animal } from "./main";
+    export declare function libTake(animals: Animal[]): void;
+    
+==== use.ts (1 errors) ====
+    import { Animal, Dog } from "./main";
+    import { libTake } from "./lib";
+    
+    declare function ownTake(animals: Animal[]): void;
+    declare const dogs: Dog[];
+    
+    libTake(dogs);
+    ownTake(dogs);
+            ~~~~
+!!! error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+    

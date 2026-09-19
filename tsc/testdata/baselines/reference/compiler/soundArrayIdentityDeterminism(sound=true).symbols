@@ -16,48 +16,51 @@ class Dog extends Animal {
 >bark : Symbol(Dog.bark, Decl(soundArrayIdentityDeterminism.ts, 3, 26))
 }
 
-// The same array question, asked first through a conditional type and first through a plain
-// assignment, must give the same answer: the rule is a property of the two types, not of the
-// node the checker happens to be checking.
+// A conditional type's `extends` clause is a classification question, not a value flow:
+// nothing is written anywhere, the program is only asking which branch applies. So it keeps
+// TypeScript's covariant answer, and `Dog[] extends Animal[]` is true. The assignment below
+// writes a value into a target this program declared, so it is checked by the sound rule and
+// rejected. The two answers differ on purpose: that is what selecting the relation per site
+// buys, and what reading the rule off whichever node the checker was on could not express.
 type Assignable<S, T> = S extends T ? "yes" : "no";
 >Assignable : Symbol(Assignable, Decl(soundArrayIdentityDeterminism.ts, 5, 1))
->S : Symbol(S, Decl(soundArrayIdentityDeterminism.ts, 10, 16))
->T : Symbol(T, Decl(soundArrayIdentityDeterminism.ts, 10, 18))
->S : Symbol(S, Decl(soundArrayIdentityDeterminism.ts, 10, 16))
->T : Symbol(T, Decl(soundArrayIdentityDeterminism.ts, 10, 18))
+>S : Symbol(S, Decl(soundArrayIdentityDeterminism.ts, 13, 16))
+>T : Symbol(T, Decl(soundArrayIdentityDeterminism.ts, 13, 18))
+>S : Symbol(S, Decl(soundArrayIdentityDeterminism.ts, 13, 16))
+>T : Symbol(T, Decl(soundArrayIdentityDeterminism.ts, 13, 18))
 
-const throughConditional: Assignable<Dog[], Animal[]> = "no";
->throughConditional : Symbol(throughConditional, Decl(soundArrayIdentityDeterminism.ts, 11, 5))
+const throughConditional: Assignable<Dog[], Animal[]> = "yes";
+>throughConditional : Symbol(throughConditional, Decl(soundArrayIdentityDeterminism.ts, 14, 5))
 >Assignable : Symbol(Assignable, Decl(soundArrayIdentityDeterminism.ts, 5, 1))
 >Dog : Symbol(Dog, Decl(soundArrayIdentityDeterminism.ts, 2, 1))
 >Animal : Symbol(Animal, Decl(soundArrayIdentityDeterminism.ts, 0, 0))
 
 declare const dogs: Dog[];
->dogs : Symbol(dogs, Decl(soundArrayIdentityDeterminism.ts, 12, 13))
+>dogs : Symbol(dogs, Decl(soundArrayIdentityDeterminism.ts, 15, 13))
 >Dog : Symbol(Dog, Decl(soundArrayIdentityDeterminism.ts, 2, 1))
 
 const throughAssignment: Animal[] = dogs;
->throughAssignment : Symbol(throughAssignment, Decl(soundArrayIdentityDeterminism.ts, 13, 5))
+>throughAssignment : Symbol(throughAssignment, Decl(soundArrayIdentityDeterminism.ts, 16, 5))
 >Animal : Symbol(Animal, Decl(soundArrayIdentityDeterminism.ts, 0, 0))
->dogs : Symbol(dogs, Decl(soundArrayIdentityDeterminism.ts, 12, 13))
+>dogs : Symbol(dogs, Decl(soundArrayIdentityDeterminism.ts, 15, 13))
 
-// A generic element inside a conditional type must not be decided before instantiation. The
+// A generic element inside a conditional type is still not decided before instantiation. The
 // permissive instantiation replaces T with the wildcard type, which is related to and from
-// every type; answering the element question by identity there would resolve the conditional
-// to its false branch for every T, including T = the element type itself.
+// every type, and answering the element question by identity there would resolve the
+// conditional to its false branch for every T, including T = the element type itself.
 type WrapsTo<T> = T[] extends Animal[] ? "yes" : "no";
->WrapsTo : Symbol(WrapsTo, Decl(soundArrayIdentityDeterminism.ts, 13, 41))
->T : Symbol(T, Decl(soundArrayIdentityDeterminism.ts, 19, 13))
->T : Symbol(T, Decl(soundArrayIdentityDeterminism.ts, 19, 13))
+>WrapsTo : Symbol(WrapsTo, Decl(soundArrayIdentityDeterminism.ts, 16, 41))
+>T : Symbol(T, Decl(soundArrayIdentityDeterminism.ts, 22, 13))
+>T : Symbol(T, Decl(soundArrayIdentityDeterminism.ts, 22, 13))
 >Animal : Symbol(Animal, Decl(soundArrayIdentityDeterminism.ts, 0, 0))
 
-const wrapsDog: WrapsTo<Dog> = "no";
->wrapsDog : Symbol(wrapsDog, Decl(soundArrayIdentityDeterminism.ts, 20, 5))
->WrapsTo : Symbol(WrapsTo, Decl(soundArrayIdentityDeterminism.ts, 13, 41))
+const wrapsDog: WrapsTo<Dog> = "yes";
+>wrapsDog : Symbol(wrapsDog, Decl(soundArrayIdentityDeterminism.ts, 23, 5))
+>WrapsTo : Symbol(WrapsTo, Decl(soundArrayIdentityDeterminism.ts, 16, 41))
 >Dog : Symbol(Dog, Decl(soundArrayIdentityDeterminism.ts, 2, 1))
 
 const wrapsAnimal: WrapsTo<Animal> = "yes";
->wrapsAnimal : Symbol(wrapsAnimal, Decl(soundArrayIdentityDeterminism.ts, 21, 5))
->WrapsTo : Symbol(WrapsTo, Decl(soundArrayIdentityDeterminism.ts, 13, 41))
+>wrapsAnimal : Symbol(wrapsAnimal, Decl(soundArrayIdentityDeterminism.ts, 24, 5))
+>WrapsTo : Symbol(WrapsTo, Decl(soundArrayIdentityDeterminism.ts, 16, 41))
 >Animal : Symbol(Animal, Decl(soundArrayIdentityDeterminism.ts, 0, 0))
 

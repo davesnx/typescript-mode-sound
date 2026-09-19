@@ -1,0 +1,83 @@
+//// [tests/cases/compiler/soundValueFlowSites.ts] ////
+
+=== soundValueFlowSites.ts ===
+// Every kind of value-flow site asks the sound relation, because each one writes a value
+// somewhere the program declared. The element types are declared here, in sound-compiled
+// source, so the array is a value this program can write through.
+
+class Animal {
+>Animal : Symbol(Animal, Decl(soundValueFlowSites.ts, 0, 0))
+
+    private brand: void = undefined;
+>brand : Symbol(Animal.brand, Decl(soundValueFlowSites.ts, 4, 14))
+>undefined : Symbol(undefined)
+}
+class Dog extends Animal {
+>Dog : Symbol(Dog, Decl(soundValueFlowSites.ts, 6, 1))
+>Animal : Symbol(Animal, Decl(soundValueFlowSites.ts, 0, 0))
+
+    bark(): void {}
+>bark : Symbol(Dog.bark, Decl(soundValueFlowSites.ts, 7, 26))
+}
+
+declare const dogs: Dog[];
+>dogs : Symbol(dogs, Decl(soundValueFlowSites.ts, 11, 13))
+>Dog : Symbol(Dog, Decl(soundValueFlowSites.ts, 6, 1))
+
+// assignment through a variable declaration
+const viaDeclaration: Animal[] = dogs;
+>viaDeclaration : Symbol(viaDeclaration, Decl(soundValueFlowSites.ts, 14, 5))
+>Animal : Symbol(Animal, Decl(soundValueFlowSites.ts, 0, 0))
+>dogs : Symbol(dogs, Decl(soundValueFlowSites.ts, 11, 13))
+
+// assignment through an expression
+declare let viaAssignment: Animal[];
+>viaAssignment : Symbol(viaAssignment, Decl(soundValueFlowSites.ts, 17, 11))
+>Animal : Symbol(Animal, Decl(soundValueFlowSites.ts, 0, 0))
+
+viaAssignment = dogs;
+>viaAssignment : Symbol(viaAssignment, Decl(soundValueFlowSites.ts, 17, 11))
+>dogs : Symbol(dogs, Decl(soundValueFlowSites.ts, 11, 13))
+
+// argument
+declare function take(animals: Animal[]): void;
+>take : Symbol(take, Decl(soundValueFlowSites.ts, 18, 21))
+>animals : Symbol(animals, Decl(soundValueFlowSites.ts, 21, 22))
+>Animal : Symbol(Animal, Decl(soundValueFlowSites.ts, 0, 0))
+
+take(dogs);
+>take : Symbol(take, Decl(soundValueFlowSites.ts, 18, 21))
+>dogs : Symbol(dogs, Decl(soundValueFlowSites.ts, 11, 13))
+
+// return
+function viaReturn(): Animal[] {
+>viaReturn : Symbol(viaReturn, Decl(soundValueFlowSites.ts, 22, 11))
+>Animal : Symbol(Animal, Decl(soundValueFlowSites.ts, 0, 0))
+
+    return dogs;
+>dogs : Symbol(dogs, Decl(soundValueFlowSites.ts, 11, 13))
+}
+
+// property initializer
+class Holder {
+>Holder : Symbol(Holder, Decl(soundValueFlowSites.ts, 27, 1))
+
+    pets: Animal[] = dogs;
+>pets : Symbol(Holder.pets, Decl(soundValueFlowSites.ts, 30, 14))
+>Animal : Symbol(Animal, Decl(soundValueFlowSites.ts, 0, 0))
+>dogs : Symbol(dogs, Decl(soundValueFlowSites.ts, 11, 13))
+}
+
+// element of an array literal being widened
+const viaElement: Animal[][] = [dogs];
+>viaElement : Symbol(viaElement, Decl(soundValueFlowSites.ts, 35, 5))
+>Animal : Symbol(Animal, Decl(soundValueFlowSites.ts, 0, 0))
+>dogs : Symbol(dogs, Decl(soundValueFlowSites.ts, 11, 13))
+
+// default parameter
+function viaDefault(animals: Animal[] = dogs): void {}
+>viaDefault : Symbol(viaDefault, Decl(soundValueFlowSites.ts, 35, 38))
+>animals : Symbol(animals, Decl(soundValueFlowSites.ts, 38, 20))
+>Animal : Symbol(Animal, Decl(soundValueFlowSites.ts, 0, 0))
+>dogs : Symbol(dogs, Decl(soundValueFlowSites.ts, 11, 13))
+

@@ -1,0 +1,55 @@
+first.ts(19,14): error TS2322: Type 'AlphaDog[]' is not assignable to type 'AlphaBase[]'.
+second.ts(9,14): error TS2322: Type 'BetaDog[]' is not assignable to type 'BetaBase[]'.
+
+
+==== shapes.d.ts (0 errors) ====
+    export declare class Cage {
+        private brandCage: void;
+    }
+    export declare class DogCage extends Cage {
+        bark(): void;
+    }
+    
+==== first.ts (1 errors) ====
+    import { Cage, DogCage } from "./shapes";
+    
+    export class AlphaBase {
+        private brandAlpha: void = undefined;
+    }
+    export class AlphaDog extends AlphaBase {
+        bark(): void {}
+    }
+    
+    // a declaration-conformance site: not a value flow, so it keeps the ordinary rule
+    interface AlphaKennel {
+        pets: AlphaBase[];
+    }
+    interface AlphaDogKennel extends AlphaKennel {
+        pets: AlphaDog[];
+    }
+    
+    declare const alphaDogs: AlphaDog[];
+    export const alphaWide: AlphaBase[] = alphaDogs;
+                 ~~~~~~~~~
+!!! error TS2322: Type 'AlphaDog[]' is not assignable to type 'AlphaBase[]'.
+    
+==== second.ts (1 errors) ====
+    export class BetaBase {
+        private brandBeta: void = undefined;
+    }
+    export class BetaDog extends BetaBase {
+        bark(): void {}
+    }
+    
+    declare const betaDogs: BetaDog[];
+    export const betaWide: BetaBase[] = betaDogs;
+                 ~~~~~~~~
+!!! error TS2322: Type 'BetaDog[]' is not assignable to type 'BetaBase[]'.
+    
+    interface BetaKennel {
+        pets: BetaBase[];
+    }
+    interface BetaDogKennel extends BetaKennel {
+        pets: BetaDog[];
+    }
+    

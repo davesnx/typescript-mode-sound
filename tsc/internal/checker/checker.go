@@ -837,6 +837,8 @@ type Checker struct {
 	assignableRelation                          *Relation
 	comparableRelation                          *Relation
 	identityRelation                            *Relation
+	soundValueFlowRelation                      *Relation
+	soundReachCache                             map[*Type]bool
 	enumRelation                                map[EnumRelationKey]RelationComparisonResult
 	getGlobalESSymbolType                       func() *Type
 	getGlobalBigIntType                         func() *Type
@@ -1091,6 +1093,7 @@ func NewChecker(program Program, tracer *Tracer) (*Checker, *sync.Mutex) {
 	c.assignableRelation = &Relation{}
 	c.comparableRelation = &Relation{}
 	c.identityRelation = &Relation{}
+	c.soundValueFlowRelation = &Relation{}
 	c.enumRelation = make(map[EnumRelationKey]RelationComparisonResult)
 	c.moduleImportAttributesTypes = make(map[*ast.Symbol]*Type)
 	c.getGlobalESSymbolType = c.getGlobalTypeResolver("Symbol", 0 /*arity*/, false /*reportErrors*/)
@@ -4115,7 +4118,7 @@ func (c *Checker) checkForOfStatement(node *ast.Node) {
 			// because we accessed properties from anyType, or it may have led to an error inside
 			// getElementTypeOfIterable.
 			if iteratedType != nil {
-				c.checkTypeAssignableToAndOptionallyElaborate(iteratedType, leftType, varExpr, data.Expression, nil, nil)
+				c.checkTypeAssignableToElabVFRel(iteratedType, leftType, varExpr, data.Expression, nil, c.vfRelationForWriteTarget(varExpr))
 			}
 		}
 	}
@@ -4161,7 +4164,7 @@ func (c *Checker) checkReturnStatement(node *ast.Node) {
 				c.error(node, diagnostics.Setters_cannot_return_a_value)
 			}
 		} else if ast.IsConstructorDeclaration(container) {
-			if exprNode != nil && !c.checkTypeAssignableToAndOptionallyElaborate(exprType, returnType, node, exprNode, nil, nil) {
+			if exprNode != nil && !c.checkTypeAssignableToElabVF(exprType, returnType, node, exprNode, nil, container) {
 				c.error(node, diagnostics.Return_type_of_constructor_signature_must_be_assignable_to_the_instance_type_of_the_class)
 			}
 		} else if c.getReturnTypeFromAnnotation(container) != nil {
@@ -4198,7 +4201,7 @@ func (c *Checker) checkReturnExpression(container *ast.Node, unwrappedReturnType
 		effectiveExpr = c.getEffectiveCheckNode(expr)
 	}
 	errorNode := core.IfElse(inReturnStatement && !inConditionalExpression, node, effectiveExpr)
-	c.checkTypeAssignableToAndOptionallyElaborate(unwrappedExprType, unwrappedReturnType, errorNode, effectiveExpr, nil, nil)
+	c.checkTypeAssignableToElabVF(unwrappedExprType, unwrappedReturnType, errorNode, effectiveExpr, nil, container)
 }
 
 func (c *Checker) checkWithStatement(node *ast.Node) {
@@ -5851,7 +5854,7 @@ func (c *Checker) checkExportAssignment(node *ast.Node) {
 	c.checkExternalModuleExports(container)
 	if typeNode := node.Type(); typeNode != nil && node.Kind == ast.KindExportAssignment {
 		t := c.getTypeFromTypeNode(typeNode)
-		c.checkTypeAssignableToAndOptionallyElaborate(exprType, t, node.Expression(), node.Expression(), nil /*headMessage*/, nil)
+		c.checkTypeAssignableToElabVF(exprType, t, node.Expression(), node.Expression(), nil /*headMessage*/, node)
 	}
 	if (node.Flags&ast.NodeFlagsAmbient != 0) && !ast.IsEntityNameExpression(node.Expression()) {
 		c.grammarErrorOnNode(node.Expression(), diagnostics.The_expression_of_an_export_assignment_must_be_an_identifier_or_qualified_name_in_an_ambient_context)
@@ -6062,7 +6065,7 @@ func (c *Checker) checkVariableLikeDeclaration(node *ast.Node) {
 				if c.strictNullChecks && needCheckWidenedType {
 					c.checkNonNullNonVoidType(initializerType, node)
 				} else {
-					c.checkTypeAssignableToAndOptionallyElaborate(initializerType, c.getWidenedTypeForVariableLikeDeclaration(node, false), node, initializer, nil, nil)
+					c.checkTypeAssignableToElabVF(initializerType, c.getWidenedTypeForVariableLikeDeclaration(node, false), node, initializer, nil, node)
 				}
 			}
 			// check the binding pattern with empty elements
@@ -6091,7 +6094,7 @@ func (c *Checker) checkVariableLikeDeclaration(node *ast.Node) {
 		// Don't validate for-in initializer as it is already an error
 		if initializer != nil && !ast.IsForInStatement(node.Parent.Parent) {
 			initializerType := c.checkExpressionCached(initializer)
-			c.checkTypeAssignableToAndOptionallyElaborate(initializerType, t, node, initializer, nil /*headMessage*/, nil)
+			c.checkTypeAssignableToElabVF(initializerType, t, node, initializer, nil /*headMessage*/, node)
 			blockScopeKind := c.getCombinedNodeFlagsCached(node) & ast.NodeFlagsBlockScoped
 			if blockScopeKind == ast.NodeFlagsAwaitUsing {
 				globalAsyncDisposableType := c.getGlobalAsyncDisposableType()
@@ -6125,7 +6128,7 @@ func (c *Checker) checkVariableLikeDeclaration(node *ast.Node) {
 			c.errorNextVariableOrPropertyDeclarationMustHaveSameType(symbol.ValueDeclaration, t, node, declarationType)
 		}
 		if initializer != nil {
-			c.checkTypeAssignableToAndOptionallyElaborate(c.checkExpressionCached(initializer), declarationType, node, initializer, nil /*headMessage*/, nil)
+			c.checkTypeAssignableToElabVF(c.checkExpressionCached(initializer), declarationType, node, initializer, nil /*headMessage*/, node)
 		}
 		if symbol.ValueDeclaration != nil && !c.areDeclarationFlagsIdentical(node, symbol.ValueDeclaration) {
 			c.error(name, diagnostics.All_declarations_of_0_must_have_identical_modifiers, scanner.DeclarationNameToString(name))
@@ -6284,7 +6287,7 @@ func (c *Checker) checkDecorator(node *ast.Node) {
 	default:
 		panic("Unhandled case in checkDecorator")
 	}
-	c.checkTypeAssignableTo(returnType, expectedReturnType, node.Expression(), headMessage)
+	c.checkTypeAssignableToVF(returnType, expectedReturnType, node.Expression(), headMessage, node.Parent)
 }
 
 func (c *Checker) checkIteratedTypeOrElementType(use IterationUse, inputType *Type, sentType *Type, errorNode *ast.Node) *Type {
@@ -9140,6 +9143,7 @@ func (c *Checker) resolveCall(node *ast.Node, signatures []*Signature, candidate
 	}
 	c.callResolutionStack = c.callResolutionStack[:len(c.callResolutionStack)-1]
 	if result != nil {
+		c.soundRecheckCall(s.node, s.args, result)
 		return result
 	}
 	result = c.getCandidateForOverloadFailure(s.node, s.candidates, s.args, candidatesOutArray != nil, checkMode)
@@ -11215,7 +11219,7 @@ func (c *Checker) checkYieldExpression(node *ast.Node) *Type {
 	signatureNextType := core.OrElse(iterationTypes.nextType, c.anyType)
 	yieldedType := c.getYieldedTypeOfYieldExpression(node, yieldExpressionType, signatureNextType, isAsync)
 	if returnType != nil && yieldedType != nil {
-		c.checkTypeAssignableToAndOptionallyElaborate(yieldedType, signatureYieldType, core.OrElse(node.Expression(), node), node.Expression(), nil, nil)
+		c.checkTypeAssignableToElabVF(yieldedType, signatureYieldType, core.OrElse(node.Expression(), node), node.Expression(), nil, fn)
 	}
 	if node.AsYieldExpression().AsteriskToken != nil {
 		use := core.IfElse(isAsync, IterationUseAsyncYieldStar, IterationUseYieldStar)
@@ -12946,7 +12950,7 @@ func (c *Checker) checkReferenceAssignment(target *ast.Node, sourceType *Type, c
 		diagnostics.The_target_of_an_object_rest_assignment_may_not_be_an_optional_property_access,
 		diagnostics.The_left_hand_side_of_an_assignment_expression_may_not_be_an_optional_property_access)
 	if c.checkReferenceExpression(target, message, optionalMessage) {
-		c.checkTypeAssignableToAndOptionallyElaborate(sourceType, targetType, target, target, nil, nil)
+		c.checkTypeAssignableToElabVFRel(sourceType, targetType, target, target, nil, c.vfRelationForWriteTarget(target))
 	}
 	return sourceType
 }
@@ -13038,7 +13042,7 @@ func (c *Checker) checkAssignmentOperator(left *ast.Node, operator ast.Kind, rig
 				}
 			}
 			// to avoid cascading errors check assignability only if 'isReference' check succeeded and no errors were reported
-			c.checkTypeAssignableToAndOptionallyElaborate(rightType, leftType, left, right, headMessage, nil)
+			c.checkTypeAssignableToElabVFRel(rightType, leftType, left, right, headMessage, c.vfRelationForWriteTarget(left))
 		}
 	}
 }
@@ -14019,7 +14023,7 @@ func (c *Checker) checkPropertyAssignment(node *ast.Node, checkMode CheckMode) *
 	initializerType := c.checkExpressionForMutableLocation(node.Initializer(), checkMode)
 	if node.Type() != nil {
 		t := c.getTypeFromTypeNode(node.Type())
-		c.checkTypeAssignableToAndOptionallyElaborate(initializerType, t, node, node.Initializer(), nil /*headMessage*/, nil)
+		c.checkTypeAssignableToElabVF(initializerType, t, node, node.Initializer(), nil /*headMessage*/, node)
 		return t
 	}
 	return initializerType
@@ -14036,7 +14040,7 @@ func (c *Checker) checkShorthandPropertyAssignment(node *ast.Node, inDestructuri
 	expressionType := c.checkExpressionForMutableLocation(expr, checkMode)
 	if node.Type() != nil {
 		t := c.getTypeFromTypeNode(node.Type())
-		c.checkTypeAssignableToAndOptionallyElaborate(expressionType, t, node, expr, nil /*headMessage*/, nil)
+		c.checkTypeAssignableToElabVF(expressionType, t, node, expr, nil /*headMessage*/, node)
 		return t
 	}
 	return expressionType

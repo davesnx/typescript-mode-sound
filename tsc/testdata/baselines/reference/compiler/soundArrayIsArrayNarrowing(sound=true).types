@@ -38,15 +38,15 @@ function joinOrSelf(x: string | string[]): string {
 
         return x.join(",");
 >x.join(",") : string
->x.join : ((separator?: string) => string) | (((separator?: string) => string) & ((separator?: string) => string))
->x : (string | string[]) & any[]
->join : ((separator?: string) => string) | (((separator?: string) => string) & ((separator?: string) => string))
+>x.join : (separator?: string) => string
+>x : string[]
+>join : (separator?: string) => string
 >"," : ","
     }
     return String(x);
 >String(x) : string
 >String : StringConstructor
->x : string | string[]
+>x : string
 }
 
 declare const maybeReadonly: readonly string[] | string;

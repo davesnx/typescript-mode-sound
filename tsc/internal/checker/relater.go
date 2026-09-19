@@ -257,7 +257,7 @@ func (c *Checker) isSimpleTypeRelatedTo(source *Type, target *Type, relation *Re
 	if s&TypeFlagsObject != 0 && t&TypeFlagsNonPrimitive != 0 && !(relation == c.strictSubtypeRelation && c.IsEmptyAnonymousObjectType(source) && source.objectFlags&ObjectFlagsFreshLiteral == 0) {
 		return true
 	}
-	if relation == c.assignableRelation || relation == c.comparableRelation {
+	if c.isAssignableKind(relation) || relation == c.comparableRelation {
 		if s&TypeFlagsAny != 0 {
 			return true
 		}
@@ -1322,14 +1322,17 @@ func (c *Checker) typeCouldHaveTopLevelSingletonTypes(t *Type) bool {
 }
 
 func (c *Checker) getVariances(t *Type) []VarianceFlags {
+	// Inference, declaration-site variance and every other classification question is not a
+	// value-flow site, so the sound tuple table never applies to them.
+	return c.getVariancesEx(t, false)
+}
+
+func (c *Checker) getVariancesEx(t *Type, vfApply bool) []VarianceFlags {
 	// Arrays and tuples are known to be covariant, no need to spend time computing this.
 	if t == c.globalArrayType || t == c.globalReadonlyArrayType || t.objectFlags&ObjectFlagsTuple != 0 {
-		// Gated on the declaration presently being checked (c.currentNode, held for the
-		// whole of a statement check, e.g. checkInterfaceDeclaration's heritage-clause
-		// assignability check), not on the tuple's own declaration: this is what lets a
-		// sound-compiled program's own tuple values stay invariant while the bundled lib's
-		// internal declaration conformance keeps comparing itself the way it always has (§A).
-		if c.soundGateApplies(c.currentNode) && c.isSoundInvariantTupleTarget(t) {
+		// Gated on the relation the caller chose, so the answer is a property of the question
+		// asked and not of which node the checker happens to be on.
+		if vfApply && c.isSoundInvariantTupleTarget(t) {
 			return c.getSoundInvariantTupleVariances(t)
 		}
 		return c.arrayVariances
@@ -2819,7 +2822,7 @@ func (r *Relater) hasExcessProperties(source *Type, target *Type, reportErrors b
 		return false
 	}
 	isComparingJsxAttributes := source.objectFlags&ObjectFlagsJsxAttributes != 0
-	if (r.relation == r.c.assignableRelation || r.relation == r.c.comparableRelation) && (r.c.isTypeSubsetOf(r.c.globalObjectType, target) || (!isComparingJsxAttributes && r.c.isEmptyObjectType(target))) {
+	if (r.c.isAssignableKind(r.relation) || r.relation == r.c.comparableRelation) && (r.c.isTypeSubsetOf(r.c.globalObjectType, target) || (!isComparingJsxAttributes && r.c.isEmptyObjectType(target))) {
 		return false
 	}
 	reducedTarget := target
@@ -3612,7 +3615,7 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 		}
 		// A type S is related to a type T[K] if S is related to C, where C is the base
 		// constraint of T[K] for writing.
-		if r.relation == r.c.assignableRelation || r.relation == r.c.comparableRelation {
+		if r.c.isAssignableKind(r.relation) || r.relation == r.c.comparableRelation {
 			objectType := target.AsIndexedAccessType().objectType
 			indexType := target.AsIndexedAccessType().indexType
 			baseObjectType := r.c.getBaseConstraintOrType(objectType)
@@ -3986,8 +3989,8 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 			// perf-arrid §7). A freshly built array literal (e.g. `["a"]` in
 			// `const xs: (string|number)[] = ["a"]`) is exempt: nothing else aliases it yet, so
 			// there is no other live binding for the rule to protect.
-			if r.c.sound && source.Target() == r.c.globalArrayType &&
-				source.objectFlags&ObjectFlagsArrayLiteral == 0 && r.c.soundGateApplies(r.c.currentNode) {
+			if source.Target() == r.c.globalArrayType &&
+				source.objectFlags&ObjectFlagsArrayLiteral == 0 && r.soundVFGate() {
 				if identical, decided := r.soundArrayElementsIdentical(source, target); decided {
 					if identical != TernaryFalse {
 						return TernaryTrue
@@ -4001,7 +4004,7 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 			// We have type references to the same generic type, and the type references are not marker
 			// type references (which are intended by be compared structurally). Obtain the variance
 			// information for the type parameters and relate the type arguments accordingly.
-			variances := r.c.getVariances(source.Target())
+			variances := r.c.getVariancesEx(source.Target(), r.soundVFGate() && r.c.soundRefElemsReachable(source, target))
 			// We return Ternary.Maybe for a recursive invocation of getVariances (signaled by emptyArray). This
 			// effectively means we measure variance only from type parameter occurrences that aren't nested in
 			// recursive instantiations of the generic type.
@@ -4013,6 +4016,15 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 				return varianceResult
 			}
 		case r.c.isArrayType(target) && (r.c.isReadonlyArrayType(target) && everyType(source, r.c.isArrayOrTupleType) || everyType(source, isMutableTupleType)):
+			if r.soundVFGate() && r.relation != r.c.identityRelation && !r.c.isReadonlyArrayType(target) &&
+				everyType(source, isMutableTupleType) && source.objectFlags&ObjectFlagsArrayLiteral == 0 {
+				// A tuple has a fixed length. A mutable Array target can push or pop through
+				// the same reference and leave the tuple's own slots unpopulated, so the tuple
+				// is not a value that can stand in for the array. A readonly array target
+				// keeps the covariant answer, and a fresh tuple literal keeps the freshness
+				// exemption.
+				return TernaryFalse
+			}
 			if r.relation != r.c.identityRelation {
 				return r.isRelatedTo(r.c.getIndexTypeOfTypeEx(source, r.c.numberType, r.c.anyType), r.c.getIndexTypeOfTypeEx(target, r.c.numberType, r.c.anyType), RecursionFlagsBoth, reportErrors)
 			}
@@ -4126,6 +4138,11 @@ func (r *Relater) soundArrayElementsIdentical(source *Type, target *Type) (Terna
 	sourceElement, targetElement := sourceArgs[0], targetArgs[0]
 	if sourceElement == targetElement {
 		return TernaryTrue, true
+	}
+	// Neither element type is reachable from sound-compiled source, so this array is a
+	// trust-boundary value and keeps the ordinary covariant rule.
+	if !r.c.soundArrElemsReachable(sourceElement, targetElement) {
+		return TernaryFalse, false
 	}
 	// The wildcard stands for every instantiation at once and is related to and from all types
 	// (see isSimpleTypeRelatedTo). It is identical to none of them, so answering here would

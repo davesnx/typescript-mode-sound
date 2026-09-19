@@ -1,0 +1,64 @@
+soundValueFlowSites.ts(15,7): error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
+soundValueFlowSites.ts(19,1): error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
+soundValueFlowSites.ts(23,6): error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+soundValueFlowSites.ts(27,5): error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
+soundValueFlowSites.ts(32,5): error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
+soundValueFlowSites.ts(36,33): error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
+soundValueFlowSites.ts(39,21): error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
+
+
+==== soundValueFlowSites.ts (7 errors) ====
+    // Every kind of value-flow site asks the sound relation, because each one writes a value
+    // somewhere the program declared. The element types are declared here, in sound-compiled
+    // source, so the array is a value this program can write through.
+    
+    class Animal {
+        private brand: void = undefined;
+    }
+    class Dog extends Animal {
+        bark(): void {}
+    }
+    
+    declare const dogs: Dog[];
+    
+    // assignment through a variable declaration
+    const viaDeclaration: Animal[] = dogs;
+          ~~~~~~~~~~~~~~
+!!! error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
+    
+    // assignment through an expression
+    declare let viaAssignment: Animal[];
+    viaAssignment = dogs;
+    ~~~~~~~~~~~~~
+!!! error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
+    
+    // argument
+    declare function take(animals: Animal[]): void;
+    take(dogs);
+         ~~~~
+!!! error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+    
+    // return
+    function viaReturn(): Animal[] {
+        return dogs;
+        ~~~~~~
+!!! error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
+    }
+    
+    // property initializer
+    class Holder {
+        pets: Animal[] = dogs;
+        ~~~~
+!!! error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
+    }
+    
+    // element of an array literal being widened
+    const viaElement: Animal[][] = [dogs];
+                                    ~~~~
+!!! error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
+    
+    // default parameter
+    function viaDefault(animals: Animal[] = dogs): void {}
+                        ~~~~~~~~~~~~~~~~~~~~~~~~
+!!! error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
+    
