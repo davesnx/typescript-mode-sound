@@ -64,14 +64,6 @@ We reproduced these failures in Node.js. The compiler didn't report them in our 
 - **[Hono 4.13.8](https://github.com/honojs/hono/blob/098e11912ab244c5c33931de007f04dc8e3c2929/src/jsx/dom/server.ts#L29-L34).** `renderToString` throws when a component returns a Promise. If the component rejects, the caller never gets that Promise to handle the failure.
 - **Hono streaming.** Both [`stream`](https://github.com/honojs/hono/blob/098e11912ab244c5c33931de007f04dc8e3c2929/src/helper/streaming/stream.ts#L26-L44) and [`streamSSE`](https://github.com/honojs/hono/blob/098e11912ab244c5c33931de007f04dc8e3c2929/src/helper/streaming/sse.ts#L49-L100) call `onError` when the producer fails. If `onError` itself rejects, the response can still return HTTP 200 while Node reports an unhandled rejection.
 
-## In development
-
-The build in [Try it](#try-it) doesn't include these changes yet:
-
-- **Switches.** Report duplicate cases and missing cases. For example, adding `"done"` to `"idle" | "running"` would flag a switch that handles only `"idle"` and `"running"` and has no `default`.
-- **Nested tags.** Use a check on `result.meta.status` to narrow the type of `result`.
-- **Type guards.** Infer which items `results.filter(isSuccess)` keeps when `isSuccess` uses separate `return` statements for success and failure.
-
 ## Report an issue
 
 GitHub Issues is currently disabled for this fork. Once it's enabled, please [open an issue here](https://github.com/davesnx/typescript-mode-sound/issues) for missed errors, safe code that `--sound` rejects, or compiler crashes.
@@ -80,7 +72,9 @@ Include a small example, your `tsconfig.json`, the fork's commit (`git rev-parse
 
 ## What `--sound` checks
 
-Try one example at a time. Save it as `example.ts` in the repository root and run `./built/local/tsc --sound --noEmit example.ts`. You should get one error. The comment shows its code and location.
+Try one example at a time. Save it as `example.ts` in the repository root and run `./built/local/tsc --sound --noEmit example.ts`. A `// TS…` comment marks the one error to expect. `// OK` means the example passes.
+
+The last four examples require [941edbb6a1](https://github.com/davesnx/typescript-mode-sound/commit/941edbb6a17e0cffc5d392f8b52f9d4e624505b1) or later.
 
 ### Writable properties
 
@@ -338,6 +332,67 @@ loadPort().catch(() => { throw "fallback failed"; }); // TS100079
 **Why:** `.catch()` returns a new Promise. Throwing inside the handler rejects that Promise with `"fallback failed"`. No one handles the new rejection.
 
 **Fix:** Return a value from the handler, as in `loadPort().catch(() => 8080)`, or handle the new rejection.
+
+### Missing switch cases
+
+```ts
+function logState(state: "on" | "off") {
+  switch (state) { // TS100083
+    case "on": console.log("Enabled"); break;
+  }
+}
+```
+
+**Why:** `state` can be `"off"`. When it is, the switch does nothing.
+
+**Fix:** Add `case "off": console.log("Disabled"); break;`. A `default` also covers any remaining values.
+
+### Duplicate switch cases
+
+```ts
+function label(n: number) {
+  switch (n) {
+    case 1: return "one";
+    case 1: return "two"; // TS100084
+    default: return "other";
+  }
+}
+```
+
+**Why:** Both cases test for `1`. The first returns immediately, so the second never runs. Passing `2` gives you `"other"`.
+
+**Fix:** Change the second `case 1` to `case 2`.
+
+### Narrowing on a nested tag
+
+```ts
+type Result =
+  | { meta: { status: "ok" }; value: number }
+  | { meta: { status: "error" }; value: string };
+
+function format(result: Result) {
+  if (result.meta.status === "ok") return result.value.toFixed(); // OK
+  return result.value.toUpperCase();
+}
+```
+
+**Why:** Only the first kind of result has `status: "ok"`. Checking `result.meta.status` tells the compiler that `result.value` is a number there. After the first `return`, only the string case remains.
+
+**Try:** Replace `toFixed()` with `toUpperCase()`. The compiler tells you that a number has no `toUpperCase()` method.
+
+### Type guards with multiple returns
+
+```ts
+function isString(value: string | number) {
+  if (typeof value === "number") return false;
+  return true;
+}
+const words: string[] = [1, "two"].filter(isString); // OK
+```
+
+**Why:** `isString` returns `false` for every number and `true` for every string. The compiler infers a type guard from both returns. It knows `filter` keeps only strings.
+
+**Try:** Change `return true` to `return value.length > 0`. Now `false` can also mean an empty string. The compiler can no longer infer the same type guard.
 
 ---
 
