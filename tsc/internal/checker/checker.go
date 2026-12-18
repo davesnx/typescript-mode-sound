@@ -4261,6 +4261,23 @@ func (c *Checker) checkSwitchStatement(node *ast.Node) {
 	if caseBlock.Locals() != nil {
 		c.registerForUnusedIdentifiersCheck(caseBlock)
 	}
+	if c.soundGateApplies(node) && !c.vfSiteIsInferredTier(node) {
+		seen := make(map[*Type]bool)
+		for i, t := range c.getSwitchClauseTypes(node) {
+			if isUnitType(t) {
+				key := c.switchCaseValue(t)
+				if seen[key] {
+					c.error(caseBlock.AsCaseBlock().Clauses.Nodes[i].Expression(), diagnostics.Sound_mode_Colon_duplicate_switch_case_for_0, c.typeToString(t, node))
+				}
+				seen[key] = true
+			}
+		}
+		if firstDefaultClause == nil {
+			if missing := c.soundSwitchRemainder(node); missing != nil && missing.flags&TypeFlagsNever == 0 {
+				c.error(node.Expression(), diagnostics.Sound_mode_Colon_non_exhaustive_switch_Missing_cases_Colon_0, c.typeToString(missing, node))
+			}
+		}
+	}
 }
 
 func (c *Checker) checkLabeledStatement(node *ast.Node) {
@@ -21231,16 +21248,25 @@ func (c *Checker) getTypePredicateFromBody(fn *ast.Node) *TypePredicate {
 	if functionFlags != ast.FunctionFlagsNormal {
 		return nil
 	}
-	// Only attempt to infer a type predicate if there's exactly one return.
 	var singleReturn *ast.Node
 	body := fn.Body()
 	if body != nil && !ast.IsBlock(body) {
 		// arrow function
 		singleReturn = body
 	} else {
+		var returns []*ast.Node
 		bailedEarly := ast.ForEachReturnStatement(body, func(returnStatement *ast.Node) bool {
-			if singleReturn != nil || returnStatement.Expression() == nil {
+			if returnStatement.Expression() == nil {
 				return true
+			}
+			if singleReturn != nil {
+				if !c.soundGateApplies(fn) || c.vfSiteIsInferredTier(fn) {
+					return true
+				}
+				if returns == nil {
+					returns = append(returns, singleReturn.Parent)
+				}
+				returns = append(returns, returnStatement)
 			}
 			singleReturn = returnStatement.Expression()
 			return false
@@ -21248,8 +21274,62 @@ func (c *Checker) getTypePredicateFromBody(fn *ast.Node) *TypePredicate {
 		if bailedEarly || singleReturn == nil || c.functionHasImplicitReturn(fn) {
 			return nil
 		}
+		if returns != nil {
+			return c.inferPredicateFromReturns(fn, returns)
+		}
 	}
 	return c.checkIfExpressionRefinesAnyParameter(fn, singleReturn)
+}
+
+func (c *Checker) inferPredicateFromReturns(fn *ast.Node, returns []*ast.Node) *TypePredicate {
+	var positive, negative []*ast.FlowNode
+	for _, statement := range returns {
+		expr := ast.SkipParentheses(statement.Expression())
+		if c.checkExpressionCached(expr).flags&TypeFlagsBooleanLike == 0 {
+			return nil
+		}
+		flow := getFlowNodeOfNode(statement)
+		if statement.Flags&ast.NodeFlagsUnreachable != 0 || flow != nil && !c.isReachableFlowNode(flow) {
+			continue
+		}
+		if flow == nil {
+			return nil
+		}
+		switch expr.Kind {
+		case ast.KindTrueKeyword:
+			positive = append(positive, flow)
+		case ast.KindFalseKeyword:
+			negative = append(negative, flow)
+		default:
+			positive = append(positive, &ast.FlowNode{Flags: ast.FlowFlagsTrueCondition, Node: expr, Antecedent: flow})
+			negative = append(negative, &ast.FlowNode{Flags: ast.FlowFlagsFalseCondition, Node: expr, Antecedent: flow})
+		}
+	}
+	if len(positive) == 0 || len(negative) == 0 {
+		return nil
+	}
+	for i, param := range fn.Parameters() {
+		if !ast.IsIdentifier(param.Name()) || param.Initializer() != nil || isRestParameter(param) || c.isSymbolAssigned(param.Symbol()) {
+			continue
+		}
+		declared := c.getTypeOfSymbol(param.Symbol())
+		if declared.flags&(TypeFlagsBoolean|TypeFlagsAny) != 0 {
+			continue
+		}
+		candidate := c.getUnionType(core.Map(positive, func(flow *ast.FlowNode) *Type {
+			return c.getFlowTypeOfReferenceEx(param.Name(), declared, declared, fn, flow)
+		}))
+		if candidate.flags&(TypeFlagsNever|TypeFlagsAny) != 0 || c.isTypeIdenticalTo(candidate, declared) || !c.isTypeAssignableTo(candidate, declared) {
+			continue
+		}
+		if core.Every(negative, func(flow *ast.FlowNode) bool {
+			remainder := c.getFlowTypeOfReferenceEx(param.Name(), declared, candidate, fn, flow)
+			return c.getReducedType(remainder).flags&TypeFlagsNever != 0
+		}) {
+			return c.newTypePredicate(TypePredicateKindIdentifier, param.Name().Text(), int32(i), candidate)
+		}
+	}
+	return nil
 }
 
 func (c *Checker) checkIfExpressionRefinesAnyParameter(fn *ast.Node, expr *ast.Node) *TypePredicate {
@@ -21259,6 +21339,9 @@ func (c *Checker) checkIfExpressionRefinesAnyParameter(fn *ast.Node, expr *ast.N
 		return nil
 	}
 	for i, param := range fn.Parameters() {
+		if param.Initializer() != nil && c.soundGateApplies(fn) && !c.vfSiteIsInferredTier(fn) {
+			continue
+		}
 		initType := c.getTypeOfSymbol(param.Symbol())
 		if initType == nil || initType.flags&TypeFlagsBoolean != 0 || !ast.IsIdentifier(param.Name()) || c.isSymbolAssigned(param.Symbol()) || isRestParameter(param) {
 			// Refining "x: boolean" to "x is true" or "x is false" isn't useful.

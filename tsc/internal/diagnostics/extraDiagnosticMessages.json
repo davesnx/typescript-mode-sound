@@ -394,5 +394,13 @@
     "Sound mode: thrown type '{0}' is not assignable to '{1}'.": {
         "category": "Error",
         "code": 100082
+    },
+    "Sound mode: non-exhaustive switch. Missing cases: {0}.": {
+        "category": "Error",
+        "code": 100083
+    },
+    "Sound mode: duplicate switch case for {0}.": {
+        "category": "Error",
+        "code": 100084
     }
 }
