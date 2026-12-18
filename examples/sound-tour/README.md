@@ -91,4 +91,4 @@ chain. It does not replace the reported code.
 The [project README](../../README.md) also covers
 [narrowing after a function call](../../README.md#narrowing-after-a-function-call),
 [typed errors and Promise rejections](../../README.md#typed-errors-and-promise-rejections),
-and [other checks](../../README.md#other-checks) outside this tour.
+and [other checks](../../README.md#what---sound-checks) outside this tour.
