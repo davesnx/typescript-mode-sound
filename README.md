@@ -56,22 +56,6 @@ You can also set `"sound": true` under `compilerOptions` if you use this fork's 
 
 `--sound` enables all `strict` checks. It can still miss errors. For example, a dependency's declarations can hide a mutation or a callback that runs immediately. In the tour, `registry.admit(dogs)` passes because [`vendor.d.ts`](examples/sound-tour/vendor.d.ts) declares `admit`. The compiler uses TypeScript's usual argument checks for that call.
 
-## What it flagged in real projects
-
-Each example passed with `--sound false` and failed with `--sound`. These diagnostics point to assumptions worth reviewing. They don't establish that the projects have runtime bugs.
-
-- [Zod 3.23.8](https://github.com/colinhacks/zod/blob/ca42965df46b2f7e2747db29c40a26bcb32a51d5/src/types.ts#L5301) exports `NEVER` as `INVALID as never`. The assertion gives a real object the type `never` (`TS100071`).
-- In [Hono 4.13.8](https://github.com/honojs/hono/blob/098e11912ab244c5c33931de007f04dc8e3c2929/src/adapter/aws-lambda/handler.ts#L629-L641), `getProcessor` selects a processor based on the incoming Lambda event. Its return type says the processor can handle *any* Lambda event, even when the selected processor only accepts load balancer events (`TS2322`).
-- The [Redux Essentials example app](https://github.com/reduxjs/redux-essentials-example-app/blob/ec4657debf4e516a88bb91839fcc894d735a5a2e/src/api/client.ts#L44-L45) catches `err: any` and reads `err.message` without checking what was thrown (`TS100072`).
-
-### Unhandled rejections the compiler missed
-
-We reproduced these failures in Node.js. The compiler didn't report them in our tests:
-
-- **[Zod 3.23.8](https://github.com/colinhacks/zod/blob/ca42965df46b2f7e2747db29c40a26bcb32a51d5/src/types.ts#L225-L230).** With a rejecting async transform, `parse("ok", { async: true })` throws a synchronous error. The caller can catch it and still get an unhandled rejection from the transform. `await schema.parseAsync("ok")` lets the caller catch the original error.
-- **[Hono 4.13.8](https://github.com/honojs/hono/blob/098e11912ab244c5c33931de007f04dc8e3c2929/src/jsx/dom/server.ts#L29-L34).** `renderToString` throws when a component returns a Promise. If the component rejects, the caller never gets that Promise to handle the failure.
-- **Hono streaming.** Both [`stream`](https://github.com/honojs/hono/blob/098e11912ab244c5c33931de007f04dc8e3c2929/src/helper/streaming/stream.ts#L26-L44) and [`streamSSE`](https://github.com/honojs/hono/blob/098e11912ab244c5c33931de007f04dc8e3c2929/src/helper/streaming/sse.ts#L49-L100) call `onError` when the producer fails. If `onError` itself rejects, the response can still return HTTP 200 while Node reports an unhandled rejection.
-
 ## Related work
 
 In [Concrete Types for TypeScript](https://drops.dagstuhl.de/entities/document/10.4230/LIPIcs.ECOOP.2015.76) (ECOOP 2015), Gregor Richards, Francesco Zappa Nardelli and Jan Vitek describe StrongScript. It lets you mark a type as concrete so the runtime can check values against it. This fork runs its extra checks at compile time with `--sound`.
