@@ -42,6 +42,8 @@ type FlowState struct {
 	declaredType    *Type
 	initialType     *Type
 	flowContainer   *ast.Node
+	switchFlag      *ast.Node
+	switchFlagValue bool
 	refKey          CacheHashKey
 	depth           int
 	sharedFlowStart int
@@ -333,6 +335,9 @@ func (c *Checker) narrowTypeByTypePredicate(f *FlowState, t *Type, predicate *Ty
 					return c.getNarrowedType(t, predicate.t, assumeTrue, false /*checkDerived*/)
 				})
 			}
+			return c.narrowByNestedDiscriminant(f, t, predicateArgument, func(tag *Type) *Type {
+				return c.getNarrowedType(tag, predicate.t, assumeTrue, false)
+			})
 		}
 	}
 	return t
@@ -384,6 +389,9 @@ func (c *Checker) narrowType(f *FlowState, t *Type, expr *ast.Node, assumeTrue b
 	}
 	switch expr.Kind {
 	case ast.KindIdentifier:
+		if f.switchFlag != nil && f.switchFlagValue != assumeTrue && c.isMatchingReference(f.switchFlag, expr) {
+			return c.neverType
+		}
 		// When narrowing a reference to a const variable, non-assigned parameter, or readonly property, we inline
 		// up to five levels of aliased conditional expressions that are themselves declared as const variables.
 		if !c.isMatchingReference(f.reference, expr) && c.inlineLevel < 5 {
@@ -441,7 +449,9 @@ func (c *Checker) narrowTypeByTruthiness(f *FlowState, t *Type, expr *ast.Node, 
 			return c.getTypeWithFacts(t, core.IfElse(assumeTrue, TypeFactsTruthy, TypeFactsFalsy))
 		})
 	}
-	return t
+	return c.narrowByNestedDiscriminant(f, t, expr, func(tag *Type) *Type {
+		return c.getTypeWithFacts(tag, core.IfElse(assumeTrue, TypeFactsTruthy, TypeFactsFalsy))
+	})
 }
 
 func (c *Checker) narrowTypeByCallExpression(f *FlowState, t *Type, callExpression *ast.Node, assumeTrue bool) *Type {
@@ -503,6 +513,14 @@ func (c *Checker) narrowTypeByBinaryExpression(f *FlowState, t *Type, expr *ast.
 		rightAccess := c.getDiscriminantPropertyAccess(f, right, t)
 		if rightAccess != nil {
 			return c.narrowTypeByDiscriminantProperty(t, rightAccess, operator, left, assumeTrue)
+		}
+		if c.sound && (operator == ast.KindEqualsEqualsEqualsToken || operator == ast.KindExclamationEqualsEqualsToken) {
+			t = c.narrowByNestedDiscriminant(f, t, left, func(tag *Type) *Type {
+				return c.narrowTypeByEquality(tag, operator, right, assumeTrue)
+			})
+			t = c.narrowByNestedDiscriminant(f, t, right, func(tag *Type) *Type {
+				return c.narrowTypeByEquality(tag, operator, left, assumeTrue)
+			})
 		}
 		if c.isMatchingConstructorReference(f, left) {
 			return c.narrowTypeByConstructor(t, operator, right, assumeTrue)
@@ -616,6 +634,9 @@ func (c *Checker) narrowTypeByEquality(t *Type, operator ast.Kind, value *ast.No
 
 func (c *Checker) narrowTypeByTypeof(f *FlowState, t *Type, typeOfExpr *ast.TypeOfExpression, operator ast.Kind, literal *ast.Node, assumeTrue bool) *Type {
 	// We have '==', '!=', '===', or !==' operator with 'typeof xxx' and string literal operands
+	if c.sound && ast.IsTypeOfExpression(f.reference) && c.isMatchingReference(f.reference.Expression(), typeOfExpr.Expression) {
+		return c.narrowTypeByEquality(t, operator, literal, assumeTrue)
+	}
 	if operator == ast.KindExclamationEqualsToken || operator == ast.KindExclamationEqualsEqualsToken {
 		assumeTrue = !assumeTrue
 	}
@@ -630,7 +651,9 @@ func (c *Checker) narrowTypeByTypeof(f *FlowState, t *Type, typeOfExpr *ast.Type
 				return c.narrowTypeByLiteralExpression(t, literal, assumeTrue)
 			})
 		}
-		return t
+		return c.narrowByNestedDiscriminant(f, t, target, func(tag *Type) *Type {
+			return c.narrowTypeByLiteralExpression(tag, literal, assumeTrue)
+		})
 	}
 	return c.narrowTypeByLiteralExpression(t, literal, assumeTrue)
 }
@@ -722,6 +745,56 @@ func (c *Checker) narrowTypeByDiscriminantProperty(t *Type, access *ast.Node, op
 	}
 	return c.narrowTypeByDiscriminant(t, access, func(t *Type) *Type {
 		return c.narrowTypeByEquality(t, operator, value, assumeTrue)
+	})
+}
+
+func (c *Checker) narrowByNestedDiscriminant(f *FlowState, t *Type, expr *ast.Node, narrow func(*Type) *Type) *Type {
+	if !c.sound || (t.flags|f.declaredType.flags)&TypeFlagsUnion == 0 || c.vfSiteIsInferredTier(expr) {
+		return t
+	}
+	var path []string
+	if ast.IsIdentifier(expr) {
+		symbol := c.getResolvedSymbol(expr)
+		if !c.isConstantVariable(symbol) || !c.isConstantReference(f.reference) {
+			return t
+		}
+		decl := symbol.ValueDeclaration
+		for ast.IsBindingElement(decl) {
+			name, ok := c.getDestructuringPropertyName(decl)
+			if !ok || decl.Initializer() != nil || hasDotDotDotToken(decl) {
+				return t
+			}
+			path = append(path, name)
+			decl = decl.Parent.Parent
+		}
+		expr = getCandidateVariableDeclarationInitializer(decl)
+		if expr == nil {
+			return t
+		}
+	}
+	for !c.isMatchingReference(f.reference, expr) {
+		if !ast.IsAccessExpression(expr) {
+			return t
+		}
+		name, ok := c.getAccessedPropertyName(expr)
+		if !ok || ast.IsOptionalChain(expr) {
+			return t
+		}
+		path = append(path, name)
+		expr = ast.SkipParentheses(expr.Expression())
+	}
+	if len(path) < 2 {
+		return t
+	}
+	return c.filterType(t, func(tag *Type) bool {
+		for _, name := range slices.Backward(path) {
+			prop := c.getPropertyOfType(tag, name)
+			if prop == nil || prop.Flags&ast.SymbolFlagsAccessor != 0 {
+				return true
+			}
+			tag = c.getTypeOfSymbol(prop)
+		}
+		return tag.flags&TypeFlagsAnyOrUnknown != 0 || narrow(tag).flags&TypeFlagsNever == 0
 	})
 }
 
@@ -1070,6 +1143,9 @@ func (c *Checker) getTypeAtSwitchClause(f *FlowState, flow *ast.FlowNode) FlowTy
 	data := flow.Node.AsFlowSwitchClauseData()
 	expr := ast.SkipParentheses(data.SwitchStatement.Expression())
 	flowType := c.getTypeAtFlowNode(f, flow.Antecedent)
+	if ast.IsAccessExpression(f.reference) && c.soundGateApplies(expr) && !c.vfSiteIsInferredTier(expr) && c.switchReferenceReadsGetter(f.reference) {
+		return flowType
+	}
 	t := flowType.t
 	switch {
 	case c.isMatchingReference(f.reference, expr):
@@ -1093,6 +1169,14 @@ func (c *Checker) getTypeAtSwitchClause(f *FlowState, flow *ast.FlowNode) FlowTy
 		access := c.getDiscriminantPropertyAccess(f, expr, t)
 		if access != nil {
 			t = c.narrowTypeBySwitchOnDiscriminantProperty(t, access, data)
+		} else if ast.IsTypeOfExpression(expr) {
+			t = c.narrowByNestedDiscriminant(f, t, ast.SkipParentheses(expr.Expression()), func(tag *Type) *Type {
+				return c.narrowTypeBySwitchOnTypeOf(tag, data)
+			})
+		} else {
+			t = c.narrowByNestedDiscriminant(f, t, expr, func(tag *Type) *Type {
+				return c.narrowTypeBySwitchOnDiscriminant(tag, data)
+			})
 		}
 	}
 	return c.newFlowType(t, flowType.incomplete)
@@ -1895,7 +1979,8 @@ func (c *Checker) getReferenceRoot(node *ast.Node) *ast.Node {
 
 func (c *Checker) hasMatchingArgument(expression *ast.Node, reference *ast.Node) bool {
 	for _, argument := range expression.Arguments() {
-		if c.isOrContainsMatchingReference(reference, argument) || c.optionalChainContainsReference(argument, reference) {
+		if c.isOrContainsMatchingReference(reference, argument) || c.optionalChainContainsReference(argument, reference) ||
+			c.sound && !c.vfSiteIsInferredTier(expression) && c.containsMatchingReference(argument, reference) {
 			return true
 		}
 	}
@@ -1956,7 +2041,164 @@ func (c *Checker) isExhaustiveSwitchStatement(node *ast.Node) bool {
 	return links.exhaustiveState == ExhaustiveStateTrue
 }
 
+func (c *Checker) switchCaseValue(t *Type) *Type {
+	if t.flags&TypeFlagsUndefined != 0 {
+		return c.undefinedType
+	}
+	if t.flags&TypeFlagsEnumLiteral != 0 {
+		if t.flags&TypeFlagsStringLiteral != 0 {
+			return c.getStringLiteralType(getStringLiteralValue(t))
+		}
+		if t.flags&TypeFlagsNumberLiteral != 0 {
+			return c.getNumberLiteralType(getNumberLiteralValue(t))
+		}
+	}
+	return c.getRegularTypeOfLiteralType(t)
+}
+
+func (c *Checker) soundSwitchRemainder(node *ast.Node) *Type {
+	expr := ast.SkipParentheses(node.Expression())
+	t := c.getBaseConstraintOrType(c.checkExpressionCached(expr))
+	if !isLiteralType(t) {
+		return nil
+	}
+	covered := make(map[*Type]bool)
+	for _, s := range c.getSwitchClauseTypes(node) {
+		if isUnitType(s) {
+			covered[c.switchCaseValue(s)] = true
+		}
+	}
+	if ast.IsTypeOfExpression(expr) {
+		t = c.soundTypeofDomain(expr)
+	}
+	if expr.Kind == ast.KindTrueKeyword && !covered[c.switchCaseValue(t)] {
+		return c.soundGuardedSwitchRemainder(node)
+	}
+	return c.filterType(t, func(s *Type) bool { return !covered[c.switchCaseValue(s)] })
+}
+
+func (c *Checker) soundTypeofDomain(expr *ast.Node) *Type {
+	operand := c.getBaseConstraintOrType(c.checkExpressionCached(expr.Expression()))
+	return c.filterType(c.typeofType, func(s *Type) bool {
+		return c.narrowTypeByTypeName(operand, getStringLiteralValue(s)).flags&TypeFlagsNever == 0
+	})
+}
+
+func (c *Checker) switchReferenceReadsGetter(ref *ast.Node) bool {
+	if ast.IsTypeOfExpression(ref) {
+		ref = ref.Expression()
+	}
+	ref = ast.SkipOuterExpressions(ref, ast.OEKAll)
+	for ast.IsAccessExpression(ref) {
+		sym := c.getResolvedSymbolOrNil(ref)
+		if sym != nil && (sym.Flags&ast.SymbolFlagsGetAccessor != 0 || core.Some(sym.Declarations, ast.IsGetAccessorDeclaration)) {
+			return true
+		}
+		ref = ast.SkipOuterExpressions(ref.Expression(), ast.OEKAll)
+	}
+	return false
+}
+
+func (c *Checker) soundGuardedSwitchRemainder(node *ast.Node) *Type {
+	var ref, flag *ast.Node
+	var t *Type
+	for _, clause := range node.AsSwitchStatement().CaseBlock.AsCaseBlock().Clauses.Nodes {
+		if !ast.IsCaseClause(clause) {
+			continue
+		}
+		subject, domain := c.soundSwitchGuardSubject(clause.Expression(), &flag)
+		if subject != nil && (ref == nil || t.flags&TypeFlagsBoolean != 0) && !c.switchReferenceReadsGetter(subject) {
+			ref, t = subject, domain
+		}
+	}
+	if ref == nil {
+		return nil
+	}
+	remaining := func(ref *ast.Node, t *Type) *Type {
+		f := &FlowState{reference: ref, declaredType: t, initialType: t}
+		data := &ast.FlowSwitchClauseData{SwitchStatement: node}
+		missing := c.narrowTypeBySwitchOnTrue(f, t, data)
+		if missing.flags&TypeFlagsNever != 0 || flag == nil || c.isMatchingReference(flag, ref) {
+			return missing
+		}
+		f.switchFlag = flag
+		whenFalse := c.narrowTypeBySwitchOnTrue(f, missing, data)
+		f.switchFlagValue = true
+		whenTrue := c.narrowTypeBySwitchOnTrue(f, missing, data)
+		return c.getUnionType([]*Type{whenFalse, whenTrue})
+	}
+	missing := remaining(ref, t)
+	for missing.flags&TypeFlagsNever == 0 && (ast.IsAccessExpression(ref) || ast.IsTypeOfExpression(ref)) {
+		ref = ast.SkipParentheses(ref.Expression())
+		if parent := c.checkExpressionCached(ref); parent.flags&TypeFlagsUnion != 0 && remaining(ref, parent).flags&TypeFlagsNever != 0 {
+			return c.neverType
+		}
+	}
+	return missing
+}
+
+func (c *Checker) soundSwitchGuardSubject(test *ast.Node, flag **ast.Node) (*ast.Node, *Type) {
+	test = ast.SkipParentheses(test)
+	var ref *ast.Node
+	switch test.Kind {
+	case ast.KindIdentifier, ast.KindPropertyAccessExpression, ast.KindElementAccessExpression:
+		if t := c.checkExpressionCached(test); t.flags&TypeFlagsBoolean != 0 {
+			if *flag == nil && ast.IsIdentifier(test) && c.isConstantReference(test) {
+				*flag = test
+			}
+			return test, t
+		}
+	case ast.KindPrefixUnaryExpression:
+		if test.AsPrefixUnaryExpression().Operator == ast.KindExclamationToken {
+			return c.soundSwitchGuardSubject(test.AsPrefixUnaryExpression().Operand, flag)
+		}
+	case ast.KindBinaryExpression:
+		binary := test.AsBinaryExpression()
+		switch binary.OperatorToken.Kind {
+		case ast.KindBarBarToken, ast.KindAmpersandAmpersandToken:
+			left, t := c.soundSwitchGuardSubject(binary.Left, flag)
+			right, u := c.soundSwitchGuardSubject(binary.Right, flag)
+			if left == nil || t.flags&TypeFlagsBoolean != 0 && right != nil {
+				return right, u
+			}
+			return left, t
+		case ast.KindEqualsEqualsEqualsToken, ast.KindExclamationEqualsEqualsToken:
+			ref = ast.SkipParentheses(binary.Left)
+			if isUnitType(c.checkExpressionCached(ref)) {
+				ref = ast.SkipParentheses(binary.Right)
+			}
+		}
+	case ast.KindCallExpression:
+		if signature := c.getEffectsSignature(test); signature != nil {
+			if predicate := c.getTypePredicateOfSignature(signature); predicate != nil {
+				ref = c.getTypePredicateArgument(predicate, test)
+			}
+		}
+	}
+	if ref == nil {
+		return nil, nil
+	}
+	if ast.IsTypeOfExpression(ref) {
+		target := ast.SkipParentheses(ref.Expression())
+		if ast.IsIdentifier(target) || ast.IsAccessExpression(target) {
+			return ref, c.soundTypeofDomain(ref)
+		}
+	}
+	if ast.IsIdentifier(ref) || ast.IsAccessExpression(ref) {
+		t := c.getBaseConstraintOrType(c.checkExpressionCached(ref))
+		if isLiteralType(t) || ast.IsCallExpression(test) && t.flags&TypeFlagsUnion != 0 {
+			return ref, t
+		}
+	}
+	return nil, nil
+}
+
 func (c *Checker) computeExhaustiveSwitchStatement(node *ast.Node) bool {
+	if c.soundGateApplies(node) && !c.vfSiteIsInferredTier(node) {
+		if missing := c.soundSwitchRemainder(node); missing != nil {
+			return missing.flags&TypeFlagsNever != 0
+		}
+	}
 	if ast.IsTypeOfExpression(node.Expression()) {
 		witnesses := c.getSwitchClauseTypeOfWitnesses(node)
 		if witnesses == nil {

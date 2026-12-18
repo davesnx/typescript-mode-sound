@@ -1,15 +1,12 @@
 // A tour of the rules sound mode enforces today.
 //
-// Every section below is the SOUND-COMPLIANT way to write a pattern that
-// sound mode would otherwise reject. See rejected.ts for the unsound form of
-// each one, and the diagnostic it produces.
+// Compare these examples with the diagnostics marked in rejected.ts.
 //
 // Check: npm run check   (../../built/local/tsc -p tsconfig.json)
 // Run:   npm run run     (node --experimental-strip-types index.ts)
 
 // ---------------------------------------------------------------------------
-// Shared types for this tour. vendor.d.ts holds the declaration-file side of
-// the trust boundary; see the last-but-one section.
+// Shared types for this tour. See vendor.d.ts for the external interfaces.
 // ---------------------------------------------------------------------------
 class Animal {
     name: string;
@@ -170,8 +167,7 @@ console.log(describe("done"));
 // Unsound otherwise: the annotation reinstates `any` inside the one block
 // where the value's type is genuinely unknown.
 //
-// Sound way: catch as `unknown` (or leave the annotation off — --strict
-// already makes a bare catch variable `unknown`) and narrow before use.
+// Catch as `unknown` and narrow before use, or let sound mode infer the error.
 // ---------------------------------------------------------------------------
 function parseNumber(input: string): number {
     try {
@@ -248,7 +244,6 @@ console.log(`vendor label: ${String(vendorOptions.label)}`);
 // An `out T` the members contradict is rejected (TS2636). A type parameter in
 // a conditional type's check clause is unmeasurable, so the comparison falls
 // back to structure rather than trusting a measured variance.
-// (S16 in the design — no GitHub issue)
 //
 // Unsound otherwise: the probe measures a type covariant and then compares
 // only the type arguments, never the members that disagree.
@@ -303,3 +298,88 @@ function findDog(name: string): Dog | undefined {
 }
 const found = findDog("Rex");
 console.log(found ? `found: ${found.bark()}` : "not found");
+
+type Placement =
+    | { meta: { status: "adopted"; }; value: Dog; }
+    | { meta: { status: "waiting"; }; value: string; };
+
+function isAdopted(placement: Placement) {
+    switch (placement.meta.status) {
+        case "adopted":
+            return true;
+        case "waiting":
+            return false;
+    }
+}
+
+function announce(placement: Placement): string {
+    if (isAdopted(placement)) return placement.value.bark();
+    return placement.value.toUpperCase();
+}
+console.log(announce({ meta: { status: "adopted" }, value: new Dog("Luna") }));
+console.log(announce({ meta: { status: "waiting" }, value: "waiting for a home" }));
+
+let reads = 0;
+const gate = {
+    get state(): "open" | "closed" {
+        return ++reads === 1 ? "closed" : "open";
+    },
+};
+function gateLabel(): string {
+    const state = gate.state;
+    switch (true) {
+        case state === "open":
+            return "enter";
+        case state === "closed":
+            return "wait";
+    }
+}
+console.log(`gate: ${gateLabel()} (${reads} read)`);
+
+interface Application {
+    name?: string;
+}
+function clearName(form: Application) {
+    delete form.name;
+}
+function submit(form: Application) {
+    if (form.name === undefined) return;
+    const name = form.name;
+    clearName(form);
+    return name.toUpperCase();
+}
+console.log(`applicant: ${submit({ name: "Ada" })}`);
+
+function normalize(id: string): string;
+function normalize(id: number): number;
+function normalize(id: string | number): string | number {
+    if (typeof id === "string") return id.trim();
+    return id;
+}
+console.log(`kennel: ${normalize(" north ").toUpperCase()} ${normalize(7).toFixed()}`);
+
+function runNow(read: () => string) {
+    return read();
+}
+const readWelcome = () => welcome.toUpperCase();
+const welcome = "welcome";
+console.log(runNow(readWelcome));
+
+/** @throws {"full"} */
+function checkSpace(available: boolean): string {
+    if (!available) throw "full";
+    return "reserved";
+}
+async function reserve(available: boolean): Promise<string, "full"> {
+    return checkSpace(available);
+}
+async function reserveOrWait(available: boolean): Promise<string, never> {
+    try {
+        return await reserve(available);
+    }
+    catch (reason: "full") {
+        return `waitlist (${reason})`;
+    }
+}
+reserveOrWait(true).then(console.log);
+reserveOrWait(false).then(console.log);

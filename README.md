@@ -16,7 +16,7 @@ Both names refer to the same object. Writing through `alias` turns `counter.valu
 
 `--sound` rejects the assignment to `alias` on line 2. If you only need to read the value, declare `alias` as `{ readonly value: number | string }`. The compiler then rejects the write on line 4.
 
-[Try it](#try-it) or jump to [what `--sound` checks](#what---sound-checks) for one example per check.
+[Try it](#try-it) or jump to [what `--sound` checks](#what---sound-checks), including [missing switch cases](#missing-switch-cases) and [typed errors and Promise rejections](#typed-errors-and-promise-rejections).
 
 ## Try it
 
@@ -36,7 +36,13 @@ The last command should finish with no output. Now check the [rejected examples]
 ./built/local/tsc -p examples/sound-tour/tsconfig.rejected.json --sound
 ```
 
-The first command passes with `strict` enabled. The second reports 13 errors. Each `// expected:` comment marks an error and gives its code. Compare each example with the [version that passes](examples/sound-tour/index.ts).
+The first command passes with `strict` enabled. The second reports 21 errors. Each `// expected:` comment marks an error and gives its code. Compare the rejected examples with the [working versions](examples/sound-tour/index.ts).
+
+To run the working examples with Node.js, use:
+
+```sh
+npm --prefix examples/sound-tour run run
+```
 
 To check the [Effect examples](examples/effect/) or the [React todo app](examples/react-todo/), run `npm ci` and then `npm run check` in that project's directory.
 
@@ -48,7 +54,7 @@ To check your own project without emitting JavaScript, run this from the fork's 
 
 You can also set `"sound": true` under `compilerOptions` if you use this fork's `tsc`.
 
-`--sound` enables all `strict` checks. It can still miss errors. For example, calls to functions declared in `.d.ts` files use TypeScript's usual argument checks. In the tour, `registry.admit(dogs)` passes because [`vendor.d.ts`](examples/sound-tour/vendor.d.ts) declares `admit`.
+`--sound` enables all `strict` checks. It can still miss errors. For example, a dependency's declarations can hide a mutation or a callback that runs immediately. In the tour, `registry.admit(dogs)` passes because [`vendor.d.ts`](examples/sound-tour/vendor.d.ts) declares `admit`. The compiler uses TypeScript's usual argument checks for that call.
 
 ## What it flagged in real projects
 
@@ -79,8 +85,6 @@ Include a small example, your `tsconfig.json`, the fork's commit (`git rev-parse
 ## What `--sound` checks
 
 Try one example at a time. Save it as `example.ts` in the repository root and run `./built/local/tsc --sound --noEmit example.ts`. A `// TS…` comment marks the one error to expect. `// OK` means the example passes.
-
-The last four examples require [941edbb6a1](https://github.com/davesnx/typescript-mode-sound/commit/941edbb6a17e0cffc5d392f8b52f9d4e624505b1) or later.
 
 ### Writable properties
 
@@ -140,7 +144,7 @@ function greet(user: User) {
 
 **Why:** `user.name` was a string when the `if` ran. `clearName` deleted it. Calling `toUpperCase()` on `undefined` throws.
 
-**Fix:** Save the name before the call if you want the original value. Check `user.name` again after the call if you want the current value.
+**Fix:** [Save the name before the call](examples/sound-tour/index.ts#L339-L351) if you want the original value. Check `user.name` again after the call if you want the current value.
 
 ### Optional properties
 
@@ -334,7 +338,7 @@ async function portOrDefault(): Promise<number, never> { // TS100079
 
 **Why:** `Promise<number, never>` says the returned Promise can't reject. `return loadPort()` passes the rejection to the caller, so the local `catch` never runs.
 
-**Fix:** Write `return await loadPort()`. Now a rejection throws inside the `try` and the `catch` returns `8080`.
+**Fix:** Write `return await loadPort()`. Now a rejection throws inside the `try` and the `catch` returns `8080`. The [tour](examples/sound-tour/index.ts#L368-L385) uses the same pattern to handle a rejected reservation.
 
 ### Errors thrown inside `.catch()`
 
@@ -377,6 +381,28 @@ function label(n: number) {
 
 **Fix:** Change the second `case 1` to `case 2`.
 
+### Reading a getter twice
+
+```ts
+let reads = 0;
+const gate = {
+  get state(): "open" | "closed" {
+    return ++reads === 1 ? "closed" : "open";
+  }
+};
+
+function closedGate(): "closed" | undefined {
+  switch (gate.state) {
+    case "open": return undefined;
+    case "closed": return gate.state; // TS2322
+  }
+}
+```
+
+**Why:** On the first call, `switch` reads `"closed"`. The `return` reads the getter again and gets `"open"`, which the function's return type excludes.
+
+**Fix:** Return `"closed"` in that case. If you need the original value in several places, [save it in a `const`](examples/sound-tour/index.ts#L322-L337) before the switch.
+
 ### Narrowing on a nested tag
 
 ```ts
@@ -404,7 +430,7 @@ function isString(value: string | number) {
 const words: string[] = [1, "two"].filter(isString); // OK
 ```
 
-**Why:** `isString` returns `false` for every number and `true` for every string. The compiler infers a type guard from both returns. It knows `filter` keeps only strings.
+**Why:** `isString` returns `false` for every number and `true` for every string. The compiler infers a type guard from both returns. It knows `filter` keeps only strings. The [tour](examples/sound-tour/index.ts#L302-L320) shows the same check with a switch on a nested tag.
 
 **Try:** Change `return true` to `return value.length > 0`. Now `false` can also mean an empty string. The compiler can no longer infer the same type guard.
 

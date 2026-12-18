@@ -4456,6 +4456,10 @@ var Sound_mode_Colon_catch_type_0_does_not_cover_incoming_errors_of_type_1 = &Me
 
 var Sound_mode_Colon_thrown_type_0_is_not_assignable_to_1 = &Message{code: 100082, category: CategoryError, key: "Sound_mode_Colon_thrown_type_0_is_not_assignable_to_1_100082", text: "Sound mode: thrown type '{0}' is not assignable to '{1}'."}
 
+var Sound_mode_Colon_non_exhaustive_switch_Missing_cases_Colon_0 = &Message{code: 100083, category: CategoryError, key: "Sound_mode_Colon_non_exhaustive_switch_Missing_cases_Colon_0_100083", text: "Sound mode: non-exhaustive switch. Missing cases: {0}."}
+
+var Sound_mode_Colon_duplicate_switch_case_for_0 = &Message{code: 100084, category: CategoryError, key: "Sound_mode_Colon_duplicate_switch_case_for_0_100084", text: "Sound mode: duplicate switch case for {0}."}
+
 func keyToMessage(key Key) *Message {
 	switch key {
 	case "Unterminated_string_literal_1002":
@@ -8912,6 +8916,10 @@ func keyToMessage(key Key) *Message {
 		return Sound_mode_Colon_catch_type_0_does_not_cover_incoming_errors_of_type_1
 	case "Sound_mode_Colon_thrown_type_0_is_not_assignable_to_1_100082":
 		return Sound_mode_Colon_thrown_type_0_is_not_assignable_to_1
+	case "Sound_mode_Colon_non_exhaustive_switch_Missing_cases_Colon_0_100083":
+		return Sound_mode_Colon_non_exhaustive_switch_Missing_cases_Colon_0
+	case "Sound_mode_Colon_duplicate_switch_case_for_0_100084":
+		return Sound_mode_Colon_duplicate_switch_case_for_0
 	default:
 		return nil
 	}
