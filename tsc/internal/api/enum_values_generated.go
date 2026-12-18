@@ -239,6 +239,7 @@ func main() {
 			"IdenticalBaseTypeExists":           toInt32(checker.ObjectFlagsIdenticalBaseTypeExists),
 			"UnresolvedMembers":                 toInt32(checker.ObjectFlagsUnresolvedMembers),
 			"FromTypeNode":                      toInt32(checker.ObjectFlagsFromTypeNode),
+			"SoundFreshReturn":                  toInt32(checker.ObjectFlagsSoundFreshReturn),
 			"IsGenericTypeComputed":             toInt32(checker.ObjectFlagsIsGenericTypeComputed),
 			"IsGenericObjectType":               toInt32(checker.ObjectFlagsIsGenericObjectType),
 			"IsGenericIndexType":                toInt32(checker.ObjectFlagsIsGenericIndexType),

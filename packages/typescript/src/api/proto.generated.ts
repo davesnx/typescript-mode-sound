@@ -1502,6 +1502,7 @@ export interface CompilerOptions {
     rootDir?: string | undefined;
     rootDirs?: string[] | undefined;
     skipLibCheck?: boolean | undefined;
+    sound?: boolean | undefined;
     stableTypeOrdering?: boolean | undefined;
     strict?: boolean | undefined;
     strictBindCallApply?: boolean | undefined;
