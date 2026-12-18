@@ -7,8 +7,8 @@
 //
 // Check:    npm run check:rejected  (must report exactly the marked errors
 //           under sound mode)
-// Baseline: the same file compiled with "sound": false must report zero
-//           errors — see README.md for that command.
+// Baseline: npm run check:baseline  (must report zero errors with
+//           sound mode disabled)
 
 class Animal {
     name: string;
