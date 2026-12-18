@@ -1,0 +1,49 @@
+# Sound TypeScript and runtime performance
+
+I’d keep `--sound` as an opt-in way to catch bugs. I wouldn’t promise a speedup on stock V8. At fork revision `5e9818103f7`, it rejects a mutable-alias bug that `--strict` accepts; an accepted readonly example emits byte-identical JavaScript under both settings. V8 sees that JavaScript and its runtime behavior, while TypeScript's annotations are erased. Bun has an experimental type-informed AOT path on `main`, distinct from the stable tag checked, v1.4.5. The inspected Xiaomi material gives us no identified sound TypeScript backend. For now I’d call the fork **a coherent set of stronger static checks**, and reserve “sound” as a guarantee for a specified subset and trust boundary. ([Fork probe](../research_notes/Sound%20TypeScript%20and%20runtime%20performance/fork.md); [TypeScript erasure](https://www.typescriptlang.org/docs/handbook/2/basic-types.html#erased-types); [Bun AOT PR](https://github.com/oven-sh/bun/pull/45631))
+
+## The fork prevents a real write-through failure
+
+Here is the complete aliasing example tested with the locally built `7.1.0-dev` compiler:
+
+```ts
+class Animal { constructor(public name: string) {} }
+class Dog extends Animal { bark() { return `${this.name} says woof`; } }
+class Cat extends Animal {}
+interface DogHolder { pet: Dog }
+interface AnimalHolder { pet: Animal }
+const dogHolder: DogHolder = { pet: new Dog("Rex") };
+const widened: AnimalHolder = dogHolder;
+widened.pet = new Cat("Felix");
+console.log(dogHolder.pet.bark());
+```
+
+The wider alias writes a `Cat`, then the original alias expects a `Dog`. `--strict --sound false` accepted and emitted this; Node exited with `TypeError: dogHolder.pet.bark is not a function`. `--strict --sound true --noEmit` rejected the alias assignment with TS2322. That is an earlier, localized failure. ([Probe and commands](../research_notes/Sound%20TypeScript%20and%20runtime%20performance/fork.md); [paired regression case](../tsc/testdata/tests/cases/compiler/soundPropertyInvariance.ts))
+
+A soundness promise would mean: **within a defined set of accepted programs, and assuming trusted libraries and external inputs honor their declared types, a value used as type `T` cannot secretly have an incompatible type without hitting an explicit checked boundary or trusted escape.** It would not promise freedom from all exceptions or logic bugs. Upstream TypeScript explicitly prioritizes erasable types, idiomatic JavaScript output, and compatibility over a provably sound type system. This fork chooses earlier rejection at a migration cost. ([Language and research precedents](../research_notes/Sound%20TypeScript%20and%20runtime%20performance/language.md); [TypeScript design goals](https://github.com/microsoft/TypeScript/wiki/TypeScript-Design-Goals))
+
+A **single coherent mode** is useful if its rules jointly protect an invariant across writes, calls, and boundaries; otherwise users must discover and combine flags that still leave holes such as method bivariance. This implementation tightens mutable arrays, methods, union writes, spreads, variance, and optional properties; its tour lists **13 rejected sites**. It leaves proposed exception, Promise, initialization, and fuller overload work for later. Calls into `.d.ts` targets and JavaScript/JSDoc sites use ordinary checking. That practical boundary should appear in the mode's contract. ([Tour and status](../examples/sound-tour/README.md); [value-flow boundary](../tsc/internal/checker/soundvalueflow.go); [upstream method exception](https://www.typescriptlang.org/tsconfig/strictFunctionTypes.html))
+
+**Unchecked `as` still escapes**: `const raw: unknown = { value: 42 }; const fake = raw as { value: string }; fake.value.toUpperCase()` passed `--strict --sound true --noEmit`, although the call would fail. The checker bans `as never`; `any` and external declarations remain trust boundaries. The 23-rule design is a target. A stronger label needs an implemented boundary policy, or migrations will simply replace rejected code with unchecked assertions. ([Probe and design status](../research_notes/Sound%20TypeScript%20and%20runtime%20performance/fork.md); [tour](../examples/sound-tour/README.md); [TypeScript assertions](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html#type-assertions))
+
+## Identical output cannot transmit a proof to V8
+
+For a companion example with `readonly pet`, both settings accepted the source and emitted `.js` files with the **same SHA-256 hash** under identical emit options. The byte equality is observed for this program; a migration refactor could still change allocations, object shapes, or validation. Test **unchanged emitted code** separately from **code changed to satisfy the checker**. ([Accepted-sample build and hash](../research_notes/Sound%20TypeScript%20and%20runtime%20performance/fork.md); [TypeScript erased types](https://www.typescriptlang.org/docs/handbook/2/basic-types.html#erased-types))
+
+V8's Maglev specializes using observed shapes and values, with guards and deoptimization. The same TS structural type can have different V8 shapes: `{ x: 1, y: 2 }` and `{ y: 2, x: 1 }` differ in insertion order. An external proof the engine never receives cannot directly speed identical JS; that is a causal argument rather than a measured percentage. StrongScript's older wins used concrete types and a **modified 2015 V8**; Safe TypeScript added boundary checks and reported 15% runtime overhead for one compiler bootstrap. These studies answer different engineering questions. ([V8 Maglev](https://v8.dev/blog/maglev#known-node-information); [hidden classes](https://v8.dev/blog/fast-properties#hiddenclasses-and-descriptorarrays); [StrongScript paper](https://drops.dagstuhl.de/storage/00lipics/lipics-vol037-ecoop2015/LIPIcs.ECOOP.2015.76/LIPIcs.ECOOP.2015.76.pdf); [Safe TypeScript](https://www.microsoft.com/en-us/research/publication/safe-efficient-gradual-typing-for-typescript/))
+
+Historical, **non-HEAD** dogfood recorded Zod 115 diagnostics versus zero off, Effect source 2,698 versus three, and one timed-out spec canary under an earlier binary and switch set. These figures establish adoption risk without predicting HEAD. Count actual bugs against unchecked casts and rewrites. ([Historical harness](../.workplace/dogfood/README.md); [measurement caveat](../research_notes/Sound%20TypeScript%20and%20runtime%20performance/fork.md))
+
+## Bun's experimental AOT uses guarded type hints
+
+Normal `bun run` strips TypeScript annotations without checking and executes on **JavaScriptCore**. `--check` runs a static check before execution or build. At the stable tag checked, **v1.4.5**, `bun build --compile` packaged the runtime; `--bytecode` shifted JavaScriptCore bytecode work to build time. These paths leave runtime types unenforced. ([Bun TypeScript docs](https://bun.sh/docs/typescript); [Bun checker](https://bun.sh/docs/runtime/check); [engine explanation](https://bun.com/blog/how-bun-supports-v8-apis-without-using-v8-part-1.md); [v1.4.5 executable docs](https://github.com/oven-sh/bun/blob/bun-v1.4.5/docs/bundler/executables.mdx))
+
+Experimental `bun compile` / `bun build --compile --aot` code on `main` reads TS types for machine-code compilation. Maintainer PR #45631 merged on 27 October 2026; the v1.4.5-to-main comparison places its merge commit ahead of that tag, whose executable docs omit AOT. The compiler guards unexpected values and takes JS-compatible slower paths. **Type hints guide specialization; they do not prove soundness.** The PR's server measurements favored AOT in first-second throughput, while warm JIT won by 7.1–22.9% in four of seven examples. No Bun binary was available for a local versioned check. ([Maintainer PR](https://github.com/oven-sh/bun/pull/45631); [tag-to-main comparison](https://github.com/oven-sh/bun/compare/bun-v1.4.5...main); [AOT guards](https://bun.sh/docs/compiler/types); [v1.4.5 docs](https://github.com/oven-sh/bun/blob/bun-v1.4.5/docs/bundler/executables.mdx))
+
+## Xiaomi remains an unidentified backend claim
+
+Xiaomi Vela guides describe JS Quick Apps and optional `--enable-jsc` conversion of `.js` to `.jsc` “to improve runtime performance”; openvela has a QuickJS interpreter. **The inspected sources give no evidence of a TS sound checker or typed native compilation**, and they do not establish one engine for every device. The intended “Xiaomi backend” remains unidentified. Web search was unavailable, so this finding covers the scoped Xiaomi/openvela documents only; `.jsc` alone tells us nothing about machine code. Huawei/OpenHarmony's ArkTS is a **different vendor's restricted TS-derived language** with an Ark runtime/AOT toolchain. ([Xiaomi script guide](https://iot.mi.com/vela/quickapp/en/guide/framework/script/); [build parameters](https://iot.mi.com/vela/quickapp/en/guide/start/toolkit-params.html); [openvela QuickJS](https://github.com/open-vela/apps_interpreters_quickjs); [ArkTS migration guide](https://github.com/openharmony/docs/blob/master/en/application-dev/quick-start/typescript-to-arkts-migration-guide.md); [evidence limits](../research_notes/Sound%20TypeScript%20and%20runtime%20performance/xiaomi.md))
+
+## Conclusion
+
+Next, run **one migration pilot**: an alias-prone module plus a `.d.ts`/JS-heavy integration. Build each under strict and sound with identical options, hash emitted JS, classify newly caught bugs versus rewrites or unchecked escapes, and time checking separately from fresh-process and warmed V8 runs on identical inputs. Success means a reproduced prevented bug, a manageable documented trust boundary, and acceptable migration cost. If runtime changes, trace the difference to changed code or engine behavior; matching JS and inputs serve as a control. ([Fork reproduction](../research_notes/Sound%20TypeScript%20and%20runtime%20performance/fork.md); [V8 deoptimization](https://v8.dev/blog/maglev#deoptimization))
