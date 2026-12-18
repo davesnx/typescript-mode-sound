@@ -6,7 +6,7 @@ with `"sound": true`.
 
 | Directory | What it shows |
 |---|---|
-| `sound-tour/` | One section per implemented rule: the sound way to write each pattern (`index.ts`) and the rejected form with its expected diagnostic (`rejected.ts`). No dependencies. |
+| `sound-tour/` | Pairs each rejected pattern in `rejected.ts` with code that passes in `index.ts`. No dependencies. |
 | `effect/` | A Node project using the Effect library: typed errors, schedules, `Schema` decoding of unknown input, services. |
 | `react-todo/` | A Vite + React 19 todo application: readonly props and state, a discriminated-union reducer, a checked decoder for stored JSON. |
 
@@ -19,7 +19,7 @@ cd tsc && go build -o ../built/local/tsc ./cmd/tsc
 `npx hereby build` from the repository root produces the same binary. Each
 example's `check` script runs `../../built/local/tsc -p tsconfig.json`.
 
-## What the option enforces today
+## What the tour covers
 
 - The strict family is forced on.
 - A method-syntax member is checked contravariantly, like a function
@@ -62,5 +62,5 @@ the TS100075 text; a property failure reports TS2322 and ends with the
 TS100074 text. A reason ends the chain: nested failures are not walked a
 second time.
 
-The full 23-rule design is a separate document; these examples exercise the
-part that runs.
+See the [project README](../README.md) for checks beyond the tour, including
+[typed errors and Promise rejections](../README.md#typed-errors-and-promise-rejections).

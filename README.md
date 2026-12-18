@@ -16,7 +16,7 @@ Both names refer to the same object. Writing through `alias` turns `counter.valu
 
 `--sound` rejects the assignment to `alias` on line 2. If you only need to read the value, declare `alias` as `{ readonly value: number | string }`. The compiler then rejects the write on line 4.
 
-`--sound` also checks [what a function can throw and who handles a rejected Promise](#typed-errors-and-promise-rejections).
+`--sound` also checks [whether a property is still safe to use after a function call](#narrowing-after-a-function-call) and [who handles thrown errors and rejected Promises](#typed-errors-and-promise-rejections).
 
 ## Try it
 
@@ -46,21 +46,11 @@ To check your own project without emitting JavaScript, run this from the fork's 
 
 You can also set `"sound": true` under `compilerOptions` if you use this fork's `tsc`.
 
-## What `--sound` checks
+## Writes through aliases and unions
 
-`--sound` turns on the `strict` family of checks and adds these rules:
+`--sound` turns on the `strict` family of checks and rejects unsafe writes through aliases. The opening example works with arrays too. Passing a `Dog[]` to a function that takes `Animal[]` lets it push a `Cat` into the caller's array. If the function only reads the array, give it a `readonly Animal[]`.
 
-- **Writable properties and arrays.** The opening example works with arrays too. Passing a `Dog[]` to a function that takes `Animal[]` lets it push a `Cat`. If the function only reads the array, give it a `readonly Animal[]`.
-- **Method parameters.** If an interface says `adopt(animal: Animal)`, an implementation that only accepts dogs could crash when a caller passes a cat.
-- **Generic types.** The compiler checks `in` and `out` annotations. For example, `interface Sink<out T> { put(value: T): void }` declares `T` as an output but takes it as an input. The compiler also [checks the resulting property types](examples/sound-tour/rejected.ts#L209-L215) when a conditional type depends on `T`.
-- **Object spreads.** In `{ ...obj, id: 1 }`, the new `id` replaces the old one. A generic function can't promise to return the original type `T` if `obj.id` could have been a string. The compiler also flags conflicting properties in `{ ...{ id: "a" }, ...{ id: 1 } }`.
-- **Optional properties.** In your `.ts` files, `name?: string` allows an absent key. To allow `name: undefined` too, write `name?: string | undefined`.
-- **Assertions and catch clauses.** The compiler rejects `as never` and `catch (err: any)`. Leave the catch variable unannotated to infer the error type. If the compiler can't determine what might be thrown, it uses `unknown`.
-- **Narrowing after mutation.** If `clearName(user)` can delete `user.name`, check `user.name` again before calling `user.name.toUpperCase()`.
-- **Overloads.** If `convert(string)` promises a string and `convert(number)` promises a number, an implementation that always returns `42` breaks the first overload.
-- **Initialization order.** A callback can read a `const` before its declaration runs if the function receiving the callback calls it immediately.
-
-**Writes through unions** can break the link between a tag and its value:
+A write through a union can break the link between a tag and its value:
 
 ```ts
 type Result = { ok: true; value: number } | { ok: false; value: string };
@@ -72,7 +62,26 @@ function reset(result: Result) {
 
 `--strict` accepts the write. Now a caller can check `!result.ok`, call `result.value.toUpperCase()`, and find a number. `--sound` requires the write to be valid for both cases. Here, `if (result.ok) result.value = 0` is safe.
 
-Passing these checks doesn't guarantee a program is sound. For example, calls to functions declared in `.d.ts` files still use TypeScript's usual argument checks. See the [examples](examples/) for the scope and exceptions.
+## Narrowing after a function call
+
+How long does a check like `if (user.name)` hold? A function can change the property before you use it:
+
+```ts
+type User = { name?: string };
+
+function clearName(user: User) {
+  delete user.name;
+}
+
+function greet(user: User) {
+  if (user.name) {
+    clearName(user);
+    return user.name.toUpperCase();
+  }
+}
+```
+
+`--strict` accepts `greet`. With `--sound`, the compiler sees that `clearName` deletes `name` and flags the call to `toUpperCase()`. If you want the original name, save it in a local variable before the call. If you want the current name, check it after the call.
 
 ## Typed errors and Promise rejections
 
@@ -115,6 +124,25 @@ loadPort().catch(() => { throw "fallback failed"; }); // TS100079
 ```
 
 This syntax requires the fork's compiler with `--sound`. When you emit declarations, the compiler stores the extra types in `@sound` comments in `.d.ts` files. Standard TypeScript sees `Promise<T>` and ignores those comments. Keep the comments if you want other `--sound` projects to check the same contracts.
+
+## Other checks
+
+- **Method parameters.** If an interface says `adopt(animal: Animal)`, an implementation that only accepts dogs could crash when a caller passes a cat.
+- **Generic types.** The compiler checks `in` and `out` annotations. For example, `interface Sink<out T> { put(value: T): void }` declares `T` as an output but takes it as an input. The compiler also [checks the resulting property types](examples/sound-tour/rejected.ts#L209-L215) when a conditional type depends on `T`.
+- **Object spreads.** In `{ ...obj, id: 1 }`, the new `id` replaces the old one. A generic function can't promise to return the original type `T` if `obj.id` could have been a string. The compiler also flags conflicting properties in `{ ...{ id: "a" }, ...{ id: 1 } }`.
+- **Optional properties.** In your `.ts` files, `name?: string` allows an absent key. To allow `name: undefined` too, write `name?: string | undefined`.
+- **Assertions and catch clauses.** The compiler rejects `as never` and `catch (err: any)`. Leave the catch variable unannotated to infer the error type. If the compiler can't determine what might be thrown, it uses `unknown`.
+- **Overloads.** If `convert(string)` promises a string and `convert(number)` promises a number, an implementation that always returns `42` breaks the first overload.
+- **Initialization order.** A callback can read a `const` before its declaration runs if the function receiving the callback calls it immediately.
+
+Passing these checks doesn't guarantee a program is sound. For example, calls to functions declared in `.d.ts` files still use TypeScript's usual argument checks. See [the trust boundary](examples/README.md#the-trust-boundary) for details.
+
+## In development
+
+The build in [Try it](#try-it) doesn't include these changes yet:
+
+- **Exhaustive switches.** If you add `"done"` to `"idle" | "running"`, the compiler would flag switches that still handle only the original two cases, even in `void` functions. A `default` covers the remaining cases. The compiler would also flag duplicate cases.
+- **Nested tags and type guards.** If `result.meta.status` distinguishes success from failure, checking it would narrow `result` itself. Given a helper `isSuccess` that returns `true` for success and `false` for failure, `results.filter(isSuccess)` could infer an array of successes even when the helper uses separate `return` statements.
 
 ## What it flagged in real projects
 

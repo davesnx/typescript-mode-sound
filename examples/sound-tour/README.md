@@ -1,6 +1,6 @@
 # sound-tour
 
-A tour of every rule sound mode enforces today, one section per rule.
+Compare 13 examples that pass `--strict` and fail `--sound` with versions that pass both.
 
 - `index.ts` — each rule's section shows the SOUND-COMPLIANT way to write
   the pattern it would otherwise reject. The file type-checks clean under
@@ -73,9 +73,6 @@ chain. It does not replace the reported code.
 
 ## What this tour covers
 
-The design document (`.workplace/docs/sound-plan-v5.md`) defines 23 rules, S1
-through S23. Sound mode as built today enforces:
-
 - the strict family, forced on;
 - method-syntax contravariance (S4);
 - mutable array element identity (S3), with readonly arrays still covariant
@@ -91,7 +88,7 @@ through S23. Sound mode as built today enforces:
 - syntactic declaration-site variance for generics declared in `.ts` sources
   (S16).
 
-The other rules — typed exceptions, Promise rejection tracking,
-initialization order, overload checking, and the rest — are designed but not
-implemented. They compile and run under today's sound mode exactly as they
-would without it.
+The [project README](../../README.md) also covers
+[narrowing after a function call](../../README.md#narrowing-after-a-function-call),
+[typed errors and Promise rejections](../../README.md#typed-errors-and-promise-rejections),
+and [other checks](../../README.md#other-checks) outside this tour.
