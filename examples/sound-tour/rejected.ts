@@ -1,9 +1,9 @@
-// The UNSOUND form of every pattern in index.ts.
+// Compare the examples below with the working versions in index.ts.
 //
-// Each offending line carries a trailing `// expected: TS<code>` comment,
-// preceded by a one-line comment on the runtime failure sound mode
-// prevents. This file is excluded from tsconfig.json and checked only
-// through tsconfig.rejected.json.
+// Each offending line carries a trailing `// expected: TS<code>` comment.
+// The examples use ordinary TypeScript syntax so the same source can be
+// checked in both modes. Only tsconfig.rejected.json includes this file.
+// Type-check this file without running it.
 //
 // Check:    npm run check:rejected  (must report exactly the marked errors
 //           under sound mode)
@@ -213,3 +213,63 @@ const taggedText: Tagged<"x"> = { tag: 1 };
 // Runtime failure: taggedWide.tag = true stores a boolean, and the next
 // taggedText.tag.toFixed() throws because the declared `number` is a boolean.
 const taggedWide: Tagged<string | number> = taggedText; // expected: TS2322
+
+function describePlacement(status: "adopted" | "waiting") {
+    switch (status) { // expected: TS100083
+        case "adopted":
+            return "found a home";
+        case "adopted": // expected: TS100084
+            return "still waiting";
+    }
+}
+
+let reads = 0;
+const gate = {
+    get state(): "open" | "closed" {
+        return ++reads === 1 ? "closed" : "open";
+    },
+};
+function closedGate(): "closed" | undefined {
+    switch (gate.state) {
+        case "open":
+            return undefined;
+        case "closed":
+            return gate.state; // expected: TS2322
+    }
+}
+
+interface Application {
+    name?: string;
+}
+function clearName(form: Application) {
+    delete form.name;
+}
+function submit(form: Application) {
+    if (form.name === undefined) return;
+    clearName(form);
+    return form.name.toUpperCase(); // expected: TS100076
+}
+
+function normalize(id: string): string;
+function normalize(id: number): number;
+function normalize(id: string | number): string | number {
+    if (typeof id === "string") return 0; // expected: TS100077
+    return id;
+}
+
+function runNow(read: () => string) {
+    return read();
+}
+const readWelcome = () => welcome.toUpperCase();
+runNow(readWelcome); // expected: TS100080
+const welcome = "welcome";
+
+/** @throws {never} */
+function checkSpace(available: boolean): string {
+    if (!available) throw "full"; // expected: TS100078
+    return "reserved";
+}
+async function reserve() {
+    throw "full";
+}
+void reserve(); // expected: TS100079

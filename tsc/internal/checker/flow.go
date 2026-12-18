@@ -1143,6 +1143,9 @@ func (c *Checker) getTypeAtSwitchClause(f *FlowState, flow *ast.FlowNode) FlowTy
 	data := flow.Node.AsFlowSwitchClauseData()
 	expr := ast.SkipParentheses(data.SwitchStatement.Expression())
 	flowType := c.getTypeAtFlowNode(f, flow.Antecedent)
+	if ast.IsAccessExpression(f.reference) && c.soundGateApplies(expr) && !c.vfSiteIsInferredTier(expr) && c.switchReferenceReadsGetter(f.reference) {
+		return flowType
+	}
 	t := flowType.t
 	switch {
 	case c.isMatchingReference(f.reference, expr):
@@ -2081,6 +2084,21 @@ func (c *Checker) soundTypeofDomain(expr *ast.Node) *Type {
 	})
 }
 
+func (c *Checker) switchReferenceReadsGetter(ref *ast.Node) bool {
+	if ast.IsTypeOfExpression(ref) {
+		ref = ref.Expression()
+	}
+	ref = ast.SkipOuterExpressions(ref, ast.OEKAll)
+	for ast.IsAccessExpression(ref) {
+		sym := c.getResolvedSymbolOrNil(ref)
+		if sym != nil && (sym.Flags&ast.SymbolFlagsGetAccessor != 0 || core.Some(sym.Declarations, ast.IsGetAccessorDeclaration)) {
+			return true
+		}
+		ref = ast.SkipOuterExpressions(ref.Expression(), ast.OEKAll)
+	}
+	return false
+}
+
 func (c *Checker) soundGuardedSwitchRemainder(node *ast.Node) *Type {
 	var ref, flag *ast.Node
 	var t *Type
@@ -2089,7 +2107,7 @@ func (c *Checker) soundGuardedSwitchRemainder(node *ast.Node) *Type {
 			continue
 		}
 		subject, domain := c.soundSwitchGuardSubject(clause.Expression(), &flag)
-		if subject != nil && (ref == nil || t.flags&TypeFlagsBoolean != 0) {
+		if subject != nil && (ref == nil || t.flags&TypeFlagsBoolean != 0) && !c.switchReferenceReadsGetter(subject) {
 			ref, t = subject, domain
 		}
 	}

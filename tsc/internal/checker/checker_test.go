@@ -93,6 +93,48 @@ function kinds(x: unknown): number {
 	checkSoundDiagnostics(t, source, true, 100083, 100083, 100083, 100083, 100084, 100083, 100083)
 }
 
+func TestSoundSwitchGetterReads(t *testing.T) {
+	t.Parallel()
+	const source = `
+let reads = 0;
+const source = {
+    get tag(): "a" | "b" { return ++reads === 1 ? "b" : "a"; },
+    get ready() { return ++reads > 1; },
+    get current() { return { tag: this.tag }; },
+    get value(): number | string { return this.ready ? 0 : "ready"; }
+};
+function repeated(): number {
+    switch (true) { case source.tag === "a": return 1; case source.tag === "b": return 2; }
+}
+function nested(): number {
+    switch (true) { case source.current.tag === "a": return 1; case source.current.tag === "b": return 2; }
+}
+function mixed(obj: { get tag(): "a" | "b" } | { tag: "a" | "b" }): number {
+    switch (true) { case obj.tag === "a": return 1; case obj.tag === "b": return 2; }
+}
+function flag(): number {
+    switch (true) { case source["ready"]: return 1; case !source.ready: return 2; }
+}
+function kind(): number {
+    switch (true) { case typeof source.value === "string": return 1; case typeof source.value === "number": return 2; }
+}
+function reread(): "a" {
+    switch (source.tag) { case "a": return source.tag; case "b": return "a"; }
+}
+function once(): number {
+    switch (source.tag) { case "a": return 1; case "b": return 2; }
+}
+function snapshot(): number {
+    const tag = source.tag;
+    switch (true) { case tag === "a": return 1; case tag === "b": return 2; }
+}
+function stored(obj: { tag: "a" | "b" }): number {
+    switch (true) { case obj.tag === "a": return 1; case obj.tag === "b": return 2; }
+}`
+	checkSoundDiagnostics(t, source, false, 2366, 2366, 2366, 2366, 2366, 2366, 2366)
+	checkSoundDiagnostics(t, source, true, 2366, 2366, 2366, 2366, 2366, 2322)
+}
+
 func TestSoundSwitchNested(t *testing.T) {
 	t.Parallel()
 	const source = `

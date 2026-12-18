@@ -6,14 +6,14 @@ with `"sound": true`.
 
 | Directory | What it shows |
 |---|---|
-| `sound-tour/` | One section per implemented rule: the sound way to write each pattern (`index.ts`) and the rejected form with its expected diagnostic (`rejected.ts`). No dependencies. |
+| [sound-tour](sound-tour/) | Run the accepted examples, then compare 21 marked diagnostics with the same file under `--sound false`. No dependencies. |
 | `effect/` | A Node project using the Effect library: typed errors, schedules, `Schema` decoding of unknown input, services. |
 | `react-todo/` | A Vite + React 19 todo application: readonly props and state, a discriminated-union reducer, a checked decoder for stored JSON. |
 
 ## Build the compiler once
 
 ```sh
-cd tsc && go build -o ../built/local/tsc ./cmd/tsc
+go build -o built/local/tsc ./tsc/cmd/tsc
 ```
 
 `npx hereby build` from the repository root produces the same binary. Each
@@ -22,6 +22,18 @@ example's `check` script runs `../../built/local/tsc -p tsconfig.json`.
 ## What the option enforces today
 
 - The strict family is forced on.
+- A switch over a finite set of values can report missing cases (TS100083)
+  and duplicate cases (TS100084). A nested tag can narrow the enclosing
+  object, including through an inferred type guard with multiple returns.
+  The [getter example](sound-tour/index.ts#L322-L337) shows why a switch
+  sometimes needs a saved value.
+- A call that deletes a property can invalidate a previous check (TS100076).
+  The compiler also checks return values against individual overloads
+  (TS100077) and detects callbacks that read a binding too early (TS100080).
+- A synchronous `throws E` or typed `@throws` annotation limits the errors
+  that can escape (TS100078). `Promise<T, E>` describes a rejection of
+  type `E`. Discarding a known rejecting Promise can trigger TS100079.
+  See [typed errors and Promise rejections](../README.md#typed-errors-and-promise-rejections).
 - A method-syntax member is checked contravariantly, like a function
   property.
 - A mutable array's element type must be identical to the target's. A
@@ -46,13 +58,16 @@ example's `check` script runs `../../built/local/tsc -p tsconfig.json`.
 
 ## The trust boundary
 
-A gate fires only where a value flows into a target that your own `.ts`
-sources declare: an assignment, an argument, a return, a property
-initializer, a default. A call into a signature declared in a `.d.ts` file or
-in the bundled lib keeps TypeScript's ordinary rules, because a program does
-not choose how its dependencies were written. Declaration conformance is not
-a value flow, so `interface B extends A` is unaffected, and `extends` inside
-a conditional type is a classification question, not a write.
+The stricter checks on writable properties, arrays and method parameters
+apply when a value flows into a target declared in your `.ts` sources.
+For example, the tour passes `Dog[]` to `VendorRegistry.admit(Animal[])`
+because [vendor.d.ts](sound-tour/vendor.d.ts) declares the parameter.
+Moving that signature into `index.ts` changes the result.
+
+The compiler can still read `@sound` comments in `.d.ts` files for throws,
+rejections, property writes and callback timing. Without those contracts,
+it may miss effects inside a dependency. The bundled `Promise` declarations
+also expose the rejection type when `--sound` is on.
 
 ## Reason codes
 
