@@ -16,7 +16,7 @@ Both names refer to the same object. Writing through `alias` turns `counter.valu
 
 `--sound` rejects the assignment to `alias` on line 2. If you only need to read the value, declare `alias` as `{ readonly value: number | string }`. The compiler then rejects the write on line 4.
 
-`--sound` also checks [what a function can throw and who handles a rejected Promise](#typed-errors-and-promise-rejections).
+`--sound` also checks [which cases a switch covers](#switches-and-type-guards) and [what a function can throw or reject with](#typed-errors-and-promise-rejections).
 
 ## Try it
 
@@ -36,7 +36,11 @@ The last command should finish with no output. Now check the [rejected examples]
 ./built/local/tsc -p examples/sound-tour/tsconfig.rejected.json --sound
 ```
 
-The first command passes with `strict` enabled. The second reports 13 errors. The [tour](examples/sound-tour/) pairs each error with [code that passes](examples/sound-tour/index.ts).
+The first command passes with `strict` enabled. The second reports 21 errors. The [tour](examples/sound-tour/) explains each diagnostic and shows [working examples](examples/sound-tour/index.ts). To run them with Node.js:
+
+```sh
+npm --prefix examples/sound-tour run run
+```
 
 To check your own project without emitting JavaScript, run this from the fork's root:
 
@@ -56,9 +60,9 @@ You can also set `"sound": true` under `compilerOptions` if you use this fork's 
 - **Object spreads.** In `{ ...obj, id: 1 }`, the new `id` replaces the old one. A generic function can't promise to return the original type `T` if `obj.id` could have been a string. The compiler also flags conflicting properties in `{ ...{ id: "a" }, ...{ id: 1 } }`.
 - **Optional properties.** In your `.ts` files, `name?: string` allows an absent key. To allow `name: undefined` too, write `name?: string | undefined`.
 - **Assertions and catch clauses.** The compiler rejects `as never` and `catch (err: any)`. Leave the catch variable unannotated to infer the error type. If the compiler can't determine what might be thrown, it uses `unknown`.
-- **Narrowing after mutation.** If `clearName(user)` can delete `user.name`, check `user.name` again before calling `user.name.toUpperCase()`.
-- **Overloads.** If `convert(string)` promises a string and `convert(number)` promises a number, an implementation that always returns `42` breaks the first overload.
-- **Initialization order.** A callback can read a `const` before its declaration runs if the function receiving the callback calls it immediately.
+- **[Narrowing after mutation](examples/sound-tour/index.ts#L339-L351).** If `clearName(form)` deletes `form.name`, save the name before the call or check it again afterward.
+- **[Overloads](examples/sound-tour/rejected.ts#L253-L258).** `normalize("north")` promises a string. Returning `0` from the string branch breaks that promise even though the implementation's return type includes `number`.
+- **[Initialization order](examples/sound-tour/rejected.ts#L260-L265).** A callback can refer to a `const` declared later. Calling it before that declaration runs throws a `ReferenceError`.
 
 **Writes through unions** can break the link between a tag and its value:
 
@@ -72,7 +76,50 @@ function reset(result: Result) {
 
 `--strict` accepts the write. Now a caller can check `!result.ok`, call `result.value.toUpperCase()`, and find a number. `--sound` requires the write to be valid for both cases. Here, `if (result.ok) result.value = 0` is safe.
 
-Passing these checks doesn't guarantee a program is sound. For example, calls to functions declared in `.d.ts` files still use TypeScript's usual argument checks. See the [examples](examples/) for the scope and exceptions.
+Passing these checks doesn't guarantee a program is sound. For example, a dependency's declarations can hide a mutation or a callback that runs immediately. See the [examples](examples/README.md#the-trust-boundary) for the scope and exceptions.
+
+## Switches and type guards
+
+The compiler can use a nested tag to narrow the whole object. It can also infer a type guard from a function with several returns:
+
+```ts
+type Placement =
+  | { meta: { status: "adopted" }; value: { name: string } }
+  | { meta: { status: "waiting" }; value: string };
+
+function isAdopted(p: Placement) {
+  switch (p.meta.status) {
+    case "adopted": return true;
+    case "waiting": return false;
+  }
+}
+
+function label(p: Placement) {
+  return isAdopted(p) ? p.value.name : p.value.toUpperCase();
+}
+```
+
+Change the second case to `"adopted"` and `--sound` reports the missing `"waiting"` case (TS100083) and the duplicate `"adopted"` case (TS100084). Now `isAdopted` can fall through, so the compiler no longer infers a type guard. It also flags both uses of `p.value` in `label` (TS2339).
+
+**Read a getter once.** In `switch (true)`, each `case` evaluates its own expression. Both tests below fail on the first call:
+
+```ts
+let reads = 0;
+const gate = {
+  get state(): "open" | "closed" {
+    return ++reads === 1 ? "closed" : "open";
+  }
+};
+
+function gateLabel(): string { // TS2366: this can fall through
+  switch (true) {
+    case gate.state === "open": return "enter";
+    case gate.state === "closed": return "wait";
+  }
+}
+```
+
+The first read returns `"closed"` and the second returns `"open"`. Use `switch (gate.state)` with literal cases, or [save the value in a `const`](examples/sound-tour/index.ts#L322-L337) before testing it. Reading `gate.state` again inside a case also calls the getter again.
 
 ## Typed errors and Promise rejections
 
@@ -114,7 +161,9 @@ loadPort().catch(() => 8080); // OK: the handler returns a number
 loadPort().catch(() => { throw "fallback failed"; }); // TS100079
 ```
 
-This syntax requires the fork's compiler with `--sound`. When you emit declarations, the compiler stores the extra types in `@sound` comments in `.d.ts` files. Standard TypeScript sees `Promise<T>` and ignores those comments. Keep the comments if you want other `--sound` projects to check the same contracts.
+This syntax requires the fork's compiler with `--sound`. The [runnable example](examples/sound-tour/index.ts#L368-L385) uses `/** @throws {"full"} */` to declare a synchronous error and `catch (reason: "full")` to handle the rejection after `await`.
+
+When you emit declarations, the compiler stores the extra types in `@sound` comments in `.d.ts` files. Standard TypeScript sees `Promise<T>` and ignores those comments. Keep the comments if you want other `--sound` projects to check the same contracts.
 
 ## What it flagged in real projects
 

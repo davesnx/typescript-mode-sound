@@ -1,54 +1,93 @@
-# sound-tour
+# Sound mode tour
 
-A tour of every rule sound mode enforces today, one section per rule.
+Run [index.ts](index.ts) to see the working examples. Then check
+[rejected.ts](rejected.ts) twice. With `strict` alone it passes. With
+`--sound` the compiler reports 21 errors, each marked `// expected: TS…`.
 
-- `index.ts` — each rule's section shows the SOUND-COMPLIANT way to write
-  the pattern it would otherwise reject. The file type-checks clean under
-  sound mode and runs at runtime, printing one line per section.
-- `rejected.ts` — the same patterns, written the UNSOUND way. Each offending
-  line carries a trailing `// expected: TS<code>` comment and a one-line
-  comment on the runtime failure sound mode prevents. This file is excluded
-  from `tsconfig.json` and checked only through `tsconfig.rejected.json`.
-- `vendor.d.ts` — the declaration-file side of the trust boundary. Sound mode
-  gates a value flow only when the target is declared in a `.ts` source.
-  Both programs include this file.
+## Run the tour
 
-## Build the compiler
-
-From the repository root:
+Build the fork's compiler from the repository root:
 
 ```sh
-cd tsc && go build -o ../built/local/tsc ./cmd/tsc
+go build -o built/local/tsc ./tsc/cmd/tsc
+cd examples/sound-tour
 ```
 
-or, equivalently:
+Use Node.js with type stripping enabled. No package installation is required.
 
 ```sh
-npx hereby build
+npm run check            # Check index.ts with --sound
+npm run run              # Run index.ts in Node.js
+npm run check:baseline   # Check rejected.ts with --sound false
+npm run check:rejected   # Check rejected.ts with --sound (expected exit 2)
 ```
 
-## Run the scripts
+Both `check` and `check:baseline` exit 0. Only
+[tsconfig.rejected.json](tsconfig.rejected.json) includes `rejected.ts`.
+Both configurations include [vendor.d.ts](vendor.d.ts) to illustrate the
+[declaration boundary](../README.md#the-trust-boundary).
 
-From this directory:
+## Follow a shelter application
 
-```sh
-npm run check            # ../../built/local/tsc -p tsconfig.json
-npm run check:rejected   # ../../built/local/tsc -p tsconfig.rejected.json
-npm run check:baseline   # the same file with --sound false
-npm run run              # node --experimental-strip-types index.ts
+The last part of `npm run run` prints:
+
+```text
+Luna says woof
+WAITING FOR A HOME
+gate: wait (1 read)
+applicant: ADA
+kennel: NORTH 7
+WELCOME
+reserved
+waitlist (full)
 ```
 
-`npm run check` exits 0 with no output: `index.ts` is sound-compliant.
+1. **[Check a placement](index.ts#L302-L320).** `isAdopted` switches on
+   `placement.meta.status`. From its two returns the compiler infers a type
+   guard. `announce` can call `bark()` on a dog or `toUpperCase()` on a
+   waiting message. [Repeating a case](rejected.ts#L217-L224) leaves
+   `"waiting"` uncovered and produces two diagnostics.
+2. **[Read the gate once](index.ts#L322-L337).** The getter returns `"closed"`
+   on the first read and `"open"` on the next. Saving `state` makes both
+   cases test the same value. Remove `const state = gate.state` and use
+   `gate.state` in both cases: the function can fall through (TS2366).
+   `switch (gate.state)` reads once too, but [returning `gate.state` inside
+   a case](rejected.ts#L226-L239) reads it again.
+3. **[Save the applicant's name](index.ts#L339-L351).** `clearName` deletes
+   the property. The earlier check still protects the saved string.
+   [Reading the property afterward](rejected.ts#L241-L251) would call
+   `toUpperCase()` on `undefined`.
+4. **[Normalize a kennel ID](index.ts#L353-L359).** The overloads preserve
+   strings and numbers. [Returning `0` for a string](rejected.ts#L253-L258)
+   would break `normalize(" north ").toUpperCase()`.
+5. **[Print a welcome message](index.ts#L361-L366).** Creating the closure
+   before `welcome` is safe. [Calling it before initialization](rejected.ts#L260-L265)
+   throws a `ReferenceError` because `runNow` calls it immediately.
+6. **[Reserve a space](index.ts#L368-L385).** `checkSpace` can throw `"full"`.
+   `reserve` is async, so that error rejects its `Promise<string, "full">`.
+   `reserveOrWait` uses `return await` inside `try` to catch the rejection
+   and return a waitlist message. [Discarding the Promise with `void`](rejected.ts#L272-L275)
+   leaves the rejection unhandled.
 
-`npm run check:baseline` exits 0 with no output too. Every diagnostic below
-comes from sound mode, not from an ordinary type mistake.
+The runnable file uses `/** @throws {"full"} */` so Node can strip the types.
+With the fork's compiler, you can also write the contract directly:
 
-`npm run run` prints one line per section of `index.ts`, ending with
-`found: Rex says woof`.
+```ts
+function checkSpace(available: boolean): string throws "full" {
+    if (!available) throw "full";
+    return "reserved";
+}
+```
+
+To try this, replace `checkSpace` and its annotation in `index.ts`, then run
+`npm run check`. Restore the annotation before running the tour in Node,
+whose type stripper doesn't parse `throws`.
+See [typed errors and Promise rejections](../../README.md#typed-errors-and-promise-rejections)
+for the difference between `return` and `return await`.
 
 ## Expected diagnostics
 
-`npm run check:rejected` exits 2 with exactly these thirteen diagnostics.
+Sites are `line,column` in [rejected.ts](rejected.ts).
 
 | Site   | Code      | Reason                                                              |
 | ------ | --------- | ------------------------------------------------------------------- |
@@ -65,33 +104,16 @@ comes from sound mode, not from an ordinary type mistake.
 | 191,7  | TS2375    | An explicit `undefined` reaches an optional property declared here.   |
 | 199,16 | TS2636    | `out T` is contradicted by a method that takes `T`.                   |
 | 215,7  | TS2322    | A conditional check clause is unmeasurable, so structure decides.     |
+| 218,13 | TS100083  | The switch omits `"waiting"`.                                       |
+| 221,14 | TS100084  | The second `"adopted"` case duplicates the first.                   |
+| 237,13 | TS2322    | The getter can return `"open"` on the next read.                    |
+| 250,12 | TS100076  | `clearName` deleted the property that the guard checked.             |
+| 256,33 | TS100077  | The string overload returns a number.                                |
+| 264,1  | TS100080  | `runNow` reads `welcome` before initialization.                      |
+| 269,21 | TS100078  | `checkSpace` throws `"full"` despite `@throws {never}`.             |
+| 275,1  | TS100079  | `void reserve()` discards a rejecting Promise.                      |
 
 Sites 71, 86, 105 and 215 report `TS2322`, and site 53 reports `TS2345`. The
 sound reason is the last line of each chain: `TS100075` for an array element,
 `TS100074` for a property. A reason code names the message and ends the
 chain. It does not replace the reported code.
-
-## What this tour covers
-
-The design document (`.workplace/docs/sound-plan-v5.md`) defines 23 rules, S1
-through S23. Sound mode as built today enforces:
-
-- the strict family, forced on;
-- method-syntax contravariance (S4);
-- mutable array element identity (S3), with readonly arrays still covariant
-  and fresh array literals exempt;
-- mutable property identity (S3), with readonly properties, getters and
-  methods still covariant, and fresh object literals exempt;
-- the union-write intersection rule (part of S13, TS100070);
-- the `never`-cast and `catch (e: any)` bans (both part of S1, TS100071 and
-  TS100072);
-- the generic-spread overwrite rule (S10, TS100073);
-- `exactOptionalPropertyTypes`, scoped to properties declared in `.ts`
-  sources;
-- syntactic declaration-site variance for generics declared in `.ts` sources
-  (S16).
-
-The other rules — typed exceptions, Promise rejection tracking,
-initialization order, overload checking, and the rest — are designed but not
-implemented. They compile and run under today's sound mode exactly as they
-would without it.
