@@ -109,6 +109,8 @@ type EmitResolver interface {
 	GetEnumMemberValue(node *ast.Node) evaluator.Result
 	IsLateBound(node *ast.Node) bool
 	IsOptionalParameter(node *ast.Node) bool
+	GetParameterEffect(param *ast.Node) string
+	IsGlobalPromiseReference(node *ast.Node) bool
 	IsThisPropertyAssignmentDeclarationRedundant(node *ast.Node) bool
 
 	// isolatedDeclarations-specific declaration emit

@@ -1757,6 +1757,9 @@ func (b *NodeBuilderImpl) symbolToParameterDeclaration(parameterSymbol *ast.Symb
 		/*initializer*/ nil,
 	)
 	b.ctx.approximateLength += len(parameterSymbol.Name) + 3
+	if b.ch.sound && parameterDeclaration != nil && ast.IsParameterDeclaration(parameterDeclaration) {
+		b.e.SetOriginal(parameterNode, parameterDeclaration)
+	}
 	return parameterNode
 }
 
@@ -1970,6 +1973,10 @@ func (b *NodeBuilderImpl) signatureToSignatureDeclarationHelper(signature *Signa
 		node = b.f.NewArrowFunction(modifierList, typeParamList, paramList, returnTypeNode, nil /*fullSignature*/, nil /*equalsGreaterThanToken*/, b.f.NewBlock(b.f.NewNodeList([]*ast.Node{}), false))
 	default:
 		panic("Unhandled kind in signatureToSignatureDeclarationHelper")
+	}
+
+	if b.ch.sound && ast.GetThrowsType(signature.declaration) != nil {
+		b.e.SetThrowsType(node, b.typeToTypeNode(b.ch.GetThrownTypeOfSignature(signature)))
 	}
 
 	// !!! TODO: Smuggle type arguments of signatures out for quickinfo
@@ -3200,6 +3207,9 @@ func (b *NodeBuilderImpl) typeReferenceToTypeNode(t *Type) *ast.TypeNode {
 		restoreFlags := b.saveRestoreFlags()
 		b.ctx.flags |= nodebuilder.FlagsForbidIndexedAccessSymbolReferences
 		finalRef := b.symbolToTypeNode(t.symbol, ast.SymbolFlagsType, typeArgumentNodes)
+		if b.ch.sound && finalRef != nil && b.ch.isReferenceToType(t, b.ch.getGlobalPromiseType()) {
+			b.e.MarkGlobalPromise(finalRef)
+		}
 		restoreFlags()
 		if resultType == nil {
 			return finalRef

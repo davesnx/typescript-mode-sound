@@ -53,6 +53,8 @@ type PrinterOptions struct {
 }
 
 type PrintHandlers struct {
+	ParameterEffect          func(param *ast.Node) string
+	IsGlobalPromiseReference func(node *ast.Node) bool
 	// A hook used by the Printer when generating unique names to avoid collisions with
 	// globally defined names that exist outside of the current source file.
 	HasGlobalName func(name string) bool
@@ -1479,6 +1481,14 @@ func (p *Printer) emitParameterName(node *ast.BindingName) {
 
 func (p *Printer) emitParameter(node *ast.ParameterDeclaration) {
 	state := p.enterNode(node.AsNode())
+	if p.ParameterEffect != nil {
+		if original := p.emitContext.ParseNode(node.AsNode()); original != nil && ast.IsParameterDeclaration(original) {
+			if effect := p.ParameterEffect(original); effect != "" {
+				p.writeComment("/* @sound " + effect + " */")
+				p.writeSpace()
+			}
+		}
+	}
 	p.emitModifierList(node.AsNode(), node.Modifiers(), true /*allowDecorators*/)
 	p.emitTokenNode(node.DotDotDotToken)
 	p.emitParameterName(node.Name())
@@ -1545,6 +1555,11 @@ func (p *Printer) emitInitializer(node *ast.Expression, equalTokenPos int, conte
 func (p *Printer) emitParameters(parentNode *ast.Node, parameters *ast.ParameterList) {
 	p.generateAllNames(parameters)
 	p.emitList((*Printer).emitParameterDeclarationNode, parentNode, parameters, LFParameters /*|core.IfElse(p.shouldAllowTrailingComma(parentNode, parameters), LFAllowTrailingComma, LFNone)*/) // TODO: preserve trailing comma after Strada migration
+	if p.IsGlobalPromiseReference != nil {
+		if t := p.throwsType(parentNode); t != nil {
+			p.emitSoundTypeComment("throws", t)
+		}
+	}
 }
 
 func canEmitSimpleArrowHead(parentNode *ast.Node, parameters *ast.ParameterList) bool {
@@ -1595,6 +1610,37 @@ func (p *Printer) emitSignature(node *ast.Node) {
 
 	p.emitParameters(node, n.Parameters)
 	p.emitTypeAnnotation(n.Type)
+	p.emitThrows(node)
+}
+
+func (p *Printer) throwsType(node *ast.Node) *ast.TypeNode {
+	var t *ast.TypeNode
+	if e := p.emitContext.emitNodes.TryGet(node); e != nil {
+		t = e.throwsType
+	}
+	if t == nil && p.currentSourceFile != nil && p.currentSourceFile.IsDeclarationFile {
+		t = ast.GetThrowsType(p.emitContext.MostOriginal(node))
+	}
+	return t
+}
+
+func (p *Printer) emitSoundTypeComment(kind string, t *ast.TypeNode) {
+	inner := NewPrinter(PrinterOptions{RemoveComments: true, Target: p.Options.Target}, PrintHandlers{}, p.emitContext)
+	text := inner.Emit(t, p.currentSourceFile)
+	p.writeSpace()
+	p.writeComment("/* @sound " + kind + " " + strings.ReplaceAll(text, "*/", `*\x2f`) + " */")
+}
+
+func (p *Printer) emitThrows(node *ast.Node) {
+	if p.IsGlobalPromiseReference != nil {
+		return
+	}
+	if t := p.throwsType(node); t != nil {
+		p.writeSpace()
+		p.writeKeyword("throws")
+		p.writeSpace()
+		p.emitTypeNodePreservingExtends(t, ast.TypePrecedenceLowest)
+	}
 }
 
 func (p *Printer) emitFunctionBody(body *ast.Block) {
@@ -1905,6 +1951,13 @@ func (p *Printer) emitTypeArguments(parentNode *ast.Node, nodes *ast.TypeArgumen
 	if nodes == nil {
 		return
 	}
+	if p.IsGlobalPromiseReference != nil && len(nodes.Nodes) == 2 && p.isGlobalPromise(parentNode) {
+		p.writePunctuation("<")
+		p.emitTypeArgument(nodes.Nodes[0])
+		p.emitSoundTypeComment("rejects", nodes.Nodes[1])
+		p.writePunctuation(">")
+		return
+	}
 	p.emitList((*Printer).emitTypeParameterDeclarationNode, parentNode, nodes, LFTypeArguments /*|core.IfElse(p.shouldAllowTrailingComma(parentNode, nodes), LFAllowTrailingComma, LFNone)*/) // TODO: preserve trailing comma after Strada migration
 }
 
@@ -1913,6 +1966,13 @@ func (p *Printer) emitTypeReference(node *ast.TypeReferenceNode) {
 	p.emitEntityName(node.TypeName)
 	p.emitTypeArguments(node.AsNode(), node.TypeArguments)
 	p.exitNode(node.AsNode(), state)
+}
+
+func (p *Printer) isGlobalPromise(node *ast.Node) bool {
+	if e := p.emitContext.emitNodes.TryGet(node); e != nil && e.globalPromise {
+		return true
+	}
+	return p.IsGlobalPromiseReference(p.emitContext.ParseNode(node))
 }
 
 // Emits the return type of a FunctionTypeNode or ConstructorTypeNode, including the arrow (`=>`)
@@ -1944,6 +2004,7 @@ func (p *Printer) emitFunctionType(node *ast.FunctionTypeNode) {
 	p.emitParameters(node.AsNode(), node.Parameters)
 	p.writeSpace()
 	p.emitReturnType(node.Type)
+	p.emitThrows(node.AsNode())
 	p.popNameGenerationScope(node.AsNode())
 	p.decreaseIndentIf(indented)
 	p.exitNode(node.AsNode(), state)
@@ -1962,6 +2023,7 @@ func (p *Printer) emitConstructorType(node *ast.ConstructorTypeNode) {
 	p.emitParameters(node.AsNode(), node.Parameters)
 	p.writeSpace()
 	p.emitReturnType(node.Type)
+	p.emitThrows(node.AsNode())
 	p.popNameGenerationScope(node.AsNode())
 	p.decreaseIndentIf(indented)
 	p.exitNode(node.AsNode(), state)

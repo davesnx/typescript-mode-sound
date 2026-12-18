@@ -1581,6 +1581,18 @@ func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature,
 		target = c.getCanonicalSignature(target)
 		source = c.instantiateSignatureInContextOf(source, target /*inferenceContext*/, nil, compareTypes)
 	}
+	if c.sound {
+		if annotation := ast.GetThrowsType(target.declaration); annotation != nil {
+			want := c.instantiateType(c.getTypeFromTypeNode(annotation), target.mapper)
+			got := c.GetThrownTypeOfSignature(source)
+			if compareTypes(got, want, false) == TernaryFalse {
+				if reportErrors {
+					errorReporter(diagnostics.Sound_mode_Colon_thrown_type_0_is_not_assignable_to_1, c.TypeToString(got), c.TypeToString(want))
+				}
+				return TernaryFalse
+			}
+		}
+	}
 	sourceCount := c.getParameterCount(source)
 	sourceRestType := c.getNonArrayRestType(source)
 	targetRestType := c.getNonArrayRestType(target)

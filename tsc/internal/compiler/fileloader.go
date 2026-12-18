@@ -405,6 +405,8 @@ func (p *fileLoader) parseSourceFile(t *parseTask) *ast.SourceFile {
 	parseOptions := ast.SourceFileParseOptions{
 		FileName:                       t.normalizedFilePath,
 		Path:                           path,
+		Sound:                          options.Sound.IsTrue(),
+		SoundLibrary:                   options.Sound.IsTrue() && t.libFile != nil && tspath.GetDirectoryPath(t.normalizedFilePath) == p.defaultLibraryPath,
 		ExternalModuleIndicatorOptions: ast.GetExternalModuleIndicatorOptions(t.normalizedFilePath, options, t.metadata),
 	}
 	if tspath.FileExtensionIsOneOf(t.normalizedFilePath, p.contentMapperExtensions) {

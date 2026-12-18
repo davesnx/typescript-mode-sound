@@ -1,50 +1,143 @@
+# TypeScript Sound Mode
 
-# TypeScript
+TypeScript Sound Mode is an experimental fork of [TypeScript](https://github.com/microsoft/TypeScript). It adds `--sound` to `tsc` to catch runtime errors that `--strict` lets through.
 
-[![CI](https://github.com/microsoft/TypeScript/actions/workflows/ci.yml/badge.svg)](https://github.com/microsoft/TypeScript/actions/workflows/ci.yml)
-[![npm version](https://badge.fury.io/js/typescript.svg)](https://www.npmjs.com/package/typescript)
-[![Downloads](https://img.shields.io/npm/dm/typescript.svg)](https://www.npmjs.com/package/typescript)
-[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/microsoft/TypeScript/badge)](https://securityscorecards.dev/viewer/?uri=github.com/microsoft/TypeScript)
+For example, this code passes `--strict` and crashes on the last line:
 
+```ts
+const counter = { value: 1 };
+const alias: { value: number | string } = counter;
 
-[TypeScript](https://www.typescriptlang.org/) is a language for application-scale JavaScript. TypeScript adds optional types to JavaScript that support tools for large-scale JavaScript applications for any browser, for any host, on any OS. TypeScript compiles to readable, standards-based JavaScript. Try it out at the [playground](https://www.typescriptlang.org/play/), and stay up to date via [our blog](https://devblogs.microsoft.com/typescript/) and [Twitter account](https://twitter.com/typescript).
-
-Find others who are using TypeScript at [our community page](https://www.typescriptlang.org/community/).
-
-## Installing
-
-For the latest stable version:
-
-```bash
-npm install -D typescript
+alias.value = "one";
+counter.value.toFixed(); // TypeError: counter.value.toFixed is not a function
 ```
 
-For our nightly builds:
+Both names refer to the same object. Writing through `alias` turns `counter.value` into a string, but TypeScript still treats it as a number.
 
-```bash
-npm install -D typescript@next
+`--sound` rejects the assignment to `alias` on line 2. If you only need to read the value, declare `alias` as `{ readonly value: number | string }`. The compiler then rejects the write on line 4.
+
+`--sound` also checks [what a function can throw and who handles a rejected Promise](#typed-errors-and-promise-rejections).
+
+## Try it
+
+Build the compiler from source with [Go 1.27 or later](https://go.dev/dl/). The `typescript` package on npm doesn't include this flag.
+
+```sh
+git clone --depth 1 https://github.com/davesnx/typescript-mode-sound.git
+cd typescript-mode-sound
+go build -o built/local/tsc ./tsc/cmd/tsc
+./built/local/tsc -p examples/sound-tour
 ```
 
-## Contribute
+The last command should finish with no output. Now check the [rejected examples](examples/sound-tour/rejected.ts) twice:
 
-There are many ways to [contribute](CONTRIBUTING.md) to TypeScript.
-* [Submit bugs](https://github.com/microsoft/TypeScript/issues) and help us verify fixes as they are checked in.
-* Review the [source code changes](https://github.com/microsoft/TypeScript/pulls).
-* Engage with other TypeScript users and developers on [StackOverflow](https://stackoverflow.com/questions/tagged/typescript).
-* Help each other in the [TypeScript Community Discord](https://discord.gg/typescript).
-* Join the [#typescript](https://twitter.com/search?q=%23TypeScript) discussion on Twitter.
-* [Contribute bug fixes](CONTRIBUTING.md).
+```sh
+./built/local/tsc -p examples/sound-tour/tsconfig.rejected.json --sound false
+./built/local/tsc -p examples/sound-tour/tsconfig.rejected.json --sound
+```
 
-This project has adopted the [Microsoft Open Source Code of Conduct](https://opensource.microsoft.com/codeofconduct/). For more information see
-the [Code of Conduct FAQ](https://opensource.microsoft.com/codeofconduct/faq/) or contact [opencode@microsoft.com](mailto:opencode@microsoft.com)
-with any additional questions or comments.
+The first command passes with `strict` enabled. The second reports 13 errors. The [tour](examples/sound-tour/) pairs each error with [code that passes](examples/sound-tour/index.ts).
 
-## Documentation
+To check your own project without emitting JavaScript, run this from the fork's root:
 
-*  [TypeScript in 5 minutes](https://www.typescriptlang.org/docs/handbook/typescript-in-5-minutes.html)
-*  [Programming handbook](https://www.typescriptlang.org/docs/handbook/intro.html)
-*  [Homepage](https://www.typescriptlang.org/)
+```sh
+./built/local/tsc --sound --noEmit -p /path/to/your/tsconfig.json
+```
 
-## Roadmap
+You can also set `"sound": true` under `compilerOptions` if you use this fork's `tsc`.
 
-For details on our planned features and future direction, please refer to our [roadmap](https://github.com/microsoft/TypeScript/wiki/Roadmap).
+## What `--sound` checks
+
+`--sound` turns on the `strict` family of checks and adds these rules:
+
+- **Writable properties and arrays.** The opening example works with arrays too. Passing a `Dog[]` to a function that takes `Animal[]` lets it push a `Cat`. If the function only reads the array, give it a `readonly Animal[]`.
+- **Method parameters.** If an interface says `adopt(animal: Animal)`, an implementation that only accepts dogs could crash when a caller passes a cat.
+- **Generic types.** The compiler checks `in` and `out` annotations. For example, `interface Sink<out T> { put(value: T): void }` declares `T` as an output but takes it as an input. The compiler also [checks the resulting property types](examples/sound-tour/rejected.ts#L209-L215) when a conditional type depends on `T`.
+- **Object spreads.** In `{ ...obj, id: 1 }`, the new `id` replaces the old one. A generic function can't promise to return the original type `T` if `obj.id` could have been a string. The compiler also flags conflicting properties in `{ ...{ id: "a" }, ...{ id: 1 } }`.
+- **Optional properties.** In your `.ts` files, `name?: string` allows an absent key. To allow `name: undefined` too, write `name?: string | undefined`.
+- **Assertions and catch clauses.** The compiler rejects `as never` and `catch (err: any)`. Leave the catch variable unannotated to infer the error type. If the compiler can't determine what might be thrown, it uses `unknown`.
+- **Narrowing after mutation.** If `clearName(user)` can delete `user.name`, check `user.name` again before calling `user.name.toUpperCase()`.
+- **Overloads.** If `convert(string)` promises a string and `convert(number)` promises a number, an implementation that always returns `42` breaks the first overload.
+- **Initialization order.** A callback can read a `const` before its declaration runs if the function receiving the callback calls it immediately.
+
+**Writes through unions** can break the link between a tag and its value:
+
+```ts
+type Result = { ok: true; value: number } | { ok: false; value: string };
+
+function reset(result: Result) {
+  result.value = 0; // What if result.ok is false?
+}
+```
+
+`--strict` accepts the write. Now a caller can check `!result.ok`, call `result.value.toUpperCase()`, and find a number. `--sound` requires the write to be valid for both cases. Here, `if (result.ok) result.value = 0` is safe.
+
+Passing these checks doesn't guarantee a program is sound. For example, calls to functions declared in `.d.ts` files still use TypeScript's usual argument checks. See the [examples](examples/) for the scope and exceptions.
+
+## Typed errors and Promise rejections
+
+`Promise<number>` tells you what you get on success. What can go wrong, and who handles it?
+
+With `--sound`, `throws E` describes errors a function can throw when you call it. `Promise<T, E>` describes a Promise that fulfills with `T` or rejects with `E`. If you leave out `E`, the rejection type defaults to `unknown`.
+
+```ts
+declare function fetchConfig(): Promise<string, "offline"> throws never;
+declare function parsePort(text: string): number throws "invalid port";
+
+async function loadPort(): Promise<number, "offline" | "invalid port"> {
+  return parsePort(await fetchConfig());
+}
+
+loadPort(); // TS100079: nobody handles the rejection
+```
+
+`throws never` means calling `fetchConfig()` can't throw synchronously. Its Promise can still reject with `"offline"`. If the request succeeds, `parsePort` can throw `"invalid port"`. Inside `loadPort`, either failure rejects the returned Promise.
+
+`--sound` flags both `loadPort()` and `void loadPort()` because neither handles the rejection. You can return the Promise to your caller or handle the failure yourself. For example, replace the last line with:
+
+```ts
+async function portOrDefault(): Promise<number, never> {
+  try {
+    return await loadPort();
+  } catch {
+    return 8080;
+  }
+}
+```
+
+**Why `return await`?** If `loadPort()` rejects, `await` throws inside the `try` and the `catch` supplies the default port. Change it to `return loadPort()` and the rejection goes straight to the caller. `--sound` flags that change because `portOrDefault` declares that its Promise can never reject.
+
+`.catch()` returns another Promise. If the handler throws, the caller still has a rejection to handle:
+
+```ts
+loadPort().catch(() => 8080); // OK: the handler returns a number
+loadPort().catch(() => { throw "fallback failed"; }); // TS100079
+```
+
+This syntax requires the fork's compiler with `--sound`. When you emit declarations, the compiler stores the extra types in `@sound` comments in `.d.ts` files. Standard TypeScript sees `Promise<T>` and ignores those comments. Keep the comments if you want other `--sound` projects to check the same contracts.
+
+## What it flagged in real projects
+
+Each example passed with `--sound false` and failed with `--sound`. These diagnostics point to assumptions worth reviewing. They don't establish that the projects have runtime bugs.
+
+- [Zod 3.23.8](https://github.com/colinhacks/zod/blob/ca42965df46b2f7e2747db29c40a26bcb32a51d5/src/types.ts#L5301) exports `NEVER` as `INVALID as never`. The assertion gives a real object the type `never` (`TS100071`).
+- In [Hono 4.13.8](https://github.com/honojs/hono/blob/098e11912ab244c5c33931de007f04dc8e3c2929/src/adapter/aws-lambda/handler.ts#L629-L641), `getProcessor` selects a processor based on the incoming Lambda event. Its return type says the processor can handle *any* Lambda event, even when the selected processor only accepts load balancer events (`TS2322`).
+- The [Redux Essentials example app](https://github.com/reduxjs/redux-essentials-example-app/blob/ec4657debf4e516a88bb91839fcc894d735a5a2e/src/api/client.ts#L44-L45) catches `err: any` and reads `err.message` without checking what was thrown (`TS100072`).
+
+### Unhandled rejections the compiler missed
+
+We reproduced these failures in Node.js. The compiler didn't report them in our tests:
+
+- **[Zod 3.23.8](https://github.com/colinhacks/zod/blob/ca42965df46b2f7e2747db29c40a26bcb32a51d5/src/types.ts#L225-L230).** With a rejecting async transform, `parse("ok", { async: true })` throws a synchronous error. The caller can catch it and still get an unhandled rejection from the transform. `await schema.parseAsync("ok")` lets the caller catch the original error.
+- **[Hono 4.13.8](https://github.com/honojs/hono/blob/098e11912ab244c5c33931de007f04dc8e3c2929/src/jsx/dom/server.ts#L29-L34).** `renderToString` throws when a component returns a Promise. If the component rejects, the caller never gets that Promise to handle the failure.
+- **Hono streaming.** Both [`stream`](https://github.com/honojs/hono/blob/098e11912ab244c5c33931de007f04dc8e3c2929/src/helper/streaming/stream.ts#L26-L44) and [`streamSSE`](https://github.com/honojs/hono/blob/098e11912ab244c5c33931de007f04dc8e3c2929/src/helper/streaming/sse.ts#L49-L100) call `onError` when the producer fails. If `onError` itself rejects, the response can still return HTTP 200 while Node reports an unhandled rejection.
+
+## Report an issue
+
+GitHub Issues is currently disabled for this fork. Once it's enabled, please [open an issue here](https://github.com/davesnx/typescript-mode-sound/issues) for missed errors, safe code that `--sound` rejects, or compiler crashes.
+
+Include a small example, your `tsconfig.json`, the fork's commit (`git rev-parse HEAD`), and what happens with `--sound` and `--sound false`.
+
+## License
+
+[Apache 2.0](LICENSE.txt) · [Third-party notices](NOTICE.txt)

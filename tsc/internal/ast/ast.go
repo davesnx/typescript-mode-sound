@@ -2462,6 +2462,7 @@ type SourceFile struct {
 	data   map[sourceFileDataKey]any
 
 	// Fields set by parser
+	ThrowsTypes                 map[*NodeList]*TypeNode
 	diagnostics                 []*Diagnostic
 	jsDiagnostics               []*Diagnostic
 	jsdocDiagnostics            []*Diagnostic
@@ -2797,6 +2798,7 @@ func (node *SourceFile) copyFrom(other *SourceFile) {
 	node.LanguageVariant = other.LanguageVariant
 	node.ScriptKind = other.ScriptKind
 	node.IsDeclarationFile = other.IsDeclarationFile
+	node.ThrowsTypes = other.ThrowsTypes
 	node.UsesUriStyleNodeCoreModules = other.UsesUriStyleNodeCoreModules
 	node.imports = other.imports
 	node.ModuleAugmentations = other.ModuleAugmentations

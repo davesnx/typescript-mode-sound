@@ -366,5 +366,33 @@
     "Sound mode: a mutable array's element type '{0}' must be identical to '{1}'; a wider or narrower element would let a write through one alias be read through the other.": {
         "category": "Error",
         "code": 100075
+    },
+    "Sound mode S6: {0}": {
+        "category": "Error",
+        "code": 100076
+    },
+    "Sound mode S11: {0}": {
+        "category": "Error",
+        "code": 100077
+    },
+    "Sound mode S16: {0}": {
+        "category": "Error",
+        "code": 100078
+    },
+    "Sound mode S17: {0}": {
+        "category": "Error",
+        "code": 100079
+    },
+    "Sound mode S18: {0}": {
+        "category": "Error",
+        "code": 100080
+    },
+    "Sound mode: catch type '{0}' does not cover incoming errors of type '{1}'.": {
+        "category": "Error",
+        "code": 100081
+    },
+    "Sound mode: thrown type '{0}' is not assignable to '{1}'.": {
+        "category": "Error",
+        "code": 100082
     }
 }

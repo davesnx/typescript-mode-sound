@@ -56,6 +56,35 @@ func (r *EmitResolver) GetJsxFactoryEntity(location *ast.Node) *ast.Node {
 	return r.checker.getJsxFactoryEntity(location)
 }
 
+func (r *EmitResolver) GetParameterEffect(param *ast.Node) string {
+	if host, ok := r.checker.program.(interface {
+		SoundParameterEffect(check *Checker, param *ast.Node) string
+	}); ok {
+		r.checkerMu.Lock()
+		defer r.checkerMu.Unlock()
+		return host.SoundParameterEffect(r.checker, param)
+	}
+	return ""
+}
+
+func (r *EmitResolver) IsGlobalPromiseReference(node *ast.Node) bool {
+	if node == nil {
+		return false
+	}
+	r.checkerMu.Lock()
+	defer r.checkerMu.Unlock()
+	if ast.IsTypeReferenceNode(node) {
+		name := node.AsTypeReferenceNode().TypeName
+		sym := r.checker.resolveEntityName(name, ast.SymbolFlagsType, true, false, nil)
+		return sym != nil && sym == r.checker.getGlobalPromiseType().symbol
+	}
+	if ast.IsExpressionWithTypeArgumentsInClassExtendsClause(node) && ast.IsEntityNameExpression(node.Expression()) {
+		sym := r.checker.resolveEntityName(node.Expression(), ast.SymbolFlagsValue, true, false, nil)
+		return sym != nil && sym == r.checker.getGlobalPromiseConstructorSymbolOrNil()
+	}
+	return false
+}
+
 func (r *EmitResolver) GetJsxFragmentFactoryEntity(location *ast.Node) *ast.Node {
 	r.checkerMu.Lock()
 	defer r.checkerMu.Unlock()

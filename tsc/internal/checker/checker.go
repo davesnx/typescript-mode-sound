@@ -620,6 +620,7 @@ type Checker struct {
 	exactOptionalPropertyTypes                  bool
 	soundScopedExactOptional                    bool
 	sound                                       bool
+	soundEffects                                map[*ast.Node]*Type
 	canCollectSymbolAliasAccessibilityData      bool
 	wasCanceled                                 bool
 	arrayVariances                              []VarianceFlags
@@ -1250,7 +1251,8 @@ func (c *Checker) getGlobalType(name string, arity int, reportErrors bool) *Type
 	if symbol != nil {
 		if symbol.Flags&(ast.SymbolFlagsClass|ast.SymbolFlagsInterface) != 0 {
 			t := c.getDeclaredTypeOfSymbol(symbol)
-			if len(t.AsInterfaceType().TypeParameters()) == arity {
+			count := len(t.AsInterfaceType().TypeParameters())
+			if count == arity || c.sound && name == "Promise" && arity == 1 && count == 2 {
 				return t
 			}
 			if reportErrors {
@@ -2813,6 +2815,11 @@ func (c *Checker) checkSignatureDeclaration(node *ast.Node) {
 	c.checkTypeParameters(node.TypeParameters())
 	c.checkUnmatchedJSDocParameters(node)
 	c.checkSourceElements(node.Parameters())
+	if c.sound {
+		if thrown := ast.GetThrowsType(node); thrown != nil {
+			c.checkSourceElement(thrown)
+		}
+	}
 	returnTypeNode := node.Type()
 	if returnTypeNode != nil {
 		c.checkSourceElement(returnTypeNode)
@@ -4304,7 +4311,11 @@ func (c *Checker) checkCatchClause(node *ast.Node) {
 		if typeNode != nil {
 			t := c.getTypeFromTypeNode(typeNode)
 			if t != nil && t.flags&TypeFlagsAnyOrUnknown == 0 {
-				c.grammarErrorOnFirstToken(typeNode, diagnostics.Catch_clause_variable_type_annotation_must_be_any_or_unknown_if_specified)
+				if !c.sound || ast.IsInJSFile(typeNode) {
+					c.grammarErrorOnFirstToken(typeNode, diagnostics.Catch_clause_variable_type_annotation_must_be_any_or_unknown_if_specified)
+				} else if incoming := c.soundEscapes(node.Parent.AsTryStatement().TryBlock); !c.isTypeAssignableTo(incoming, t) {
+					c.error(typeNode, diagnostics.Sound_mode_Colon_catch_type_0_does_not_cover_incoming_errors_of_type_1, c.TypeToString(t), c.TypeToString(incoming))
+				}
 			} else if c.sound && !ast.IsInJSFile(typeNode) && t != nil && t.flags&TypeFlagsAny != 0 {
 				// `--strict` already makes a bare `catch (e)` `unknown` via
 				// useUnknownInCatchVariables; only an explicit `: any` annotation still gets
@@ -7571,6 +7582,9 @@ func (c *Checker) getQuickTypeOfExpression(node *ast.Node) *Type {
 	// Optimize for the common case of a call to a function with a single non-generic call
 	// signature where we can just fetch the return type without checking the arguments.
 	case ast.IsCallExpression(expr) && expr.Expression().Kind != ast.KindSuperKeyword && !ast.IsRequireCall(expr, true /*requireStringLiteralLikeArgument*/) && !c.isSymbolOrSymbolForCall(expr) && !ast.IsImportCall(expr):
+		if c.isSoundPromiseCall(expr) {
+			return nil
+		}
 		if isCallChain(expr) {
 			return c.getReturnTypeOfSingleNonGenericSignatureOfCallChain(expr)
 		}
@@ -8548,6 +8562,12 @@ func (c *Checker) checkCallExpression(node *ast.Node, checkMode CheckMode) *Type
 		return c.resolveExternalModuleTypeByLiteral(node.Arguments()[0])
 	}
 	returnType := c.getReturnTypeOfSignature(signature)
+	if c.isSoundPromiseCall(node) && signature.declaration != nil && c.GetPromiseRejectionType(returnType) == c.unknownType &&
+		c.program.IsSourceFileDefaultLibrary(ast.GetSourceFileOfNode(signature.declaration).Path()) {
+		if reason := c.soundEscapes(node); reason != c.unknownType {
+			return c.createTypeReference(c.getGlobalPromiseType(), []*Type{c.getTypeArguments(returnType)[0], reason})
+		}
+	}
 	// Treat any call to the global 'Symbol' function that is part of a const variable or readonly property
 	// as a fresh unique symbol literal type.
 	if returnType.flags&TypeFlagsESSymbolLike != 0 && c.isSymbolOrSymbolForCall(node) {
@@ -11375,6 +11395,7 @@ func (c *Checker) checkIdentifier(node *ast.Node, checkMode CheckMode) *Type {
 		immediateDeclaration.Initializer() == nil && immediateDeclaration.AsVariableDeclaration().ExclamationToken == nil &&
 		c.isMutableLocalVariableDeclaration(immediateDeclaration) && !c.isSymbolAssignedDefinitely(symbol)
 	assumeInitialized := isParameter ||
+		c.sound && ast.IsVariableDeclaration(declaration) && ast.IsCatchClause(declaration.Parent) ||
 		isAlias ||
 		(isOuterVariable && !isNeverInitialized) ||
 		isSpreadDestructuringAssignmentTarget ||
@@ -17127,6 +17148,16 @@ func (c *Checker) getTypeForVariableLikeDeclaration(declaration *ast.Node, inclu
 	// Use type from type annotation if one is present
 	declaredType := c.tryGetTypeFromTypeNode(declaration)
 	if ast.IsCatchClauseVariableDeclarationOrBindingElement(declaration) {
+		if c.sound && !ast.IsInJSFile(declaration) && ast.IsCatchClause(declaration.Parent) {
+			if declaredType != nil {
+				return declaredType
+			}
+			incoming := c.soundEscapes(declaration.Parent.Parent.AsTryStatement().TryBlock)
+			if incoming.flags&TypeFlagsNever != 0 {
+				return c.unknownType
+			}
+			return incoming
+		}
 		if declaredType != nil {
 			// If the catch clause is explicitly annotated with any or unknown, accept it, otherwise error.
 			if declaredType.flags&TypeFlagsAnyOrUnknown != 0 {
@@ -20844,7 +20875,7 @@ func (c *Checker) getReturnTypeFromBody(fn *ast.Node, checkMode CheckMode) *Type
 	// Promise/A+ compatible implementation will always assimilate any foreign promise, so the
 	// return type of the body is awaited type of the body, wrapped in a native Promise<T> type.
 	if isAsync {
-		return c.createPromiseType(returnType)
+		return c.createPromiseTypeForFunction(returnType, fn)
 	}
 	return returnType
 }
@@ -20940,12 +20971,23 @@ func (c *Checker) checkAndAggregateYieldOperandTypes(fn *ast.Node, checkMode Che
 }
 
 func (c *Checker) createPromiseType(promisedType *Type) *Type {
+	return c.createPromiseTypeForFunction(promisedType, nil)
+}
+
+func (c *Checker) createPromiseTypeForFunction(promisedType *Type, fn *ast.Node) *Type {
 	// creates a `Promise<T>` type where `T` is the promisedType argument
 	globalPromiseType := c.getGlobalPromiseTypeChecked()
 	if globalPromiseType != c.emptyGenericType {
 		// if the promised type is itself a promise, get the underlying type; otherwise, fallback to the promised type
 		// Unwrap an `Awaited<T>` to `T` to improve inference.
 		promisedType = core.OrElse(c.getAwaitedTypeNoAlias(c.unwrapAwaitedType(promisedType)), c.unknownType)
+		if c.sound && len(globalPromiseType.AsInterfaceType().TypeParameters()) == 2 {
+			reason := c.unknownType
+			if fn != nil && ast.IsAsyncFunction(fn) && fn.Body() != nil {
+				reason = c.soundEscapes(fn)
+			}
+			return c.createTypeReference(globalPromiseType, []*Type{promisedType, reason})
+		}
 		return c.createTypeReference(globalPromiseType, []*Type{promisedType})
 	}
 	return c.unknownType
@@ -20963,8 +21005,62 @@ func (c *Checker) createPromiseLikeType(promisedType *Type) *Type {
 	return c.unknownType
 }
 
+func (c *Checker) GetThrownTypeOfSignature(sig *Signature) *Type {
+	if sig == nil || sig.declaration == nil {
+		return c.unknownType
+	}
+	fn := sig.declaration
+	if ast.IsAsyncFunction(fn) {
+		return c.neverType
+	}
+	if t := ast.GetThrowsType(fn); t != nil {
+		return c.instantiateType(c.getTypeFromTypeNode(t), sig.mapper)
+	}
+	if ast.IsFunctionLikeDeclaration(fn) && fn.Body() != nil && ast.GetFunctionFlags(fn)&ast.FunctionFlagsGenerator == 0 {
+		return c.instantiateType(c.soundEscapes(fn), sig.mapper)
+	}
+	return c.unknownType
+}
+
+func (c *Checker) isSoundPromiseCall(node *ast.Node) bool {
+	if c.sound && ast.IsCallExpression(node) && ast.IsPropertyAccessExpression(node.Expression()) {
+		switch node.Expression().Name().Text() {
+		case "then", "catch", "finally", "all", "race", "allSettled":
+			return true
+		}
+	}
+	return false
+}
+
+func (c *Checker) GetPromiseRejectionType(t *Type) *Type {
+	if c.sound && t != nil && c.isReferenceToType(t, c.getGlobalPromiseType()) {
+		if args := c.getTypeArguments(t); len(args) == 2 {
+			return args[1]
+		}
+	}
+	return nil
+}
+
+func (c *Checker) soundEscapes(block *ast.Node) *Type {
+	if t := c.soundEffects[block]; t != nil {
+		return t
+	}
+	if host, ok := c.program.(interface {
+		SoundEscapes(check *Checker, block *ast.Node) *Type
+	}); ok {
+		if c.soundEffects == nil {
+			c.soundEffects = make(map[*ast.Node]*Type)
+		}
+		c.soundEffects[block] = c.unknownType
+		t := host.SoundEscapes(c, block)
+		c.soundEffects[block] = t
+		return t
+	}
+	return c.unknownType
+}
+
 func (c *Checker) createPromiseReturnType(fn *ast.Node, promisedType *Type) *Type {
-	promiseType := c.createPromiseType(promisedType)
+	promiseType := c.createPromiseTypeForFunction(promisedType, fn)
 	if promiseType == c.unknownType {
 		c.error(fn, core.IfElse(ast.IsImportCall(fn),
 			diagnostics.A_dynamic_import_call_returns_a_Promise_Make_sure_you_have_a_declaration_for_Promise_or_include_ES2015_in_your_lib_option,
@@ -23045,6 +23141,11 @@ func (c *Checker) getObjectTypeInstantiation(t *Type, m *TypeMapper, alias *Type
 func (c *Checker) isTypeParameterPossiblyReferenced(tp *Type, node *ast.Node) bool {
 	var containsReference func(*ast.Node) bool
 	containsReference = func(node *ast.Node) bool {
+		if c.sound {
+			if thrown := ast.GetThrowsType(node); thrown != nil && containsReference(thrown) {
+				return true
+			}
+		}
 		switch node.Kind {
 		case ast.KindThisType:
 			return tp.AsTypeParameter().isThisType

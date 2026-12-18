@@ -190,7 +190,11 @@ func (b *NodeBuilderImpl) pseudoTypeToNode(t *pseudochecker.PseudoType) *ast.Nod
 		}
 		params := b.pseudoParametersToNodeList(d.Parameters)
 		returnType := b.pseudoTypeToNode(d.ReturnType)
-		return b.f.NewFunctionTypeNode(typeParams, params, returnType)
+		node := b.f.NewFunctionTypeNode(typeParams, params, returnType)
+		if thrown := ast.GetThrowsType(d.Signature); thrown != nil {
+			b.e.SetThrowsType(node, b.reuseNode(thrown))
+		}
+		return node
 	case pseudochecker.PseudoTypeKindTuple:
 		var res []*ast.Node
 		elements := t.AsPseudoTypeTuple().Elements
@@ -301,6 +305,15 @@ func (b *NodeBuilderImpl) pseudoTypeToNode(t *pseudochecker.PseudoType) *ast.Nod
 					nil,
 				)
 			}
+			if cleanup != nil {
+				if thrown := ast.GetThrowsType(e.Signature()); thrown != nil {
+					sig := newProp
+					if ast.IsPropertySignatureDeclaration(sig) {
+						sig = sig.Type()
+					}
+					b.e.SetThrowsType(sig, b.reuseNode(thrown))
+				}
+			}
 			if b.ctx.enclosingFile == ast.GetSourceFileOfNode(e.Name) {
 				b.e.SetCommentRange(newProp, e.Name.Parent.Loc)
 			}
@@ -352,6 +365,9 @@ func (b *NodeBuilderImpl) pseudoParameterToNode(p *pseudochecker.PseudoParameter
 	)
 	if original := p.Name.Parent; ast.IsParameterDeclaration(original) {
 		b.setCommentRange(parameter, original)
+		if b.ch.sound {
+			b.e.SetOriginal(parameter, original)
+		}
 	}
 	return parameter
 }
