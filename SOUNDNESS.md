@@ -2,11 +2,9 @@
 
 Start with a program the compiler accepts and a runtime observation that contradicts its type. Keep that program and a safe version that differs in one detail. A change that rejects both can hide a regression just as easily as a change that accepts both.
 
-## One checker, versioned package evidence
+## Checking a package
 
-Use `--sound` for both producers and consumers. There is no version selector. Versions 1 and 2 identify what the producing compiler checked before it wrote a declaration. The source language is shared, and fixing a missed error can change the verdict on existing code.
-
-For example, an earlier compiler accepted this function and emitted a version 1 declaration that agreed with its JavaScript:
+Use `--sound` for both producers and consumers. The producer checks the implementation because the exported type alone cannot tell a consumer when a callback runs:
 
 ```ts
 export function test() {
@@ -18,11 +16,11 @@ export function test() {
 }
 ```
 
-Creating the bound function is safe. Calling it before `text` initializes throws `ReferenceError`. Move `const text = "ok"` above `const result = run()` and the same call returns `"ok"`. The declaration `test(): string` cannot distinguish those implementations.
+Creating the bound function is safe. Calling it before `text` initializes throws `ReferenceError`. The checker reports TS100080 at `run()`. Move `const text = "ok"` above `const result = run()` and the same call returns `"ok"`.
 
-The current checker reports TS100080 on the early call. A consumer reports TS100094 for a version 1 package, even when the old declaration and JavaScript match. Rebuild the dependency from source, then its dependents, using the same compiler with `--sound --declaration`. Ship the resulting `.d.ts` and JavaScript together. Editing a header cannot rerun a check.
+Build with `--sound --declaration`. The compiler writes `/* @sound contract */` at the start of the `.d.ts` file and records digests for the declaration, JavaScript and checked dependencies. The consumer reports TS100094 if the files no longer match. Matching digests establish consistency. They cannot identify which checks the producer ran or authenticate the producer.
 
-When changing the format, follow `SoundContractHeader` from [compiler options](tsc/internal/core/compileroptions.go) through the printer and parser to [module validation](tsc/internal/compiler/sound.go). Test a safe old package too. Replace just its declaration in a warm build and restore the current one. The consumer must reject the old evidence and recover without a clean build. Matching file digests check consistency. They do not authenticate the producer.
+When changing a check, rebuild dependencies from source before their consumers. To test [module validation](tsc/internal/compiler/sound.go), replace just the JavaScript in a warm build. Verify that the consumer rejects the mismatch and recovers when you restore the original file.
 
 ## Where the runtime can disagree
 

@@ -51,7 +51,7 @@ func Analyze(c *lab.Context) {
 			sym := c.Checker.GetSymbolAtLocation(n)
 			return sym != nil && sym.Flags&ast.SymbolFlagsAccessor != 0
 		}
-		return ast.IsCallExpression(n) || ast.IsNewExpression(n)
+		return ast.IsCallOrNewExpression(n) || ast.IsTaggedTemplateExpression(n)
 	}
 	references := map[*ast.Node][]*ast.Node{}
 	immediateReferences := func(root *ast.Node) []*ast.Node {
@@ -545,14 +545,8 @@ func checkModuleInitialization(c *lab.Context, bindings map[*ast.Symbol]*ast.Nod
 			if hasAccessors {
 				checkAccess(n)
 			}
-			if ast.IsTaggedTemplateExpression(n) {
-				enqueue(calls.Resolve(n.AsTaggedTemplateExpression().Tag, nil))
-				if sig := c.Checker.GetResolvedSignature(n); sig != nil {
-					enqueue(sig.Declaration())
-				}
-			}
-			if ast.IsCallExpression(n) || ast.IsNewExpression(n) {
-				target, args := invocation(n)
+			if ast.IsCallOrNewExpression(n) || ast.IsTaggedTemplateExpression(n) {
+				target, args := invocation(c.Checker, n)
 				callee := calls.Resolve(target, nil)
 				if formatter := c.Checker.SoundFormatterForCall(n); formatter != nil {
 					enqueue(formatter.Method)
@@ -561,7 +555,7 @@ func checkModuleInitialization(c *lab.Context, bindings map[*ast.Symbol]*ast.Nod
 					callee = constructorOf(c, target)
 				}
 				var decl *ast.Node
-				if callee == nil || hasAccessors {
+				if callee == nil || hasAccessors || ast.IsTaggedTemplateExpression(n) {
 					if sig := c.Checker.GetResolvedSignature(n); sig != nil {
 						decl = sig.Declaration()
 						enqueue(decl)
@@ -794,16 +788,11 @@ func executionScope(n *ast.Node) *ast.Node {
 	return nil
 }
 
-func invocation(n *ast.Node) (*ast.Node, []*ast.Node) {
-	if n.Kind == ast.KindCallExpression {
-		call := n.AsCallExpression()
-		return call.Expression, call.Arguments.Nodes
+func invocation(c *checker.Checker, n *ast.Node) (*ast.Node, []*ast.Node) {
+	if ast.IsTaggedTemplateExpression(n) {
+		return n.AsTaggedTemplateExpression().Tag, c.GetEffectiveCallArguments(n)
 	}
-	call := n.AsNewExpression()
-	if call.Arguments != nil {
-		return call.Expression, call.Arguments.Nodes
-	}
-	return call.Expression, nil
+	return n.Expression(), n.Arguments()
 }
 
 type initializationFrame struct {
@@ -826,7 +815,7 @@ func (frame initializationFrame) targets(call *ast.Node, args map[*ast.Symbol]*a
 		}
 		return false
 	}
-	target, actual := invocation(call)
+	target, actual := invocation(frame.Checker, call)
 	frame.args, frame.remaining = args, 512
 	return frame.expand(actual, func(values []*ast.Node) bool {
 		return frame.invoke(call, target, values, visit)

@@ -422,7 +422,7 @@ const words: string[] = [1, "two"].filter(isString); // OK
 
 `throws E` and `Promise<T, E>` require this fork with `--sound`. When you emit `.d.ts` files, the compiler saves the extra types in `@sound` comments. Standard TypeScript sees `Promise<T>` and ignores the comments. Keep them so other `--sound` projects can check the same error types.
 
-There is one `--sound` mode. The number in `/* @sound contract 2 */` versions the evidence that travels with a package. If you see TS100094 for a version 1 package, rebuild it from source with the current compiler and distribute its JavaScript and declarations together. Rebuild dependencies first. Changing the header by hand would skip checks that earlier compilers missed.
+Build the package with `--sound --declaration` and ship the JavaScript and `.d.ts` files together. Each checked declaration starts with `/* @sound contract */`. If a consumer reports TS100094, rebuild the package and its checked dependencies from source with the same compiler, starting with the dependencies.
 
 For examples of what can go wrong across a package boundary and how to test a stronger guarantee, see [Working toward full soundness](SOUNDNESS.md).
 

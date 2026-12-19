@@ -109,12 +109,14 @@ func (c *Calls) CallArgument(call, fn *ast.Node, index int) Argument {
 
 func (c *Calls) DeclaredArgument(call *ast.Node, index int) Argument {
 	unknown := Argument{Timing: Escapes, Unresolved: true}
-	for i, arg := range call.Arguments() {
-		if i > index {
-			break
-		}
-		if ast.IsSpreadElement(arg) {
-			return unknown
+	if ast.IsCallOrNewExpression(call) {
+		for i, arg := range call.Arguments() {
+			if i > index {
+				break
+			}
+			if ast.IsSpreadElement(arg) {
+				return unknown
+			}
 		}
 	}
 	sig := c.Checker.GetResolvedSignature(call)
@@ -133,7 +135,7 @@ func (c *Calls) DeclaredArgument(call *ast.Node, index int) Argument {
 	param := params[index]
 	trivia := file.Text()[param.Pos():scanner.GetTokenPosOfNode(param, file, false)]
 	const prefix = "/* @sound "
-	if strings.Count(trivia, prefix) != 1 || c.Checker.GetTypeAtLocation(call.Expression()).IsUnion() {
+	if strings.Count(trivia, prefix) != 1 || c.Checker.GetTypeAtLocation(ast.GetInvokedExpression(call)).IsUnion() {
 		return unknown
 	}
 	var tag string

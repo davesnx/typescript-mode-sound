@@ -225,6 +225,9 @@ export class Job { start(): void throws never {} }`, core.TSTrue)
 		return nil
 	}})
 	js, declarations := files["/input.js"], files["/input.d.ts"]
+	if !strings.HasPrefix(declarations, "/* @sound contract */\n") {
+		t.Fatalf("missing sound contract header: %s", declarations)
+	}
 	if strings.Count(declarations, "/* @sound writes a,b */") != 2 {
 		t.Errorf("expected both recursive exports to include both writes: %s", declarations)
 	}
@@ -6045,6 +6048,8 @@ borrow().read();`,
 		{"default", `function run(f = read) { return f(); }`, `run()`, true},
 		{"bound-default", `function run(f: () => string = read.bind(undefined)) { return f(); }`, `run()`, true},
 		{"bound-callback", `function run(f: () => string) { return f(); }`, `run(read.bind(undefined))`, true},
+		{"tagged-default", `function run(parts: TemplateStringsArray, f: () => string = read.bind(undefined)) { return f(); }`, "run`ok`", false},
+		{"tagged-callback", `function run(parts: TemplateStringsArray, f: () => string) { return f(); }`, "run`${read}`", false},
 		{"callback-call", `function run(f: () => string) { return f.call(undefined); }`, `run(read.bind(undefined))`, true},
 		{"callback-frame", `function run(f = read) { function next() { return f(); } return next(); }`, `run()`, true},
 		{"callback-forward", `function next(cb: () => string) { return cb(); } function run(f = read) { return next(f); }`, `run()`, true},
@@ -7025,6 +7030,7 @@ func TestSoundSeparateCompilation(t *testing.T) {
 		{"redirect", cycleInput + `export const n: number = text.length; export const orig = "ok";`, cycleText, `export { orig as text } from "./input.js";`, "text.length"},
 		{"alias", `import { read } from "./lib.js"; const f = read; export const n = f();`, cycleRead, cycleBack + cycleRead, "read;"},
 		{"call", `import { read } from "./lib.js"; export const n = read.call(undefined);`, cycleRead, cycleBack + cycleRead, "read.call"},
+		{"tagged-callback", cycleInput + "function run(parts: TemplateStringsArray, f: () => string) { return f(); } function read() { return text; } export const n = run`${read}`;", cycleText, cycleBack + cycleText, "text;"},
 		{"member", `import { read } from "./lib.js"; const o = { read }; export const n = o.read();`, cycleRead, cycleBack + cycleRead, "read }"},
 		{"base", `import { Base } from "./lib.js"; export class Sub extends Base {}`, `export class Base {}`, cycleBack + `export class Base {}`, "Base {"},
 		{"method", cycleInput + `export const o = { [text]() {} };`, cycleText, cycleBack + cycleText, "text]"},
@@ -7064,6 +7070,22 @@ func TestSoundSeparateCompilation(t *testing.T) {
 		}
 		checkSoundRejections(t, soundFiles(client, core.TSTrue), expected...)
 	}
+	t.Run("tagged-callback", func(t *testing.T) {
+		t.Parallel()
+		const tag = `export function run(parts: TemplateStringsArray, f: () => string) `
+		const input = `import { run } from "./lib";
+function read() { return text; }
+` + "run`${read}`;" + `
+const text = "ok";`
+		t.Run("accept", func(t *testing.T) {
+			t.Parallel()
+			checkClient(t, tag+`{ return () => f(); }`, input)
+		})
+		t.Run("reject", func(t *testing.T) {
+			t.Parallel()
+			checkClient(t, tag+`{ return f(); }`, input, soundRejection{"/input.ts", 100080, "run`${read}`"})
+		})
+	})
 	t.Run("filter", func(t *testing.T) {
 		t.Parallel()
 		const input = `import { type Box, use } from "./lib";
@@ -7723,48 +7745,37 @@ if (Number.isSafeInteger(k) && k >= 0 && k <= xs.length) {
 	})
 	t.Run("initialization-contract", func(t *testing.T) {
 		t.Parallel()
-		client := func(declaration, js string) *compiler.Program {
-			return soundFiles(map[string]string{
-				"/input.ts":                    `import { test } from "pkg"; test();`,
-				"/node_modules/pkg/index.d.ts": declaration,
-				"/node_modules/pkg/index.js":   js,
-			}, core.TSTrue)
-		}
-		t.Run("accept", func(t *testing.T) {
-			t.Parallel()
-			p := soundProgram(`export function test() {
+		p := soundProgram(`#!/usr/bin/env node
+export function test() {
   function read(): string { return text; }
   function run(f: () => string = read.bind(undefined)) { return f(); }
   const text = "ok";
   return run();
 }`, core.TSTrue)
-			files := map[string]string{}
-			result := p.Emit(t.Context(), compiler.EmitOptions{WriteFile: func(name, text string, _ *compiler.WriteFileData) error {
-				files[name] = text
-				return nil
-			}})
-			if result.EmitSkipped || len(result.Diagnostics) != 0 || len(files) != 2 {
-				t.Fatal(result)
-			}
-			checkSoundRejections(t, client(files["/input.d.ts"], files["/input.js"]))
+		files := map[string]string{}
+		result := p.Emit(t.Context(), compiler.EmitOptions{WriteFile: func(name, text string, _ *compiler.WriteFileData) error {
+			files[name] = text
+			return nil
+		}})
+		js := files["/input.js"]
+		if result.EmitSkipped || len(result.Diagnostics) != 0 || len(files) != 2 || !strings.HasPrefix(js, "#!/usr/bin/env node\n") {
+			t.Fatal(result, files)
+		}
+		client := func(runtime string) *compiler.Program {
+			return soundFiles(map[string]string{
+				"/input.ts":                    `import { test } from "pkg"; test();`,
+				"/node_modules/pkg/index.d.ts": files["/input.d.ts"],
+				"/node_modules/pkg/index.js":   runtime,
+			}, core.TSTrue)
+		}
+		t.Run("accept", func(t *testing.T) {
+			t.Parallel()
+			checkSoundRejections(t, client(js))
 		})
 		t.Run("reject", func(t *testing.T) {
 			t.Parallel()
-			const declaration = `/* @sound contract 1 */
-export declare function test(): string;
-
-/* @sound source 7fe70911cd04024e9cafbe1c9f4634dc4b9d6372432f93536f7485f2d23c819c */
-/* @sound runtime 9 e2254ff37dd5ca9896992b310cd70412b28798b54374500f156153fbd24ec45b 280fe1c17e2f3fef48e6c6b078cd61d45a70fe9787142c5eb62a7b588b4219eb */
-`
-			const js = `export function test() {
-    function read() { return text; }
-    function run(f = read.bind(undefined)) { return f(); }
-    const result = run();
-    const text = "ok";
-    return result;
-}
-`
-			checkSoundRejection(t, client(declaration, js), 100094, `"pkg"`)
+			early := strings.Replace(js, "const text =", "run(); const text =", 1)
+			checkSoundRejection(t, client(early), 100094, `"pkg"`)
 		})
 	})
 	t.Run("binding", func(t *testing.T) {
@@ -7783,13 +7794,8 @@ export declare function test(): string;
 		checkSoundRejections(t, soundFiles(map[string]string{
 			"/input.ts": client, "/node_modules/pkg/index.ts": source,
 		}, core.TSTrue))
-		const previous = `/* @sound contract 1 */
-export declare function label(): string;
-
-/* @sound source 0e2a903cc55c6c3747f7147fda5c4f09ccd3238dddf42d2a6ff2ef86e9bd726e */
-/* @sound runtime 9 bb07bfa8cb37e261cae69816d9d9aa55d6b4a865f98699d1d11b115301dcf927 35b9a193b7b7658b336ca432008b887af74481d7eb37b09b0015db0d030b6fb3 */
-`
 		js, decl := files["/input.js"], files["/input.d.ts"]
+		withoutHeader := strings.TrimPrefix(decl, core.SoundContractHeader)
 		if !strings.Contains(decl, "/* @sound runtime ") || !strings.Contains(js, `"ok"`) {
 			t.Fatal(files)
 		}
@@ -7798,7 +7804,7 @@ export declare function label(): string;
 				return soundFiles(map[string]string{"/input.ts": use, "/node_modules/pkg/index.d.ts": contract, "/node_modules/pkg/index.js": js}, core.TSTrue)
 			}
 			checkSoundRejections(t, consumer(decl))
-			checkSoundRejection(t, consumer(previous), 100094, `"pkg"`)
+			checkSoundRejection(t, consumer(withoutHeader), 100094, `"pkg"`)
 			checkSoundRejection(t, soundFiles(map[string]string{
 				"/input.ts": use, "/node_modules/pkg/index.d.ts": decl,
 			}, core.TSTrue), 100094, `"pkg"`)
@@ -7809,7 +7815,7 @@ export declare function label(): string;
 			reject            bool
 		}{
 			{js, decl, false},
-			{js, previous, true},
+			{js, withoutHeader, true},
 			{js, decl, false},
 			{strings.Replace(js, `"ok"`, "42", 1), decl, true},
 			{js, strings.Replace(decl, "label()", "label(): string; export declare function fake()", 1), true},
@@ -7820,9 +7826,9 @@ export declare function label(): string;
 			p := soundFiles(map[string]string{"/input.ts": client, "/node_modules/pkg/index.d.ts": tc.contract, "/node_modules/pkg/index.js": tc.runtime}, core.TSTrue)
 			warm = incremental.NewProgram(p, warm, nil, nil, true)
 			ds := warm.GetSemanticDiagnostics(t.Context(), nil)
-			if tc.contract == previous {
+			if tc.contract == withoutHeader {
 				if len(ds) != 2 || !slices.ContainsFunc(ds, func(d *ast.Diagnostic) bool { return d.Code() == 100094 }) {
-					t.Errorf("warm build accepted obsolete contract: %v", ds)
+					t.Errorf("warm build accepted declaration without header: %v", ds)
 				}
 				checkSoundRejections(t, p, soundRejection{"/input.ts", 100094, `"pkg"`}, soundRejection{"/input.ts", 2571, "label()"})
 				continue
