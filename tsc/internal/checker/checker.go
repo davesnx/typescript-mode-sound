@@ -598,6 +598,7 @@ type Checker struct {
 	TotalInstantiationCount                     uint32
 	instantiationCount                          uint32
 	instantiationDepth                          uint32
+	soundConditionalDeferrals                   uint32
 	conditionalConstraintDepth                  uint32
 	inlineLevel                                 int
 	serializationLevel                          int
@@ -23318,6 +23319,7 @@ func (c *Checker) getConditionalTypeInstantiation(t *Type, mapper *TypeMapper, f
 		key := getConditionalTypeKey(typeArguments, alias, forConstraint)
 		result := root.instantiations[key]
 		if result == nil {
+			deferrals := c.soundConditionalDeferrals
 			newMapper := newTypeMapper(root.outerTypeParameters, typeArguments)
 			checkType := root.checkType
 			var distributionType *Type
@@ -23334,7 +23336,9 @@ func (c *Checker) getConditionalTypeInstantiation(t *Type, mapper *TypeMapper, f
 			} else {
 				result = c.getConditionalType(root, newMapper, forConstraint, alias)
 			}
-			root.instantiations[key] = result
+			if c.soundConditionalDeferrals == deferrals {
+				root.instantiations[key] = result
+			}
 		}
 		return result
 	}
@@ -25168,6 +25172,17 @@ func (c *Checker) getTypeFromConditionalTypeNode(node *ast.Node) *Type {
 	return links.resolvedType
 }
 
+func (c *Checker) isConditionalTypeAssignableTo(root *ConditionalRoot, source, target *Type) bool {
+	if !c.sound || len(root.inferTypeParameters) == 0 || source.objectFlags&target.objectFlags&ObjectFlagsReference == 0 || source.Target() != target.Target() {
+		return c.isTypeAssignableTo(source, target)
+	}
+	prior := root.activeComparisons
+	root.activeComparisons = append(prior, source)
+	result := c.isTypeAssignableTo(source, target)
+	root.activeComparisons = prior
+	return result
+}
+
 func (c *Checker) getConditionalType(root *ConditionalRoot, mapper *TypeMapper, forConstraint bool, alias *TypeAlias) *Type {
 	var result *Type
 	var extraTypes []*Type
@@ -25240,12 +25255,18 @@ func (c *Checker) getConditionalType(root *ConditionalRoot, mapper *TypeMapper, 
 			inferredExtendsType = extendsType
 		}
 		// We attempt to resolve the conditional type only when the check and extends types are non-generic
+		if !checkTypeDeferred && len(root.activeComparisons) > 0 &&
+			checkType.objectFlags&inferredExtendsType.objectFlags&ObjectFlagsReference != 0 &&
+			checkType.Target() == inferredExtendsType.Target() && c.isDeeplyNestedType(checkType, root.activeComparisons, 3) {
+			checkTypeDeferred = true
+			c.soundConditionalDeferrals++
+		}
 		if !checkTypeDeferred && !c.isDeferredType(inferredExtendsType, checkTuples) {
 			// Return falseType for a definitely false extends check. We check an instantiations of the two
 			// types with type parameters mapped to the wildcard type, the most permissive instantiations
 			// possible (the wildcard type is assignable to and from all types). If those are not related,
 			// then no instantiations will be and we can just return the false branch type.
-			if inferredExtendsType.flags&TypeFlagsAnyOrUnknown == 0 && (checkType.flags&TypeFlagsAny != 0 || !c.isTypeAssignableTo(c.getPermissiveInstantiation(checkType), c.getPermissiveInstantiation(inferredExtendsType))) {
+			if inferredExtendsType.flags&TypeFlagsAnyOrUnknown == 0 && (checkType.flags&TypeFlagsAny != 0 || !c.isConditionalTypeAssignableTo(root, c.getPermissiveInstantiation(checkType), c.getPermissiveInstantiation(inferredExtendsType))) {
 				// Return union of trueType and falseType for 'any' since it matches anything. Furthermore, for a
 				// distributive conditional type applied to the constraint of a type variable, include trueType if
 				// there are possible values of the check type that are also possible values of the extends type.
@@ -25283,7 +25304,7 @@ func (c *Checker) getConditionalType(root *ConditionalRoot, mapper *TypeMapper, 
 			// that has no constraint. This ensures that, for example, the type
 			//   type Foo<T extends { x: any }> = T extends { x: string } ? string : number
 			// doesn't immediately resolve to 'string' instead of being deferred.
-			if inferredExtendsType.flags&TypeFlagsAnyOrUnknown != 0 || c.isTypeAssignableTo(c.getRestrictiveInstantiation(checkType), c.getRestrictiveInstantiation(inferredExtendsType)) {
+			if inferredExtendsType.flags&TypeFlagsAnyOrUnknown != 0 || c.isConditionalTypeAssignableTo(root, c.getRestrictiveInstantiation(checkType), c.getRestrictiveInstantiation(inferredExtendsType)) {
 				trueType := c.getTypeFromTypeNode(root.node.TrueType)
 				trueMapper := core.OrElse(combinedMapper, mapper)
 				if newRoot, newRootMapper := c.getTailRecursionRoot(trueType, trueMapper); newRoot != nil {

@@ -3166,7 +3166,16 @@ func (r *Relater) typeRelatedToEachType(source *Type, target *Type, reportErrors
 func (r *Relater) eachTypeRelatedToSomeType(source *Type, target *Type) Ternary {
 	result := TernaryTrue
 	sourceTypes := source.Types()
-	for _, sourceType := range sourceTypes {
+	targetTypes := target.Types()
+	paired := r.c.sound && source.flags&target.flags&TypeFlagsUnion != 0 && len(sourceTypes) == len(targetTypes)
+	for i, sourceType := range sourceTypes {
+		if paired {
+			mark := len(r.maybeKeys)
+			if r.isRelatedToEx(sourceType, targetTypes[i], RecursionFlagsTarget, false, nil, IntersectionStateNone) == TernaryTrue {
+				continue
+			}
+			r.resetMaybeStack(mark, 0, false)
+		}
 		related := r.typeRelatedToSomeType(sourceType, target, false /*reportErrors*/, IntersectionStateNone)
 		if related == TernaryFalse {
 			return TernaryFalse

@@ -1257,6 +1257,7 @@ type ConditionalRoot struct {
 	inferTypeParameters []*Type
 	outerTypeParameters []*Type
 	instantiations      map[CacheHashKey]*Type
+	activeComparisons   []*Type
 	alias               *TypeAlias
 }
 

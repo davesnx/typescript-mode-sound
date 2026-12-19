@@ -253,6 +253,7 @@ func checkExpression(c *lab.Context, fn, statement, expr *ast.Node, overload *ch
 		c.Review(statement, "cannot determine overload return type")
 		return
 	}
+	source = c.Checker.CheckOverloadConstructor(expr, source, promised)
 	if c.Checker.IsTypeAssignableTo(source, promised) {
 		return
 	}
