@@ -473,6 +473,25 @@ func TestSoundContractViolations(t *testing.T) {
 	}
 }
 
+func TestSoundOverloadConstructor(t *testing.T) {
+	t.Parallel()
+	p := soundProgram(`
+type Path<T> = null extends T ? Path<Exclude<T, null>> : T;
+declare class Query<T, E = unknown> {
+    filter(x: Path<T>): void;
+    schema(): T extends string ? 1 : 2;
+    readonly event: E;
+}
+function query<T>(s: T): Query<T, T extends object ? T : never>;
+function query(s: any): Query<any> { return new Query(); }
+const bad: number = query({ key: "ok" }).event;`, core.TSTrue)
+	ds := p.GetSemanticDiagnostics(t.Context(), nil)
+	ds = append(ds, p.GetGlobalDiagnostics(t.Context())...)
+	if len(ds) != 1 || ds[0].Code() != 2322 {
+		t.Fatalf("expected only the invalid assignment, got %v", ds)
+	}
+}
+
 func TestSoundChecksInProgram(t *testing.T) {
 	t.Parallel()
 	const code = `function remove(p: { name?: string }) { delete p.name; }

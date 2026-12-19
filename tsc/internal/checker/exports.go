@@ -371,6 +371,24 @@ func (c *Checker) IsTypeAssignableToAt(source, target *Type, site *ast.Node) boo
 	return c.isTypeRelatedTo(source, target, c.vfRelationAt(site))
 }
 
+func (c *Checker) CheckOverloadConstructor(expr *ast.Node, source, promised *Type) *Type {
+	if !isInferredConstructionOf(expr, source, promised) {
+		return source
+	}
+	sourceArgs, promisedArgs := c.getTypeArguments(source), c.getTypeArguments(promised)
+	if len(sourceArgs) != len(promisedArgs) {
+		return source
+	}
+	for i, arg := range sourceArgs {
+		if arg.flags&TypeFlagsAnyOrUnknown != 0 && promisedArgs[i].flags&TypeFlagsTypeParameter != 0 {
+			return c.runWithoutResolvedSignatureCaching(expr, func() *Type {
+				return c.checkExpressionWithContextualType(expr, promised, nil, CheckModeNormal)
+			})
+		}
+	}
+	return source
+}
+
 func (c *Checker) GetUnionTypeEx(types []*Type, unionReduction UnionReduction) *Type {
 	return c.getUnionTypeEx(types, unionReduction, nil, nil)
 }

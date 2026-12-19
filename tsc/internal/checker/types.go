@@ -373,6 +373,7 @@ const (
 	NodeCheckFlagsInitializerIsUndefined                   NodeCheckFlags = 1 << 24
 	NodeCheckFlagsInitializerIsUndefinedComputed           NodeCheckFlags = 1 << 25
 	NodeCheckFlagsReportedImportError                      NodeCheckFlags = 1 << 26
+	NodeCheckFlagsReportedConstraintError                  NodeCheckFlags = 1 << 27
 )
 
 // Common links
@@ -1259,6 +1260,7 @@ type ConditionalRoot struct {
 	inferTypeParameters []*Type
 	outerTypeParameters []*Type
 	instantiations      map[CacheHashKey]*Type
+	activeComparisons   []*Type
 	alias               *TypeAlias
 }
 

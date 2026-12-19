@@ -40,6 +40,69 @@ func checkSoundDiagnostics(t *testing.T, source string, sound bool, want ...int3
 	}
 }
 
+func TestSoundUnionIdentity(t *testing.T) {
+	t.Parallel()
+	checkSoundDiagnostics(t, `
+interface Box<T> { check(): T extends { x: 1 } ? "yes" : "no" }
+type N = 0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15;
+type IDs = `+"`${N}-${N}-${N}`"+`;
+type A = { [K in IDs]: { x: { id: K } } }[IDs];
+type B = { [K in IDs]: { x: { id: K } } }[IDs];
+declare const a: Box<A>;
+const b: Box<B> = a;
+declare const pair: Box<{ x: 1 } | { x: 2 }>;
+const reversed: Box<{ x: 2 } | { x: 1 }> = pair;
+const wrong: Box<{ x: 2 } | { x: 3 }> = pair;`, true, 2322)
+}
+
+func TestSoundRecursiveConditional(t *testing.T) {
+	t.Parallel()
+	const source = `
+type Keys<M> = M extends Machine<infer A, any, any> ? keyof A : never;
+interface Machine<A, V, E = never> {
+    provide<B>(): Machine<{ added: A, value: B }, V, E>;
+    run(): Keys<this>;
+    schema(): V extends string ? 1 : 0;
+    event: E;
+}
+type Names = Keys<Machine<{ on: 1 }, string>>;
+const ok: Names = "on";
+const bad: Names = "off";`
+	checkSoundDiagnostics(t, source, true, 2322)
+	checkSoundDiagnostics(t, source, false, 2322)
+}
+
+func TestSoundConditionalPattern(t *testing.T) {
+	t.Parallel()
+	checkSoundDiagnostics(t, `
+interface Pair<K, V> {
+    key: K;
+    value: V;
+    schema(): V extends string ? 1 : 0;
+}
+type Key<P> = P extends Pair<infer K, any> ? K : never;
+type StrictKey<P> = P extends Pair<infer K, unknown> ? K : never;
+type Data = Pair<"id", string>;
+const key: Key<Data> = "id";
+const wrong: Key<Data> = "other";
+const strict: StrictKey<Data> = "id";
+declare const pair: Pair<string, any>;
+const value: string = pair.value;`, true, 2322, 2322, 2322)
+}
+
+func TestSoundInvalidConstructorReturn(t *testing.T) {
+	t.Parallel()
+	checkSoundDiagnostics(t, `
+declare class Query<T extends object> {
+    constructor(n: number);
+    next(): Query<{ value: T }>;
+    schema(): T extends string ? 1 : 0;
+}
+function valid(): Query<{ key: string }> { return new Query(1); }
+function invalid(): Query<any> { return new Query("bad"); }
+function unrelated(): Query<any> { return 1; }`, true, 2344, 2345, 2344, 2322)
+}
+
 func TestSoundSwitchCoverage(t *testing.T) {
 	t.Parallel()
 	const source = `
