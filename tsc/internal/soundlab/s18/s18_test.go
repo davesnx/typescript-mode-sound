@@ -1,16 +1,28 @@
 package s18_test
 
 import (
+	"strings"
 	"testing"
 
+	"github.com/microsoft/TypeScript/tsc/internal/core"
 	"github.com/microsoft/TypeScript/tsc/internal/soundlab/labtest"
 	"github.com/microsoft/TypeScript/tsc/internal/soundlab/s18"
 )
 
+func TestCallbackBudget(t *testing.T) {
+	t.Parallel()
+	labtest.Check(t, s18.Analyze, `declare function run(cb: () => string): void;
+function read() { `+strings.Repeat("step();", 520)+` return text; }
+declare function step(): void;
+run(read);
+const text = "ready";`, "review:4")
+}
+
 func TestDeclaredCallbackTiming(t *testing.T) {
 	t.Parallel()
 	labtest.Files(t, s18.Analyze, map[string]string{
-		"/lib.d.ts": `type F = () => void;
+		"/lib.d.ts": core.SoundContractHeader + `
+type F = () => void;
 export function schedule(/* @sound deferred */ cb: F): void;
 export function now(/* @sound calls */ cb: F): void;
 export function broken(/* @sound calls */ /* @sound deferred */ cb: F): void;
@@ -19,7 +31,7 @@ export function dispatch(mode: "later", /* @sound deferred */ cb: F): void;
 export function dispatch(mode: "now", /* @sound calls */ cb: F): void;`,
 		"/main.ts": `import { schedule, now, broken, opaque, dispatch } from "./lib";
 function use() {
-  const read = () => text.toUpperCase();
+  const read = () => { text.toUpperCase(); };
   schedule(read);
   now(read);
   broken(read);
@@ -28,7 +40,7 @@ function use() {
   dispatch("now", read);
   const text = "ready";
 }`,
-	}, "bug:5", "review:6", "review:7", "bug:9")
+	}, "TS100094:1", "bug:5", "review:6", "review:7", "bug:9")
 }
 
 func TestStoredCallbackAndReplacement(t *testing.T) {
@@ -70,7 +82,7 @@ export function dual(n: number, cb: () => void) {
 export function maybe(cb: () => void, apply: boolean) { if (apply) cb(); }`,
 		"/main.ts": `import { forward, later, dual, maybe } from "./helpers";
 function test(apply: boolean) {
-  const read = () => text;
+  const read = () => { void text; };
   forward(read);
   const f = later(read);
   const g = dual(2, read);
@@ -83,9 +95,14 @@ function test(apply: boolean) {
 
 func TestCallbackAtCaller(t *testing.T) {
 	t.Parallel()
+	labtest.Check(t, s18.Analyze, `function now(cb: () => string) { return cb(); }
+function both() { now(() => "ready"); now(() => text); }
+both();
+const text = "late";
+both();`, "bug:3")
 	labtest.Check(t, s18.Analyze, `function now(cb: () => void) { cb(); }
 function indirect(run: (cb: () => void) => void) {
-  run(() => text.toUpperCase());
+  run(() => { text.toUpperCase(); });
   const text = "ready";
 }
 indirect(now);
@@ -124,7 +141,7 @@ func TestReplacedAndGuardedCallback(t *testing.T) {
 function unless(cb: () => void, skip: boolean) { if (skip) return; cb(); }
 function short(cb: () => void, apply: boolean) { apply && cb(); }
 function test(skip: boolean) {
-  const read = () => later;
+  const read = () => { void later; };
   replace(read);
   unless(read, skip);
   short(read, skip);
@@ -140,7 +157,7 @@ export function keep(cb: () => void) { return cb; }
 export const deferred = (cb: () => void) => () => queueMicrotask(cb);`,
 		"/main.ts": `import { wrap, keep, deferred } from "./factory";
 function run() {
-  const read = () => value.toUpperCase();
+  const read = () => { value.toUpperCase(); };
   const invoke = wrap(read);
   invoke();
   keep(read)();
@@ -174,12 +191,12 @@ func TestLocalEarlyReadsThroughFunctionAndConstructorCallback(t *testing.T) {
 }
 
 function early() {
-  const read = () => message.toUpperCase();
+  const read = () => { message.toUpperCase(); };
   new Queue(read);
   const message = "ready";
 }
 function ready() {
-  const read = () => message.toUpperCase();
+  const read = () => { message.toUpperCase(); };
   const message = "ready";
   new Queue(read);
 }
@@ -302,7 +319,7 @@ class Derived extends Base {
 class Safe {
   constructor() { this.show = this.show.bind(this); }
   show() {}
-}`, "bug:5", "review:6")
+}`, "bug:5", "review:6", "TS100093:7", "TS100093:16")
 }
 
 func TestConstructorNamedCallbackAndUnknownReceiver(t *testing.T) {
@@ -427,7 +444,7 @@ func TestUnnamedClassAndDeferredConstructorCall(t *testing.T) {
 
 func TestDecoratedDerivedNestedSuper(t *testing.T) {
 	t.Parallel()
-	labtest.Check(t, s18.Analyze, `function decorated(value: Function) {}
+	labtest.Check(t, s18.Analyze, `function decorated(value: unknown) {}
 class Base {}
 @decorated
 class Derived extends Base {

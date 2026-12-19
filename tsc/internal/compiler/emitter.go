@@ -31,7 +31,8 @@ const (
 )
 
 type emitter struct {
-	host               EmitHost
+	soundRuntime       string
+	host               *emitHost
 	emitOnly           EmitOnly
 	emitterDiagnostics ast.DiagnosticsCollection
 	writer             printer.EmitTextWriter
@@ -376,6 +377,10 @@ func (e *emitter) printSourceFile(jsFilePath string, sourceMapFilePath string, s
 
 	// Write the output file
 	text := e.writer.String()
+	if options.Sound.IsTrue() && jsFilePath == e.paths.DeclarationFilePath() && e.soundRuntime != "" {
+		text += e.host.program.soundLinks(e.sourceFile)
+		text += soundBinding(text, e.soundRuntime, options.GetEmitScriptTarget())
+	}
 	if options.EmitBOM.IsTrue() {
 		text = stringutil.AddUTF8ByteOrderMark(text)
 	}
@@ -389,6 +394,9 @@ func (e *emitter) printSourceFile(jsFilePath string, sourceMapFilePath string, s
 	if err != nil {
 		e.emitterDiagnostics.Add(ast.NewCompilerDiagnostic(diagnostics.Could_not_write_file_0_Colon_1, jsFilePath, err.Error()))
 	} else if !skippedDtsWrite {
+		if options.Sound.IsTrue() && !e.forceEmit && jsFilePath == e.paths.JsFilePath() {
+			e.soundRuntime = text
+		}
 		e.emitResult.EmittedFiles = append(e.emitResult.EmittedFiles, jsFilePath)
 	}
 

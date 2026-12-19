@@ -4740,6 +4740,10 @@ func (p *Printer) emitSourceFile(node *ast.SourceFile) {
 	var state *commentState
 	if node.ScriptKind != core.ScriptKindJSON {
 		p.emitShebangIfNeeded(node)
+		if node.IsDeclarationFile && p.ParameterEffect != nil {
+			p.writeComment(core.SoundContractHeader)
+			p.writeLine()
+		}
 		index = p.emitPrologueDirectives(node.Statements)
 		if !p.writer.IsAtStartOfLine() {
 			p.writeLine()

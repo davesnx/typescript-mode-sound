@@ -85,7 +85,7 @@ const intoUnknown: UnknownHolder = stringHolder;
 // `any` is the declared escape hatch and keeps its pass.
 interface AnyHolder {
     value: any;
->value : any
+>value : unknown
 }
 const intoAny: AnyHolder = stringHolder;
 >intoAny : AnyHolder

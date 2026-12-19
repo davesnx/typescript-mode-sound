@@ -7,9 +7,12 @@ soundPropertyInvariance.ts(30,7): error TS2322: Type 'DogHandler' is not assigna
 soundPropertyInvariance.ts(47,7): error TS2322: Type '{ value: string; }' is not assignable to type 'UnknownHolder'.
   Types of property 'value' are incompatible.
     Sound mode: property 'value' is writable, so its type 'string' must be identical to 'unknown'; a wider or narrower type would let a write through one alias be read through the other.
+soundPropertyInvariance.ts(53,7): error TS2322: Type '{ value: string; }' is not assignable to type 'AnyHolder'.
+  Types of property 'value' are incompatible.
+    Sound mode: property 'value' is writable, so its type 'string' must be identical to 'unknown'; a wider or narrower type would let a write through one alias be read through the other.
 
 
-==== soundPropertyInvariance.ts (3 errors) ====
+==== soundPropertyInvariance.ts (4 errors) ====
     // A mutable data property is read and written through the same declared type. A source whose
     // property is narrower cannot stand in for the target: a write through the target's view puts
     // a value in it that a reader through the source's view does not expect.
@@ -75,4 +78,8 @@ soundPropertyInvariance.ts(47,7): error TS2322: Type '{ value: string; }' is not
         value: any;
     }
     const intoAny: AnyHolder = stringHolder;
+          ~~~~~~~
+!!! error TS2322: Type '{ value: string; }' is not assignable to type 'AnyHolder'.
+!!! error TS2322:   Types of property 'value' are incompatible.
+!!! error TS2322:     Sound mode: property 'value' is writable, so its type 'string' must be identical to 'unknown'; a wider or narrower type would let a write through one alias be read through the other.
     

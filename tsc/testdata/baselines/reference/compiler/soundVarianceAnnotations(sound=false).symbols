@@ -73,4 +73,63 @@ class Dog extends Animal {
     bark(): void {}
 >bark : Symbol(Dog.bark, Decl(soundVarianceAnnotations.ts, 25, 26))
 }
+function produce<T>(value: T): Producer<T> { return { produce: () => value }; }
+>produce : Symbol(produce, Decl(soundVarianceAnnotations.ts, 27, 1))
+>T : Symbol(T, Decl(soundVarianceAnnotations.ts, 28, 17))
+>value : Symbol(value, Decl(soundVarianceAnnotations.ts, 28, 20))
+>T : Symbol(T, Decl(soundVarianceAnnotations.ts, 28, 17))
+>Producer : Symbol(Producer, Decl(soundVarianceAnnotations.ts, 0, 0))
+>T : Symbol(T, Decl(soundVarianceAnnotations.ts, 28, 17))
+>produce : Symbol(produce, Decl(soundVarianceAnnotations.ts, 28, 53))
+>value : Symbol(value, Decl(soundVarianceAnnotations.ts, 28, 20))
+
+const fresh: Producer<Animal> = produce(new Dog());
+>fresh : Symbol(fresh, Decl(soundVarianceAnnotations.ts, 29, 5))
+>Producer : Symbol(Producer, Decl(soundVarianceAnnotations.ts, 0, 0))
+>Animal : Symbol(Animal, Decl(soundVarianceAnnotations.ts, 20, 1))
+>produce : Symbol(produce, Decl(soundVarianceAnnotations.ts, 27, 1))
+>Dog : Symbol(Dog, Decl(soundVarianceAnnotations.ts, 24, 1))
+
+const explicit: Producer<Animal> = produce<Dog>(new Dog());
+>explicit : Symbol(explicit, Decl(soundVarianceAnnotations.ts, 30, 5))
+>Producer : Symbol(Producer, Decl(soundVarianceAnnotations.ts, 0, 0))
+>Animal : Symbol(Animal, Decl(soundVarianceAnnotations.ts, 20, 1))
+>produce : Symbol(produce, Decl(soundVarianceAnnotations.ts, 27, 1))
+>Dog : Symbol(Dog, Decl(soundVarianceAnnotations.ts, 24, 1))
+>Dog : Symbol(Dog, Decl(soundVarianceAnnotations.ts, 24, 1))
+
+function read(p: Producer<Animal> | Producer<Dog>) { return p["produce"](); }
+>read : Symbol(read, Decl(soundVarianceAnnotations.ts, 30, 59))
+>p : Symbol(p, Decl(soundVarianceAnnotations.ts, 31, 14))
+>Producer : Symbol(Producer, Decl(soundVarianceAnnotations.ts, 0, 0))
+>Animal : Symbol(Animal, Decl(soundVarianceAnnotations.ts, 20, 1))
+>Producer : Symbol(Producer, Decl(soundVarianceAnnotations.ts, 0, 0))
+>Dog : Symbol(Dog, Decl(soundVarianceAnnotations.ts, 24, 1))
+>p : Symbol(p, Decl(soundVarianceAnnotations.ts, 31, 14))
+>"produce" : Symbol(Producer.produce, Decl(soundVarianceAnnotations.ts, 4, 27))
+
+interface ReadView<out A> { (): Producer<A> }
+>ReadView : Symbol(ReadView, Decl(soundVarianceAnnotations.ts, 31, 77))
+>A : Symbol(A, Decl(soundVarianceAnnotations.ts, 32, 19))
+>Producer : Symbol(Producer, Decl(soundVarianceAnnotations.ts, 0, 0))
+>A : Symbol(A, Decl(soundVarianceAnnotations.ts, 32, 19))
+
+interface WriteView<out A> { (): WrongOut<A> }
+>WriteView : Symbol(WriteView, Decl(soundVarianceAnnotations.ts, 32, 45))
+>A : Symbol(A, Decl(soundVarianceAnnotations.ts, 33, 20))
+>WrongOut : Symbol(WrongOut, Decl(soundVarianceAnnotations.ts, 15, 36))
+>A : Symbol(A, Decl(soundVarianceAnnotations.ts, 33, 20))
+
+interface DeferredView<out A> { (): Deferred<A> }
+>DeferredView : Symbol(DeferredView, Decl(soundVarianceAnnotations.ts, 33, 46))
+>A : Symbol(A, Decl(soundVarianceAnnotations.ts, 34, 23))
+>Deferred : Symbol(Deferred, Decl(soundVarianceAnnotations.ts, 34, 49))
+>A : Symbol(A, Decl(soundVarianceAnnotations.ts, 34, 23))
+
+interface Deferred<out T> { consume(value: T): void }
+>Deferred : Symbol(Deferred, Decl(soundVarianceAnnotations.ts, 34, 49))
+>T : Symbol(T, Decl(soundVarianceAnnotations.ts, 35, 19))
+>consume : Symbol(Deferred.consume, Decl(soundVarianceAnnotations.ts, 35, 27))
+>value : Symbol(value, Decl(soundVarianceAnnotations.ts, 35, 36))
+>T : Symbol(T, Decl(soundVarianceAnnotations.ts, 35, 19))
 

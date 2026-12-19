@@ -47,7 +47,7 @@ export function leak(): number {
 
   const wide: C8<string | number> = make<string | number>(7)
 >wide : C8<string | number>
->make<string | number>(7) : C8<string | number> & { [c8Key]: C8Unify<C8<string | number>> & { get: () => string | number; }; }
+>make<string | number>(7) : unknown
 >make : <T>(v: T) => C8<T> & { [c8Key]: C8Unify<C8<T>> & { get: () => T; }; }
 >7 : 7
 

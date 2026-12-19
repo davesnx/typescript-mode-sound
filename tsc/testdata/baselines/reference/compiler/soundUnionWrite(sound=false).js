@@ -53,6 +53,33 @@ interface RW {
 function readonlyWrite(x: RO | RW) {
     x.value = "z";
 }
+function entry(full: boolean) {
+    return full ? { kind: "full" as const, score: 1 } : { kind: "empty" as const };
+}
+function clear(full: boolean) {
+    const row = entry(full);
+    if (row.kind === "empty") delete row.score;
+    delete row.score;
+}
+function erase(row: { score: number; extra?: number }, key: "score" | "extra") {
+    delete row[key];
+}
+function cleanup(node: { kind: "element"; e: string | undefined } | { kind: "text"; e?: string }) {
+    if (node.kind === "text") delete node.e;
+    delete node.e;
+}
+type Parsed = { [k: string]: unknown; _: string[] };
+function reparse(saved: Parsed, parse: () => Parsed) {
+    const view: { readonly [k: string]: unknown } = saved;
+    const writable: { [k: string]: unknown } = saved;
+    for (const k in saved) delete saved[k];
+    saved._ = parse()._;
+    for (const k in saved) saved[k] = 1;
+}
+function eraseIndex(data: { [k: string]: unknown; readonly [k: number]: number }) {
+    delete data.extra;
+    for (const k in data) delete data[k];
+}
 
 
 //// [soundUnionWrite.js]
@@ -72,4 +99,35 @@ function bump(x) {
 }
 function readonlyWrite(x) {
     x.value = "z";
+}
+function entry(full) {
+    return full ? { kind: "full", score: 1 } : { kind: "empty" };
+}
+function clear(full) {
+    const row = entry(full);
+    if (row.kind === "empty")
+        delete row.score;
+    delete row.score;
+}
+function erase(row, key) {
+    delete row[key];
+}
+function cleanup(node) {
+    if (node.kind === "text")
+        delete node.e;
+    delete node.e;
+}
+function reparse(saved, parse) {
+    const view = saved;
+    const writable = saved;
+    for (const k in saved)
+        delete saved[k];
+    saved._ = parse()._;
+    for (const k in saved)
+        saved[k] = 1;
+}
+function eraseIndex(data) {
+    delete data.extra;
+    for (const k in data)
+        delete data[k];
 }

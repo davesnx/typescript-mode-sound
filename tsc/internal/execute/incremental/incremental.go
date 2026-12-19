@@ -44,7 +44,7 @@ func NewBuildInfoReader(
 func ReadBuildInfoProgram(config *tsoptions.ParsedCommandLine, reader BuildInfoReader, host compiler.CompilerHost) *Program {
 	// Read buildInfo file
 	buildInfo := reader.ReadBuildInfo(config)
-	if buildInfo == nil || !buildInfo.IsValidVersion() || !buildInfo.IsIncremental() {
+	if buildInfo == nil || !buildInfo.IsValidVersion(config.CompilerOptions()) || !buildInfo.IsIncremental() {
 		return nil
 	}
 	// If any configured content mapper's identity has changed, files it produced may be stale, so the

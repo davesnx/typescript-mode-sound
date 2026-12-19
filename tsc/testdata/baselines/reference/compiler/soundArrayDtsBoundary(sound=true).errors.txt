@@ -1,4 +1,6 @@
-main.ts(26,9): error TS2345: Argument of type 'DogCrate[]' is not assignable to parameter of type 'Crate[]'.
+main.ts(3,9): error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+  Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
+main.ts(23,9): error TS2345: Argument of type 'DogCrate[]' is not assignable to parameter of type 'Crate[]'.
   Sound mode: a mutable array's element type 'DogCrate' must be identical to 'Crate'; a wider or narrower element would let a write through one alias be read through the other.
 
 
@@ -25,13 +27,13 @@ main.ts(26,9): error TS2345: Argument of type 'DogCrate[]' is not assignable to 
         pets: DogCage[];
     }
     
-==== main.ts (1 errors) ====
+==== main.ts (2 errors) ====
     declare const dogs: Dog[];
     
-    // Accepted, and for two independent reasons. The signature is declared in a `.d.ts`, so the
-    // call asks the ordinary relation; and both element types are declared there too, so the
-    // array is not a value this program can write through in the first place.
     libTake(dogs);
+            ~~~~
+!!! error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+!!! error TS2345:   Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
     
     declare class Crate {
         private brandCrate: void;

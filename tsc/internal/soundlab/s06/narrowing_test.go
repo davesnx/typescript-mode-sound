@@ -3,6 +3,7 @@ package s06_test
 import (
 	"testing"
 
+	"github.com/microsoft/TypeScript/tsc/internal/core"
 	"github.com/microsoft/TypeScript/tsc/internal/soundlab/labtest"
 	"github.com/microsoft/TypeScript/tsc/internal/soundlab/s06"
 )
@@ -64,7 +65,8 @@ function callback(p: P) {
 func TestDeclaredPropertyEffects(t *testing.T) {
 	t.Parallel()
 	labtest.Files(t, s06.Analyze, map[string]string{
-		"/lib.d.ts": `type P = { name?: string; other?: string };
+		"/lib.d.ts": core.SoundContractHeader + `
+type P = { name?: string; other?: string };
 export function check(/* @sound reads */ p: P): void;
 export function other(/* @sound deletes other */ p: P): void;
 export function update(/* @sound writes name */ p: P): void;
@@ -72,7 +74,7 @@ export function clear(/* @sound deletes name */ p: P): void;
 export function opaque(p: P): void;
 export function broken(/* @sound deletes name unexpected */ p: P): void;`,
 		"/main.ts": `import * as lib from "./lib";
-function use(p: { name?: string }) {
+function use(p: { name?: string; other?: string }) {
   if (p.name) { lib.check(p); p.name.toUpperCase(); }
   if (p.name) { lib.other(p); p.name.toUpperCase(); }
   if (p.name) { lib.update(p); p.name.toUpperCase(); }
@@ -80,7 +82,7 @@ function use(p: { name?: string }) {
   if (p.name) { lib.opaque(p); p.name.toUpperCase(); }
   if (p.name) { lib.broken(p); p.name.toUpperCase(); }
 }`,
-	}, "review:5", "bug:6", "review:7", "review:8")
+	}, "TS100094:1", "review:5", "bug:6", "review:7", "review:8")
 }
 
 func TestLoopAndSwitchPaths(t *testing.T) {

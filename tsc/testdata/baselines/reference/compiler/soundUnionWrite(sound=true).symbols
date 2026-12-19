@@ -119,4 +119,129 @@ function readonlyWrite(x: RO | RW) {
 >x : Symbol(x, Decl(soundUnionWrite.ts, 49, 23))
 >value : Symbol(value, Decl(soundUnionWrite.ts, 42, 15), Decl(soundUnionWrite.ts, 46, 15))
 }
+function entry(full: boolean) {
+>entry : Symbol(entry, Decl(soundUnionWrite.ts, 51, 1))
+>full : Symbol(full, Decl(soundUnionWrite.ts, 52, 15))
+
+    return full ? { kind: "full" as const, score: 1 } : { kind: "empty" as const };
+>full : Symbol(full, Decl(soundUnionWrite.ts, 52, 15))
+>kind : Symbol(kind, Decl(soundUnionWrite.ts, 53, 19))
+>const : Symbol(const)
+>score : Symbol(score, Decl(soundUnionWrite.ts, 53, 42))
+>kind : Symbol(kind, Decl(soundUnionWrite.ts, 53, 57))
+>const : Symbol(const)
+}
+function clear(full: boolean) {
+>clear : Symbol(clear, Decl(soundUnionWrite.ts, 54, 1))
+>full : Symbol(full, Decl(soundUnionWrite.ts, 55, 15))
+
+    const row = entry(full);
+>row : Symbol(row, Decl(soundUnionWrite.ts, 56, 9))
+>entry : Symbol(entry, Decl(soundUnionWrite.ts, 51, 1))
+>full : Symbol(full, Decl(soundUnionWrite.ts, 55, 15))
+
+    if (row.kind === "empty") delete row.score;
+>row.kind : Symbol(kind, Decl(soundUnionWrite.ts, 53, 19), Decl(soundUnionWrite.ts, 53, 57))
+>row : Symbol(row, Decl(soundUnionWrite.ts, 56, 9))
+>kind : Symbol(kind, Decl(soundUnionWrite.ts, 53, 19), Decl(soundUnionWrite.ts, 53, 57))
+>row.score : Symbol(score, Decl(soundUnionWrite.ts, 53, 42))
+>row : Symbol(row, Decl(soundUnionWrite.ts, 56, 9))
+>score : Symbol(score, Decl(soundUnionWrite.ts, 53, 42))
+
+    delete row.score;
+>row.score : Symbol(score, Decl(soundUnionWrite.ts, 53, 42))
+>row : Symbol(row, Decl(soundUnionWrite.ts, 56, 9))
+>score : Symbol(score, Decl(soundUnionWrite.ts, 53, 42))
+}
+function erase(row: { score: number; extra?: number }, key: "score" | "extra") {
+>erase : Symbol(erase, Decl(soundUnionWrite.ts, 59, 1))
+>row : Symbol(row, Decl(soundUnionWrite.ts, 60, 15))
+>score : Symbol(score, Decl(soundUnionWrite.ts, 60, 21))
+>extra : Symbol(extra, Decl(soundUnionWrite.ts, 60, 36))
+>key : Symbol(key, Decl(soundUnionWrite.ts, 60, 54))
+
+    delete row[key];
+>row : Symbol(row, Decl(soundUnionWrite.ts, 60, 15))
+>key : Symbol(key, Decl(soundUnionWrite.ts, 60, 54))
+}
+function cleanup(node: { kind: "element"; e: string | undefined } | { kind: "text"; e?: string }) {
+>cleanup : Symbol(cleanup, Decl(soundUnionWrite.ts, 62, 1))
+>node : Symbol(node, Decl(soundUnionWrite.ts, 63, 17))
+>kind : Symbol(kind, Decl(soundUnionWrite.ts, 63, 24))
+>e : Symbol(e, Decl(soundUnionWrite.ts, 63, 41))
+>kind : Symbol(kind, Decl(soundUnionWrite.ts, 63, 69))
+>e : Symbol(e, Decl(soundUnionWrite.ts, 63, 83))
+
+    if (node.kind === "text") delete node.e;
+>node.kind : Symbol(kind, Decl(soundUnionWrite.ts, 63, 24), Decl(soundUnionWrite.ts, 63, 69))
+>node : Symbol(node, Decl(soundUnionWrite.ts, 63, 17))
+>kind : Symbol(kind, Decl(soundUnionWrite.ts, 63, 24), Decl(soundUnionWrite.ts, 63, 69))
+>node.e : Symbol(e, Decl(soundUnionWrite.ts, 63, 83))
+>node : Symbol(node, Decl(soundUnionWrite.ts, 63, 17))
+>e : Symbol(e, Decl(soundUnionWrite.ts, 63, 83))
+
+    delete node.e;
+>node.e : Symbol(e, Decl(soundUnionWrite.ts, 63, 41), Decl(soundUnionWrite.ts, 63, 83))
+>node : Symbol(node, Decl(soundUnionWrite.ts, 63, 17))
+>e : Symbol(e, Decl(soundUnionWrite.ts, 63, 41), Decl(soundUnionWrite.ts, 63, 83))
+}
+type Parsed = { [k: string]: unknown; _: string[] };
+>Parsed : Symbol(Parsed, Decl(soundUnionWrite.ts, 66, 1))
+>k : Symbol(k, Decl(soundUnionWrite.ts, 67, 17))
+>_ : Symbol(_, Decl(soundUnionWrite.ts, 67, 37))
+
+function reparse(saved: Parsed, parse: () => Parsed) {
+>reparse : Symbol(reparse, Decl(soundUnionWrite.ts, 67, 52))
+>saved : Symbol(saved, Decl(soundUnionWrite.ts, 68, 17))
+>Parsed : Symbol(Parsed, Decl(soundUnionWrite.ts, 66, 1))
+>parse : Symbol(parse, Decl(soundUnionWrite.ts, 68, 31))
+>Parsed : Symbol(Parsed, Decl(soundUnionWrite.ts, 66, 1))
+
+    const view: { readonly [k: string]: unknown } = saved;
+>view : Symbol(view, Decl(soundUnionWrite.ts, 69, 9))
+>k : Symbol(k, Decl(soundUnionWrite.ts, 69, 28))
+>saved : Symbol(saved, Decl(soundUnionWrite.ts, 68, 17))
+
+    const writable: { [k: string]: unknown } = saved;
+>writable : Symbol(writable, Decl(soundUnionWrite.ts, 70, 9))
+>k : Symbol(k, Decl(soundUnionWrite.ts, 70, 23))
+>saved : Symbol(saved, Decl(soundUnionWrite.ts, 68, 17))
+
+    for (const k in saved) delete saved[k];
+>k : Symbol(k, Decl(soundUnionWrite.ts, 71, 14))
+>saved : Symbol(saved, Decl(soundUnionWrite.ts, 68, 17))
+>saved : Symbol(saved, Decl(soundUnionWrite.ts, 68, 17))
+>k : Symbol(k, Decl(soundUnionWrite.ts, 71, 14))
+
+    saved._ = parse()._;
+>saved._ : Symbol(_, Decl(soundUnionWrite.ts, 67, 37))
+>saved : Symbol(saved, Decl(soundUnionWrite.ts, 68, 17))
+>_ : Symbol(_, Decl(soundUnionWrite.ts, 67, 37))
+>parse()._ : Symbol(_, Decl(soundUnionWrite.ts, 67, 37))
+>parse : Symbol(parse, Decl(soundUnionWrite.ts, 68, 31))
+>_ : Symbol(_, Decl(soundUnionWrite.ts, 67, 37))
+
+    for (const k in saved) saved[k] = 1;
+>k : Symbol(k, Decl(soundUnionWrite.ts, 73, 14))
+>saved : Symbol(saved, Decl(soundUnionWrite.ts, 68, 17))
+>saved : Symbol(saved, Decl(soundUnionWrite.ts, 68, 17))
+>k : Symbol(k, Decl(soundUnionWrite.ts, 73, 14))
+}
+function eraseIndex(data: { [k: string]: unknown; readonly [k: number]: number }) {
+>eraseIndex : Symbol(eraseIndex, Decl(soundUnionWrite.ts, 74, 1))
+>data : Symbol(data, Decl(soundUnionWrite.ts, 75, 20))
+>k : Symbol(k, Decl(soundUnionWrite.ts, 75, 29))
+>k : Symbol(k, Decl(soundUnionWrite.ts, 75, 60))
+
+    delete data.extra;
+>data.extra : Symbol(__index, Decl(soundUnionWrite.ts, 75, 27))
+>data : Symbol(data, Decl(soundUnionWrite.ts, 75, 20))
+>extra : Symbol(__index, Decl(soundUnionWrite.ts, 75, 27))
+
+    for (const k in data) delete data[k];
+>k : Symbol(k, Decl(soundUnionWrite.ts, 77, 14))
+>data : Symbol(data, Decl(soundUnionWrite.ts, 75, 20))
+>data : Symbol(data, Decl(soundUnionWrite.ts, 75, 20))
+>k : Symbol(k, Decl(soundUnionWrite.ts, 77, 14))
+}
 

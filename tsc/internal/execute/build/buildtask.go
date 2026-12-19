@@ -384,7 +384,7 @@ func (t *BuildTask) getUpToDateStatus(orchestrator *Orchestrator, configPath tsp
 	}
 
 	// build info version
-	if !buildInfo.IsValidVersion() {
+	if !buildInfo.IsValidVersion(t.resolved.CompilerOptions()) {
 		return &upToDateStatus{kind: upToDateStatusTypeTsVersionOutputOfDate, data: buildInfo.Version}
 	}
 
@@ -429,6 +429,7 @@ func (t *BuildTask) getUpToDateStatus(orchestrator *Orchestrator, configPath tsp
 		}
 	}
 	var inputTextUnchanged bool
+	verifyInputs := t.resolved.CompilerOptions().Sound.IsTrue()
 	oldestOutputFileAndTime := fileAndTime{buildInfoPath, buildInfoTime}
 	var newestInputFileAndTime fileAndTime
 	var seenRoots collections.Set[tspath.Path]
@@ -441,7 +442,8 @@ func (t *BuildTask) getUpToDateStatus(orchestrator *Orchestrator, configPath tsp
 			return &upToDateStatus{kind: upToDateStatusTypeInputFileMissing, data: inputFile}
 		}
 		inputPath := orchestrator.toPath(inputFile)
-		if inputTime.After(oldestOutputFileAndTime.time) {
+		newer := inputTime.After(oldestOutputFileAndTime.time)
+		if newer || verifyInputs {
 			var version string
 			var currentVersion string
 			if buildInfo.IsIncremental() {
@@ -450,16 +452,17 @@ func (t *BuildTask) getUpToDateStatus(orchestrator *Orchestrator, configPath tsp
 					version = fileInfo.Version()
 					if text, ok := orchestrator.host.FS().ReadFile(string(resolvedInputPath)); ok {
 						currentVersion = incremental.ComputeHash(text, orchestrator.opts.Testing != nil)
-						if version == currentVersion {
-							inputTextUnchanged = true
-						}
 					}
 				}
 			}
 
 			if version == "" || version != currentVersion {
+				if !newer {
+					return &upToDateStatus{kind: upToDateStatusTypeForceBuild}
+				}
 				return &upToDateStatus{kind: upToDateStatusTypeInputFileNewer, data: &inputOutputName{inputFile, buildInfoPath}}
 			}
+			inputTextUnchanged = inputTextUnchanged || newer
 		}
 		if inputTime.After(newestInputFileAndTime.time) {
 			newestInputFileAndTime = fileAndTime{inputFile, inputTime}
@@ -504,7 +507,8 @@ func (t *BuildTask) getUpToDateStatus(orchestrator *Orchestrator, configPath tsp
 				return &upToDateStatus{kind: upToDateStatusTypeInputFileMissing, data: inputFile}
 			}
 
-			if inputTime.After(oldestOutputFileAndTime.time) {
+			newer := inputTime.After(oldestOutputFileAndTime.time)
+			if newer || verifyInputs {
 				var currentVersion string
 				version := buildInfoFileInfo.GetFileInfo().Version()
 				if version != "" {
@@ -513,9 +517,12 @@ func (t *BuildTask) getUpToDateStatus(orchestrator *Orchestrator, configPath tsp
 					}
 				}
 				if version == "" || version != currentVersion {
+					if !newer {
+						return &upToDateStatus{kind: upToDateStatusTypeForceBuild}
+					}
 					return &upToDateStatus{kind: upToDateStatusTypeInputFileNewer, data: &inputOutputName{inputFile, buildInfoPath}}
 				}
-				inputTextUnchanged = true
+				inputTextUnchanged = inputTextUnchanged || newer
 			}
 		}
 	}
@@ -738,7 +745,7 @@ func (t *BuildTask) reportUpToDateStatus(orchestrator *Orchestrator) {
 			diagnostics.Project_0_is_out_of_date_because_output_for_it_was_generated_with_version_1_that_differs_with_current_version_2,
 			orchestrator.relativeFileName(t.config),
 			orchestrator.relativeFileName(t.status.data.(string)),
-			core.Version(),
+			incremental.BuildInfoVersion(t.resolved.CompilerOptions()),
 		))
 	case upToDateStatusTypeForceBuild:
 		t.result.reportStatus(ast.NewCompilerDiagnostic(

@@ -367,6 +367,10 @@ func (c *Checker) IsTypeAssignableTo(source *Type, target *Type) bool {
 	return c.isTypeAssignableTo(source, target)
 }
 
+func (c *Checker) IsTypeAssignableToAt(source, target *Type, site *ast.Node) bool {
+	return c.isTypeRelatedTo(source, target, c.vfRelationAt(site))
+}
+
 func (c *Checker) GetUnionTypeEx(types []*Type, unionReduction UnionReduction) *Type {
 	return c.getUnionTypeEx(types, unionReduction, nil, nil)
 }

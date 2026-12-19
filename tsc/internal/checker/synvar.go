@@ -9,7 +9,7 @@ import (
 // Syntactic declaration-site variance.
 //
 // Under sound mode, for a generic interface, class or type alias whose every declaration is
-// in a sound-compiled (non-.d.ts) file, each type parameter's variance is computed once from
+// in checked source or a sound declaration contract, each parameter's variance is computed from
 // the syntax of the declaration's own members, with no marker-type probing and no relation
 // walk. That is what makes the sound method rule affordable: probing variance with the
 // ordinary relation, under a rule that makes invariance common, is what cost zod 1,386 s.
@@ -23,10 +23,6 @@ import (
 // generic's own variance, recursively. A declared `in`/`out` annotation wins outright, and
 // the existing relation-based annotation check still rejects an annotation the members
 // contradict.
-//
-// A type declared in a .d.ts keeps TypeScript's probe-based variance, including a lib
-// interface that sound-compiled code augments: that is the trust boundary, and it is what
-// keeps Array, Promise and Map measured exactly as they are today.
 //
 // Mutually recursive declarations are resolved as a least fixed point. TypeScript's own
 // probe handles a circular measurement by restarting from the numerically smallest symbol
@@ -97,10 +93,15 @@ type synvarWalker struct {
 	shadow         map[string]int
 	co             []bool
 	contra         []bool
+	receiver       []bool
+	inReceiver     bool
 	unmeas         []bool // an occurrence whose direction cannot be read
 }
 
 func (w *synvarWalker) record(i int, p synPolarity) {
+	if w.inReceiver && p != synSkip {
+		w.receiver[i] = true
+	}
 	switch p {
 	case synCo:
 		w.co[i] = true
@@ -121,11 +122,6 @@ func (w *synvarWalker) recordAll(p synPolarity) {
 	}
 }
 
-// synvarApplies reports whether every declaration contributing to symbol is a
-// sound-compiled interface, class or type alias. A symbol with any .d.ts declaration
-// keeps TypeScript's probe-based variance (the trust boundary of plan §A.2), which is
-// what keeps Array/Promise/Map measured exactly as they are today, including a lib
-// interface that sound-compiled code augments.
 func (c *Checker) synvarApplies(symbol *ast.Symbol) bool {
 	if symbol == nil || len(symbol.Declarations) == 0 {
 		return false
@@ -136,11 +132,7 @@ func (c *Checker) synvarApplies(symbol *ast.Symbol) bool {
 			d.Kind != ast.KindClassExpression && d.Kind != ast.KindTypeAliasDeclaration {
 			return false
 		}
-		f := ast.GetSourceFileOfNode(d)
-		if f == nil {
-			return false
-		}
-		if f.IsDeclarationFile {
+		if ast.GetSourceFileOfNode(d) == nil || !soundSourceOrContract(d) {
 			return false
 		}
 	}
@@ -167,8 +159,6 @@ func synvarBottom(n int) []VarianceFlags {
 	return v
 }
 
-const synvarMaxRounds = 8
-
 // synvarVariances computes the least fixed point of the syntactic rule over the group of
 // declarations reachable from symbol. A mutually recursive group cannot be resolved in one
 // pass (ZodOptional's own type parameter is witnessed only through ZodType's type
@@ -183,21 +173,23 @@ func (c *Checker) synvarVariances(symbol *ast.Symbol, typeParameters []*Type) []
 	}
 	c.synvarProv = map[*ast.Symbol][]VarianceFlags{}
 	defer func() { c.synvarProv = nil }()
-	for range synvarMaxRounds {
+	for round, limit := 0, 1; round < limit; round++ {
+		known := len(c.synvarProv)
 		c.synvarDirty = false
 		c.synvarDone = map[*ast.Symbol]bool{}
 		c.synvarRound(symbol, typeParameters)
 		if !c.synvarDirty {
 			break
 		}
-	}
-	if c.synvarDirty {
-		// Did not converge: the conservative answer is invariant in every parameter.
-		for _, v := range c.synvarProv {
-			for i := range v {
-				v[i] = VarianceFlagsInvariant
+		if len(c.synvarProv) != known {
+			limit = 1
+			for _, v := range c.synvarProv {
+				limit += 1 + 4*len(v)
 			}
 		}
+	}
+	if c.synvarDirty {
+		return make([]VarianceFlags, len(typeParameters))
 	}
 	for sym, v := range c.synvarProv {
 		if links := c.varianceLinks.Get(sym); links.variances == nil {
@@ -232,6 +224,7 @@ func (c *Checker) getSyntacticVariances(symbol *ast.Symbol, typeParameters []*Ty
 		shadow:         map[string]int{},
 		co:             make([]bool, len(typeParameters)),
 		contra:         make([]bool, len(typeParameters)),
+		receiver:       make([]bool, len(typeParameters)),
 		unmeas:         make([]bool, len(typeParameters)),
 	}
 	for i, tp := range typeParameters {
@@ -241,6 +234,12 @@ func (c *Checker) getSyntacticVariances(symbol *ast.Symbol, typeParameters []*Ty
 	}
 	c.synvarStack = append(c.synvarStack, VarianceStackEntry{symbol, typeParameters})
 	for _, d := range symbol.Declarations {
+		if !ast.IsTypeAliasDeclaration(d) && soundHasReceiverMethod(d.Members()) {
+			w.inReceiver = true
+			break
+		}
+	}
+	for _, d := range symbol.Declarations {
 		w.walkDeclaration(d)
 	}
 	c.synvarStack = c.synvarStack[:len(c.synvarStack)-1]
@@ -248,6 +247,13 @@ func (c *Checker) getSyntacticVariances(symbol *ast.Symbol, typeParameters []*Ty
 	result := make([]VarianceFlags, len(typeParameters))
 	for i, tp := range typeParameters {
 		modifiers := c.getTypeParameterModifiers(tp)
+		if modifiers != 0 && c.compilerOptions.SkipLibCheck.IsTrue() && slices.ContainsFunc(tp.symbol.Declarations, func(d *ast.Node) bool {
+			return ast.GetSourceFileOfNode(d).IsDeclarationFile
+		}) {
+			w.co[i] = w.co[i] || modifiers&ast.ModifierFlagsOut != 0
+			w.contra[i] = w.contra[i] || modifiers&ast.ModifierFlagsIn != 0
+			modifiers = 0
+		}
 		switch {
 		case modifiers&ast.ModifierFlagsOut != 0 && modifiers&ast.ModifierFlagsIn != 0:
 			result[i] = VarianceFlagsInvariant
@@ -273,6 +279,11 @@ func (c *Checker) getSyntacticVariances(symbol *ast.Symbol, typeParameters []*Ty
 			result[i] = VarianceFlagsIndependent
 		}
 		result[i] = synvarApplyUnmeasurable(result[i], w.unmeas[i])
+	}
+	for i, receiver := range w.receiver {
+		if receiver {
+			result[i] |= VarianceFlagsReceiver
+		}
 	}
 	return result
 }
@@ -316,6 +327,16 @@ func (w *synvarWalker) walkDeclaration(d *ast.Node) {
 		}
 		w.walkMembers(d.Members(), synCo)
 	}
+}
+
+func soundHasReceiverMethod(members []*ast.Node) bool {
+	for _, m := range members {
+		if (ast.IsMethodSignatureDeclaration(m) || ast.IsMethodDeclaration(m)) && !ast.IsStatic(m) &&
+			!ast.IsInJSFile(m) && ast.GetThisParameter(m) == nil && soundUsesReceiver(m) {
+			return true
+		}
+	}
+	return false
 }
 
 func (w *synvarWalker) walkMembers(members []*ast.Node, p synPolarity) {
@@ -366,6 +387,9 @@ func (w *synvarWalker) walkMember(m *ast.Node, p synPolarity) {
 			}
 		}
 		if t := m.Type(); t != nil {
+			if m.ModifierFlags()&ast.ModifierFlagsReadonly == 0 {
+				p = synvarStoragePolarity(p)
+			}
 			w.walkType(t, p)
 		}
 	case ast.KindCallSignature, ast.KindConstructSignature:
@@ -470,14 +494,30 @@ func (w *synvarWalker) walkType(n *ast.Node, p synPolarity) {
 		w.walkType(n.AsParenthesizedTypeNode().Type, p)
 	case ast.KindOptionalType:
 		w.walkType(n.AsOptionalTypeNode().Type, p)
-	case ast.KindRestType:
-		w.walkType(n.AsRestTypeNode().Type, p)
-	case ast.KindNamedTupleMember:
-		w.walkType(n.AsNamedTupleMember().Type, p)
+	case ast.KindRestType, ast.KindNamedTupleMember:
+		inner := ast.SkipTypeParentheses(n.Type())
+		if ast.IsRestTypeNode(n) || hasDotDotDotToken(n) {
+			switch {
+			case ast.IsTupleTypeNode(inner):
+				for _, e := range inner.Elements() {
+					w.walkType(e, p)
+				}
+				return
+			case ast.IsArrayTypeNode(inner):
+				inner = inner.AsArrayTypeNode().ElementType
+			case ast.IsTypeReferenceNode(inner) && len(inner.TypeArguments()) == 1 &&
+				w.c.resolveTypeReferenceName(inner, ast.SymbolFlagsType, true) == w.c.globalArrayType.symbol:
+				inner = inner.TypeArguments()[0]
+			}
+		}
+		w.walkType(inner, p)
 	case ast.KindFunctionType, ast.KindConstructorType:
 		w.walkSignatureLike(n, p)
 	case ast.KindTypeLiteral:
+		outer := w.inReceiver
+		w.inReceiver = outer || soundHasReceiverMethod(n.AsTypeLiteralNode().Members.Nodes)
 		w.walkMembers(n.AsTypeLiteralNode().Members.Nodes, p)
+		w.inReceiver = outer
 	case ast.KindIndexedAccessType:
 		// T[K] is covariant in T for a fixed K; the index itself is a classification
 		// position.
@@ -506,6 +546,9 @@ func (w *synvarWalker) walkType(n *ast.Node, p synPolarity) {
 		}
 		w.walkType(mt.NameType, synInv)
 		if mt.Type != nil {
+			if mt.ReadonlyToken == nil || mt.ReadonlyToken.Kind == ast.KindMinusToken {
+				p = synvarStoragePolarity(p)
+			}
 			w.walkType(mt.Type, p)
 		}
 	case ast.KindTypePredicate:
@@ -533,10 +576,13 @@ func (w *synvarWalker) walkReferenceArguments(n *ast.Node, p synPolarity) {
 	variances := w.referencedVariances(n)
 	for i, a := range args {
 		ap := synInv
+		outer := w.inReceiver
 		if i < len(variances) {
 			ap = synCompose(p, variances[i])
+			w.inReceiver = outer || variances[i]&VarianceFlagsReceiver != 0
 		}
 		w.walkType(a, ap)
+		w.inReceiver = outer
 	}
 }
 
@@ -547,6 +593,8 @@ func (w *synvarWalker) referencedVariances(n *ast.Node) []VarianceFlags {
 		return nil
 	}
 	switch {
+	case sym == c.globalArrayType.symbol:
+		return []VarianceFlags{VarianceFlagsInvariant}
 	case sym.Flags&ast.SymbolFlagsTypeAlias != 0:
 		c.getDeclaredTypeOfSymbol(sym)
 		if len(c.typeAliasLinks.Get(sym).typeParameters) == 0 {
@@ -562,7 +610,7 @@ func (w *synvarWalker) referencedVariances(n *ast.Node) []VarianceFlags {
 		if len(tps) == 0 {
 			return nil
 		}
-		return c.getVariances(t)
+		return c.soundIteratorVariances(t, c.getVariances(t))
 	}
 	return nil
 }

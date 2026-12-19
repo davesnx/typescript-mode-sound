@@ -126,6 +126,11 @@ func (a *analysis) isPromise(n *ast.Node) bool {
 	if t == nil {
 		return false
 	}
+	if t.Flags()&checker.TypeFlagsUnknown != 0 && ast.IsCallExpression(n) {
+		if sig := a.Checker.GetResolvedSignature(n); sig != nil {
+			t = a.Checker.GetReturnTypeOfSignature(sig)
+		}
+	}
 	if t.Flags()&checker.TypeFlagsUnion != 0 {
 		for _, part := range t.Types() {
 			if part.Symbol() != nil && part.Symbol().Name == "Promise" {
@@ -253,13 +258,16 @@ func (a *analysis) eval(n *ast.Node) flow {
 			f.throws = append(f.throws, Escape{Site: n})
 		}
 	case ast.KindPropertyAccessExpression, ast.KindElementAccessExpression:
+		if value := a.bindings[n]; value != nil {
+			return flow{result: a.value(value).result}
+		}
 		f = a.eval(n.Expression())
 		if ast.IsElementAccessExpression(n) {
 			part := a.eval(n.AsElementAccessExpression().ArgumentExpression)
 			f.throws = append(f.throws, part.throws...)
 		}
 		if a.typed {
-			f.throws = append(f.throws, a.getterErrors(n)...)
+			f.throws = append(f.throws, a.accessorErrors(n)...)
 		}
 	case ast.KindNewExpression:
 		f = a.eval(n.Expression())
@@ -289,6 +297,14 @@ func (a *analysis) eval(n *ast.Node) flow {
 		}
 		right := a.eval(b.Right)
 		f.throws = append(f.throws, right.throws...)
+		if a.typed && !right.stops {
+			switch b.OperatorToken.Kind {
+			case ast.KindSlashToken, ast.KindSlashEqualsToken, ast.KindPercentToken, ast.KindPercentEqualsToken, ast.KindAsteriskAsteriskToken, ast.KindAsteriskAsteriskEqualsToken:
+				if a.Checker.GetTypeAtLocation(b.Left).Flags()&checker.TypeFlagsBigIntLike != 0 {
+					f.throws = append(f.throws, Escape{Site: n})
+				}
+			}
+		}
 		if ast.IsLogicalOrCoalescingBinaryExpression(n) {
 			if f.result.state != none || right.result.state == Uncertain || right.result.state == Rejects {
 				f.result = promise{state: Uncertain}
@@ -353,6 +369,9 @@ func (a *analysis) eval(n *ast.Node) flow {
 			f.throws = append(f.throws, Escape{Site: n})
 		}
 	default:
+		if a.typed && ast.IsBindingPattern(n) {
+			f.throws = append(f.throws, Escape{Site: n})
+		}
 		n.ForEachChild(func(child *ast.Node) bool {
 			part := a.eval(child)
 			f.throws = append(f.throws, part.throws...)
@@ -630,7 +649,7 @@ func (a *analysis) call(n *ast.Node) flow {
 		base = f.result
 		f.result = promise{}
 		if a.typed {
-			f.throws = append(f.throws, a.getterErrors(target)...)
+			f.throws = append(f.throws, a.accessorErrors(target)...)
 		}
 	} else {
 		f = a.eval(target)
@@ -722,14 +741,23 @@ func (a *analysis) call(n *ast.Node) flow {
 	return f
 }
 
-func (a *analysis) getterErrors(site *ast.Node) []Escape {
+func (a *analysis) accessorErrors(site *ast.Node) []Escape {
 	sym := a.Checker.GetSymbolAtLocation(site)
 	if sym == nil {
 		return nil
 	}
 	var errors []Escape
+	read, write := true, false
+	parent := site.Parent
+	if ast.IsBinaryExpression(parent) && parent.AsBinaryExpression().Left == site {
+		op := parent.AsBinaryExpression().OperatorToken.Kind
+		read, write = op != ast.KindEqualsToken, ast.IsAssignmentOperator(op)
+	} else if ast.IsPostfixUnaryExpression(parent) || ast.IsPrefixUnaryExpression(parent) &&
+		(parent.AsPrefixUnaryExpression().Operator == ast.KindPlusPlusToken || parent.AsPrefixUnaryExpression().Operator == ast.KindMinusMinusToken) {
+		write = true
+	}
 	for _, decl := range sym.Declarations {
-		if ast.IsGetAccessorDeclaration(decl) {
+		if read && ast.IsGetAccessorDeclaration(decl) || write && ast.IsSetAccessorDeclaration(decl) {
 			errors = append(errors, a.declarationErrors(site, decl)...)
 		}
 	}
@@ -793,6 +821,11 @@ func (a *analysis) declarationErrors(site, decl *ast.Node) []Escape {
 
 func (a *analysis) invocationErrors(site, fallback *ast.Node) []Escape {
 	sig := a.Checker.GetResolvedSignature(site)
+	if ast.IsCallExpression(site) && ast.IsIdentifier(site.Expression()) && site.Expression().Text() == "Number" && len(site.Arguments()) == 1 &&
+		sig != nil && sig.Declaration() != nil && a.Program.IsSourceFileDefaultLibrary(ast.GetSourceFileOfNode(sig.Declaration()).Path()) &&
+		a.Checker.GetTypeAtLocation(site.Arguments()[0]).Flags()&(checker.TypeFlagsStringLike|checker.TypeFlagsNumberLike|checker.TypeFlagsBooleanLike) != 0 {
+		return nil
+	}
 	if sig != nil && ast.GetThrowsType(sig.Declaration()) != nil {
 		t := a.Checker.GetThrownTypeOfSignature(sig)
 		if t.Flags()&checker.TypeFlagsNever != 0 {

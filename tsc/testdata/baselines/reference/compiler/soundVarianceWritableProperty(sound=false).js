@@ -37,8 +37,8 @@ class Cell<T> {
 declare const dogCell: Cell<Dog>;
 const animalCell: Cell<Animal> = dogCell;
 
-// A method keeps the method rule: its parameter is a contravariant occurrence and its return
-// type a covariant one, so this type is still contravariant in `T`.
+// The argument is contravariant. The implicit receiver also lets the implementation
+// call this.take with an Animal, which a different Sink<Dog> may reject.
 interface Sink<T> {
     take(value: T): void;
 }

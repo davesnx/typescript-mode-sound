@@ -54,7 +54,7 @@ To check your own project without emitting JavaScript, run this from the fork's 
 
 You can also set `"sound": true` under `compilerOptions` if you use this fork's `tsc`.
 
-`--sound` enables all `strict` checks. It can still miss errors. For example, a dependency's declarations can hide a mutation or a callback that runs immediately. In the tour, `registry.admit(dogs)` passes because [`vendor.d.ts`](examples/sound-tour/vendor.d.ts) declares `admit`. The compiler uses TypeScript's usual argument checks for that call.
+`--sound` enables all `strict` checks. It can still miss errors. For example, a dependency's declarations can hide a mutation or a callback that runs immediately. The tour calls `registry.admit([...dogs])` because [`vendor.d.ts`](examples/sound-tour/vendor.d.ts) allows the registry to add any animal. The copy protects the original array. Its elements are still shared.
 
 ## Related work
 
@@ -128,7 +128,7 @@ function greet(user: User) {
 
 **Why:** `user.name` was a string when the `if` ran. `clearName` deleted it. Calling `toUpperCase()` on `undefined` throws.
 
-**Fix:** [Save the name before the call](examples/sound-tour/index.ts#L339-L351) if you want the original value. Check `user.name` again after the call if you want the current value.
+**Fix:** [Save the name before the call](examples/sound-tour/index.ts#L336-L348) if you want the original value. Check `user.name` again after the call if you want the current value.
 
 ### Optional properties
 
@@ -252,11 +252,11 @@ count.toFixed();
 try {
   throw "offline";
 } catch (error: any) { // TS100072
-  console.log(error.message);
+  console.log(error);
 }
 ```
 
-**Why:** `any` allows `error.message` even though the thrown string has no `message` property.
+**Why:** A `catch` can receive a string. With ordinary `any` checking you could read `error.message` without first checking that the property exists.
 
 **Fix:** Write `catch (error)` and log `error` directly. The compiler infers the thrown type when it can. Otherwise it uses `unknown`.
 
@@ -322,7 +322,7 @@ async function portOrDefault(): Promise<number, never> { // TS100079
 
 **Why:** `Promise<number, never>` says the returned Promise can't reject. `return loadPort()` passes the rejection to the caller, so the local `catch` never runs.
 
-**Fix:** Write `return await loadPort()`. Now a rejection throws inside the `try` and the `catch` returns `8080`. The [tour](examples/sound-tour/index.ts#L368-L385) uses the same pattern to handle a rejected reservation.
+**Fix:** Write `return await loadPort()`. Now a rejection throws inside the `try` and the `catch` returns `8080`. The [tour](examples/sound-tour/index.ts#L365-L382) uses the same pattern to handle a rejected reservation.
 
 ### Errors thrown inside `.catch()`
 
@@ -385,7 +385,7 @@ function closedGate(): "closed" | undefined {
 
 **Why:** On the first call, `switch` reads `"closed"`. The `return` reads the getter again and gets `"open"`, which the function's return type excludes.
 
-**Fix:** Return `"closed"` in that case. If you need the original value in several places, [save it in a `const`](examples/sound-tour/index.ts#L322-L337) before the switch.
+**Fix:** Return `"closed"` in that case. If you need the original value in several places, [save it in a `const`](examples/sound-tour/index.ts#L319-L334) before the switch.
 
 ### Narrowing on a nested tag
 
@@ -414,12 +414,16 @@ function isString(value: string | number) {
 const words: string[] = [1, "two"].filter(isString); // OK
 ```
 
-**Why:** `isString` returns `false` for every number and `true` for every string. The compiler infers a type guard from both returns. It knows `filter` keeps only strings. The [tour](examples/sound-tour/index.ts#L302-L320) shows the same check with a switch on a nested tag.
+**Why:** `isString` returns `false` for every number and `true` for every string. The compiler infers a type guard from both returns. It knows `filter` keeps only strings. The [tour](examples/sound-tour/index.ts#L299-L317) shows the same check with a switch on a nested tag.
 
 **Try:** Change `return true` to `return value.length > 0`. Now `false` can also mean an empty string. The compiler can no longer infer the same type guard.
 
----
+## Sharing checked packages
 
 `throws E` and `Promise<T, E>` require this fork with `--sound`. When you emit `.d.ts` files, the compiler saves the extra types in `@sound` comments. Standard TypeScript sees `Promise<T>` and ignores the comments. Keep them so other `--sound` projects can check the same error types.
+
+There is one `--sound` mode. The number in `/* @sound contract 2 */` versions the evidence that travels with a package. If you see TS100094 for a version 1 package, rebuild it from source with the current compiler and distribute its JavaScript and declarations together. Rebuild dependencies first. Changing the header by hand would skip checks that earlier compilers missed.
+
+For examples of what can go wrong across a package boundary and how to test a stronger guarantee, see [Working toward full soundness](SOUNDNESS.md).
 
 **License:** [Apache 2.0](LICENSE.txt) · [Third-party notices](NOTICE.txt)

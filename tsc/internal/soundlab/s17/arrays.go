@@ -2,6 +2,7 @@ package s17
 
 import (
 	"fmt"
+	"strconv"
 
 	"github.com/microsoft/TypeScript/tsc/internal/ast"
 	lab "github.com/microsoft/TypeScript/tsc/internal/soundlab"
@@ -136,6 +137,21 @@ func arrayHandoffs(c *lab.Context, sites []*ast.Node, refs map[*ast.Node][]*ast.
 					members = members[:i:i]
 				}
 			case "":
+				if local && exact && !captured && ast.IsElementAccessExpression(use) && use.Expression() == ref &&
+					!ast.IsAssignmentTarget(use) && !changesPromise(use) && !ast.IsDeleteExpression(use.Parent) {
+					key := use.AsElementAccessExpression().ArgumentExpression
+					if ast.IsNumericLiteral(key) {
+						index, err := strconv.Atoi(key.Text())
+						if err == nil && index >= 0 && index < len(members) {
+							item := members[index]
+							if site := handoff(c, use); site != nil && site != use && ast.IsCallExpression(site) && inline[item] == decl {
+								bindings[use] = item
+								joins[item] = append(joins[item], site)
+								continue
+							}
+						}
+					}
+				}
 				if ast.IsForOfStatement(use) && use.Expression() == ref {
 					consumers[decl] = use
 				}

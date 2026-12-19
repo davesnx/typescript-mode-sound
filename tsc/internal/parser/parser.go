@@ -3504,7 +3504,8 @@ func (p *Parser) parseNameOfParameter(modifiers *ast.ModifierList) *ast.Node {
 }
 
 func (p *Parser) parseSoundTypeComment(kind string) *ast.TypeNode {
-	if !p.opts.Sound || p.scanner.TokenStart()-p.nodePos() < len("/* @sound */") || !tspath.IsDeclarationFileName(p.opts.FileName) {
+	if !p.opts.Sound || p.scanner.TokenStart()-p.nodePos() < len("/* @sound */") ||
+		!tspath.IsDeclarationFileName(p.opts.FileName) || !strings.HasPrefix(p.sourceText, core.SoundContractHeader) {
 		return nil
 	}
 	trivia := strings.TrimLeft(p.sourceText[p.nodePos():p.scanner.TokenStart()], " \t\r\n")
