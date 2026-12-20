@@ -1580,6 +1580,18 @@ func (c *Checker) isSignatureAssignableTo(source *Signature, target *Signature, 
 	return c.compareSignaturesRelated(source, target, core.IfElse(ignoreReturnTypes, SignatureCheckModeIgnoreReturnTypes, SignatureCheckModeNone), false /*reportErrors*/, nil /*errorReporter*/, c.compareTypesAssignable, nil /*reportUnreliableMarkers*/, false /*freshSourceReturn*/) != TernaryFalse
 }
 
+func (c *Checker) soundReadonlyArguments(t *Type) *Type {
+	return c.mapType(t, func(t *Type) *Type {
+		switch {
+		case isMutableTupleType(t):
+			return c.createTupleTypeEx(c.getElementTypes(t), t.TargetTupleType().elementInfos, true)
+		case c.isArrayType(t) && !c.isReadonlyArrayType(t):
+			return c.createArrayTypeEx(c.getElementTypeOfArrayType(t), true)
+		}
+		return t
+	})
+}
+
 func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature, checkMode SignatureCheckMode, reportErrors bool, errorReporter ErrorReporter, compareTypes TypeComparer, reportUnreliableMarkers *TypeMapper, freshSourceReturn bool) Ternary {
 	if source == target {
 		return TernaryTrue
@@ -1712,6 +1724,9 @@ func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature,
 			targetType = c.getRestOrAnyTypeAtPosition(target, i)
 		} else {
 			targetType = c.tryGetTypeAtPosition(target, i)
+		}
+		if i == restIndex && c.sound && sourceType != nil && targetType != nil {
+			sourceType, targetType = c.soundReadonlyArguments(sourceType), c.soundReadonlyArguments(targetType)
 		}
 		if sourceType != nil && targetType != nil && (sourceType != targetType || checkMode&SignatureCheckModeStrictArity != 0) {
 			// In order to ensure that any generic type Foo<T> is at least co-variant with respect to T no matter
