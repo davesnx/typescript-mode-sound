@@ -83,7 +83,7 @@ if (!a || !b || argv.slice(2).some(arg => arg !== "--no-increase")) {
 }
 
 const corpus = JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8")) as { projects: { id: string; releaseExcluded?: string; }[]; };
-const excluded = new Map(corpus.projects.flatMap(p => p.releaseExcluded ? [[p.id, p.releaseExcluded] as const] : []));
+const excluded = new Map(corpus.projects.flatMap(p => noIncrease && p.releaseExcluded ? [[p.id, p.releaseExcluded] as const] : []));
 const required = new Set(corpus.projects.filter(p => !excluded.has(p.id)).map(p => p.id));
 const A = load(a);
 const B = load(b);
