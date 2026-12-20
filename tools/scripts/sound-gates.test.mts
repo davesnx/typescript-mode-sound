@@ -48,8 +48,8 @@ test("sound comparison counts every occurrence and requires complete runs", t =>
         );
     }
     write("base", [capacity, error, other]);
-    function compare(code: number, expected: RegExp) {
-        const result = spawnSync(process.execPath, ["--experimental-strip-types", "compare.ts", "base", "current", "--no-increase"], { cwd, encoding: "utf8" });
+    function compare(code: number, expected: RegExp, flags = ["--no-increase"]) {
+        const result = spawnSync(process.execPath, ["--experimental-strip-types", "compare.ts", "base", "current", ...flags], { cwd, encoding: "utf8" });
         assert.match(result.stdout, expected, result.stderr || result.stdout);
         assert.equal(result.status, code);
     }
@@ -71,6 +71,7 @@ test("sound comparison counts every occurrence and requires complete runs", t =>
     write("current", [capacity, error], { wall: 0.9, rssMb: 200 });
     compare(0, /OK/);
     writeFileSync(join(cwd, "corpus.json"), JSON.stringify({ projects: [{ id: "sample", releaseExcluded: "base times out" }] }));
+    compare(0, /sample\s+3\s+2\s+1\s+0/, []);
     write("base", [capacity, error, other], { timeout: true });
     write("current", [capacity, error, error]);
     compare(1, /FAIL/);
@@ -100,6 +101,12 @@ test("sound comparison counts every occurrence and requires complete runs", t =>
         );
     }
     compare(0, /sample\s+EXCLUDED: base times out[\s\S]*OK/);
+    write("base", [error]);
+    write("current", [error], { crash: true });
+    compare(1, /sample.*INCOMPLETE current/, []);
+    compare(0, /sample\s+EXCLUDED: base times out[\s\S]*OK/);
+    write("current", [error]);
+    compare(0, /sample\s+1\s+1\s+0\s+0/, []);
 });
 
 test("measurement retains a missing diagnostic in a later run", t => {

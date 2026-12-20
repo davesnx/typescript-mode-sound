@@ -38,9 +38,12 @@ Run the comparison and measurement tests from this directory with
 node --experimental-strip-types compare.ts phase1-on inc3-on [--no-increase]
 ```
 
-The comparison prints each project's counts and the first ten differences in
-each direction as `file(line,col): TScode`. Both labels must contain the same
-projects. A missing or mixed build, crash, timeout, unstable run, incomplete
+By default, the comparison checks every project in either label, including
+projects marked `releaseExcluded`. Both labels must contain the same projects.
+The output shows each project's counts and the first ten differences in each
+direction as `file(line,col): TScode`.
+
+A missing or mixed build, crash, timeout, unstable run, incomplete
 measurement or new capacity diagnostic fails the comparison. The harness checks
 each package in each run before it combines the results. An unparsed diagnostic,
 an inconsistent exit code or missing timing or memory data marks the project
@@ -51,8 +54,8 @@ For the release check, measure **all** projects, including opt-in entries via
 labels. It requires matching modes, sound environment and project configs.
 Ordinary diagnostics must match exactly. New sound diagnostics require review.
 Wall time and peak RSS must each stay within twice the base for every project,
-ignoring results under 1 s and 256 MB. A project with `releaseExcluded` is reported
-with its reason and skipped.
+ignoring results under 1 s and 256 MB. Only `--no-increase` skips projects
+marked `releaseExcluded` and prints the reason for each exclusion.
 Record the checkout commits separately. The harness checks the recorded binary
 digests within each label but does not authenticate the measurements.
 
