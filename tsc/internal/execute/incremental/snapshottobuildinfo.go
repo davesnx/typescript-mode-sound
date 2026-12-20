@@ -21,7 +21,7 @@ func snapshotToBuildInfo(snapshot *snapshot, program *compiler.Program, buildInf
 		return nil, err
 	}
 	buildInfo := &BuildInfo{
-		Version:                 core.Version(),
+		Version:                 BuildInfoVersion(snapshot.options),
 		ContentMapperIdentities: contentMapperIdentities,
 	}
 	to := &toBuildInfo{

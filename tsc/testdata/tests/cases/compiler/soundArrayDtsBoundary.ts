@@ -1,9 +1,5 @@
 // @sound: true,false
 
-// The trust boundary for the array rule is the target's own declaration, reached through the
-// relation the call site chose. Three separate reasons appear here, and only the last one
-// rejects.
-
 // @filename: lib.d.ts
 declare class Animal {
     private brand: void;
@@ -30,9 +26,6 @@ interface DogKennel extends Kennel {
 // @filename: main.ts
 declare const dogs: Dog[];
 
-// Accepted, and for two independent reasons. The signature is declared in a `.d.ts`, so the
-// call asks the ordinary relation; and both element types are declared there too, so the
-// array is not a value this program can write through in the first place.
 libTake(dogs);
 
 declare class Crate {

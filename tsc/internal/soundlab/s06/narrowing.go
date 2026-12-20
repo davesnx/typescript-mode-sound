@@ -2,7 +2,6 @@ package s06
 
 import (
 	"maps"
-	"slices"
 
 	"github.com/microsoft/TypeScript/tsc/internal/ast"
 	"github.com/microsoft/TypeScript/tsc/internal/checker"
@@ -28,6 +27,7 @@ type analysis struct {
 	*lab.Context
 	calls     *effects.Calls
 	receiver  *ast.Symbol
+	narrowed  *checker.Type
 	name      string
 	scope     *ast.Node
 	aliases   map[*ast.Symbol]bool
@@ -46,12 +46,24 @@ type analysis struct {
 func Analyze(c *lab.Context) {
 	calls := &effects.Calls{Context: c}
 	lab.Walk(c.File.AsNode(), func(n *ast.Node) {
-		if !ast.IsPropertyAccessExpression(n) || !ast.IsIdentifier(n.Expression()) ||
+		if !ast.IsAccessExpression(n) || !(ast.IsIdentifier(n.Expression()) || ast.IsPropertyAccessExpression(n.Expression())) ||
 			!usesNarrowedValue(n) || n.FlowNodeData().FlowNode == nil || n.QuestionDotToken() != nil {
 			return
 		}
-		prop := c.Checker.GetSymbolAtLocation(n.Name())
-		if prop == nil || !possiblyUndefined(c.Checker.GetTypeOfSymbol(prop)) || possiblyUndefined(c.Checker.GetTypeAtLocation(n)) {
+		key := propertyKey(n)
+		if key == nil {
+			return
+		}
+		prop := c.Checker.GetSymbolAtLocation(key)
+		if prop == nil {
+			return
+		}
+		declared := c.Checker.GetTypeOfSymbol(prop)
+		if !declared.IsUnion() && declared.Flags()&checker.TypeFlagsUnknown == 0 {
+			return
+		}
+		value := c.Checker.GetTypeAtLocation(n)
+		if value == nil || declared == value || c.Checker.IsTypeAssignableTo(declared, value) {
 			return
 		}
 		receiver := c.Checker.GetSymbolAtLocation(n.Expression())
@@ -59,7 +71,7 @@ func Analyze(c *lab.Context) {
 			return
 		}
 		a := &analysis{
-			Context: c, calls: calls, receiver: receiver, name: n.Name().Text(), scope: n,
+			Context: c, calls: calls, receiver: receiver, narrowed: value, name: key.Text(), scope: n,
 			aliases: map[*ast.Symbol]bool{receiver: true}, callbacks: map[*ast.Symbol]*ast.Node{},
 			iterators: map[*ast.Symbol]*ast.Node{}, active: map[*ast.Node]bool{}, remaining: 512,
 		}
@@ -192,18 +204,27 @@ func (a *analysis) recheck(test *ast.Node, truth bool) bool {
 	if ast.IsPrefixUnaryExpression(test) && test.AsPrefixUnaryExpression().Operator == ast.KindExclamationToken {
 		return a.recheck(test.AsPrefixUnaryExpression().Operand, !truth)
 	}
+	if ast.IsCallExpression(test) {
+		if sig := a.Checker.GetResolvedSignature(test); sig != nil {
+			if pred := a.Checker.GetTypePredicateOfSignature(sig); pred != nil {
+				i := int(pred.ParameterIndex())
+				return i >= 0 && i < len(test.Arguments()) && a.matches(test.Arguments()[i])
+			}
+		}
+	}
 	if ast.IsBinaryExpression(test) {
 		b := test.AsBinaryExpression()
 		k := b.OperatorToken.Kind
-		if ast.IsEqualityOperator(k) && ast.IsTypeOfExpression(b.Left) && ast.IsStringLiteral(b.Right) {
-			equal := truth == (k == ast.KindEqualsEqualsToken || k == ast.KindEqualsEqualsEqualsToken)
-			return a.matches(b.Left.Expression()) && equal != (b.Right.Text() == "undefined")
-		}
-		if ast.IsEqualityOperator(k) && truth == (k == ast.KindExclamationEqualsToken || k == ast.KindExclamationEqualsEqualsToken) {
-			absent := func(v *ast.Node) bool {
-				return v.Kind == ast.KindNullKeyword || ast.IsIdentifier(v) && a.Checker.IsUndefinedSymbol(a.symbol(v))
+		if ast.IsEqualityOperator(k) {
+			refines := func(ref, v *ast.Node) bool {
+				if ast.IsTypeOfExpression(ref) {
+					return ast.IsStringLiteral(v) && a.matches(ref.Expression())
+				}
+				return a.matches(ref) && (ast.IsLiteralExpression(v) || v.Kind == ast.KindNullKeyword ||
+					v.Kind == ast.KindTrueKeyword || v.Kind == ast.KindFalseKeyword ||
+					ast.IsIdentifier(v) && a.Checker.IsUndefinedSymbol(a.symbol(v)))
 			}
-			return a.matches(b.Left) && absent(b.Right) || a.matches(b.Right) && absent(b.Left)
+			return refines(b.Left, b.Right) || refines(b.Right, b.Left)
 		}
 	}
 	return truth && a.matches(test)
@@ -221,7 +242,7 @@ func (a *analysis) alias(n *ast.Node) bool {
 		return false
 	}
 	n = ast.SkipOuterExpressions(n, ast.OEKAll)
-	return ast.IsIdentifier(n) && a.aliases[a.symbol(n)]
+	return (ast.IsIdentifier(n) || ast.IsPropertyAccessExpression(n)) && a.aliases[a.symbol(n)]
 }
 
 func (a *analysis) matches(n *ast.Node) bool {
@@ -243,7 +264,7 @@ func (a *analysis) outerAliases() {
 	for symbol, depth := a.receiver, 0; symbol != nil && depth < 16; depth++ {
 		decl := symbol.ValueDeclaration
 		if decl == nil || !ast.IsVariableDeclaration(decl) || decl.Parent.Flags&ast.NodeFlagsConst == 0 ||
-			decl.Initializer() == nil || !ast.IsIdentifier(decl.Initializer()) {
+			decl.Initializer() == nil || !(ast.IsIdentifier(decl.Initializer()) || ast.IsPropertyAccessExpression(decl.Initializer())) {
 			break
 		}
 		next := a.symbol(decl.Initializer())
@@ -281,11 +302,25 @@ func (a *analysis) reassigned(symbol *ast.Symbol) bool {
 	return walk(fn.Body())
 }
 
+func propertyKey(n *ast.Node) *ast.Node {
+	if ast.IsPropertyAccessExpression(n) {
+		return n.Name()
+	}
+	if ast.IsElementAccessExpression(n) {
+		key := n.AsElementAccessExpression().ArgumentExpression
+		if ast.IsStringLiteral(key) {
+			return key
+		}
+	}
+	return nil
+}
+
 func (a *analysis) getter(n *ast.Node) *ast.Node {
-	if !ast.IsPropertyAccessExpression(n) {
+	key := propertyKey(n)
+	if key == nil {
 		return nil
 	}
-	sym := a.symbol(n.AsPropertyAccessExpression().Name())
+	sym := a.symbol(key)
 	if sym == nil {
 		return nil
 	}
@@ -430,10 +465,10 @@ func (a *analysis) expression(n *ast.Node) {
 			rhs := a.Checker.GetTypeAtLocation(b.Right)
 			if rhs != nil && rhs.Flags()&checker.TypeFlagsUndefined != 0 {
 				a.invalidate(deleted, "assignment of undefined")
-			} else if rhs != nil && !possiblyUndefined(rhs) {
+			} else if rhs != nil && a.Checker.IsTypeAssignableTo(rhs, a.narrowed) {
 				a.invalidate(stable, "")
 			} else {
-				a.invalidate(uncertain, "assignment of a possibly missing value")
+				a.invalidate(uncertain, "assignment outside the narrowed type")
 			}
 			return
 		}
@@ -513,6 +548,16 @@ func (a *analysis) call(n *ast.Node) {
 			}
 			if fact.Timing == effects.Unused && fact.Writes[a.name] == effects.NoWrite {
 				known = true
+			}
+			if body := fn.Body(); ast.IsBlock(body) && len(body.Statements()) == 1 && ast.IsExpressionStatement(body.Statements()[0]) &&
+				i < len(fn.Parameters()) && ast.IsIdentifier(fn.Parameters()[i].Name()) {
+				expr := body.Statements()[0].Expression()
+				if ast.IsAssignmentExpression(expr, true) {
+					b := expr.AsBinaryExpression()
+					known = ast.IsPropertyAccessExpression(b.Left) && b.Left.Name().Text() == a.name &&
+						ast.IsIdentifier(b.Left.Expression()) && a.symbol(b.Left.Expression()) == a.symbol(fn.Parameters()[i].Name()) &&
+						ast.IsLiteralExpression(b.Right) && a.Checker.IsTypeAssignableTo(a.Checker.GetTypeAtLocation(b.Right), a.narrowed)
+				}
 			}
 			conditional = conditional || fact.ConditionalWrite && fact.Writes[a.name] != effects.NoWrite
 		}
@@ -618,28 +663,24 @@ func guardedProperty(expression *ast.Node) *ast.Node {
 	return nil
 }
 
-func possiblyUndefined(t *checker.Type) bool {
-	if t == nil {
-		return false
-	}
-	if t.Flags()&checker.TypeFlagsUndefined != 0 {
-		return true
-	}
-	return t.IsUnion() && slices.ContainsFunc(t.Types(), possiblyUndefined)
-}
-
 func usesNarrowedValue(node *ast.Node) bool {
 	parent := node.Parent
+	for parent != nil && ast.IsParenthesizedExpression(parent) {
+		node, parent = parent, parent.Parent
+	}
 	if parent == nil {
 		return false
 	}
-	if ast.IsPropertyAccessExpression(parent) {
-		access := parent.AsPropertyAccessExpression()
-		return access.Expression == node && access.QuestionDotToken == nil
+	if ast.IsAccessExpression(parent) {
+		return parent.Expression() == node && parent.QuestionDotToken() == nil
 	}
 	if ast.IsCallExpression(parent) {
-		call := parent.AsCallExpression()
-		return call.Expression == node && call.QuestionDotToken == nil
+		return parent.QuestionDotToken() == nil
 	}
-	return false
+	if ast.IsBinaryExpression(parent) {
+		return parent.AsBinaryExpression().Right == node || !ast.IsAssignmentTarget(node) &&
+			!ast.IsLogicalOrCoalescingBinaryExpression(parent) && !ast.IsEqualityOperator(parent.AsBinaryExpression().OperatorToken.Kind)
+	}
+	return ast.IsReturnStatement(parent) || ast.IsVariableDeclaration(parent) || ast.IsPropertyAssignment(parent) ||
+		ast.IsArrowFunction(parent) || ast.IsArrayLiteralExpression(parent) || ast.IsSpreadElement(parent)
 }

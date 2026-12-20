@@ -24,7 +24,7 @@ class Dog extends Animal {
 // being an explanation and becomes the main path, and its cost grows with nesting depth.
 interface Inv<T> {
     produce(): T;
->produce : () => T
+>produce : (this: Inv<T>) => T
 
     consume: (value: T) => void;
 >consume : (value: T) => void

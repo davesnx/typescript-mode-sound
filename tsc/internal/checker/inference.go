@@ -882,6 +882,9 @@ func (c *Checker) applyToParameterTypes(source *Signature, target *Signature, ca
 		paramCount = min(sourceCount, targetNonRestCount)
 	}
 	sourceThisType := c.getThisTypeOfSignature(source)
+	if c.sound && sourceThisType == nil && target.thisParameter != nil {
+		sourceThisType = c.soundImplicitReceiver(source)
+	}
 	if sourceThisType != nil {
 		targetThisType := c.getThisTypeOfSignature(target)
 		if targetThisType != nil {

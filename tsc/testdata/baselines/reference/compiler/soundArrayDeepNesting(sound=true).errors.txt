@@ -1,10 +1,5 @@
 soundArrayDeepNesting.ts(20,7): error TS2322: Type 'string[][][][][][][][][][]' is not assignable to type '(string | number)[][][][][][][][][][]'.
-  Type 'string[][][][][][][][][]' is not assignable to type '(string | number)[][][][][][][][][]'.
-    Type 'string[][][][][][][][]' is not assignable to type '(string | number)[][][][][][][][]'.
-      Type 'string[][][][][][][]' is not assignable to type '(string | number)[][][][][][][]'.
-        Type 'string[][][][][][]' is not assignable to type '(string | number)[][][][][][]'.
-          Type 'string[][][][][]' is not assignable to type '(string | number)[][][][][]'.
-            Sound mode: a mutable array's element type 'string[][][][]' must be identical to '(string | number)[][][][]'; a wider or narrower element would let a write through one alias be read through the other.
+  Sound mode: a mutable array's element type 'string[][][][][][][][][]' must be identical to '(string | number)[][][][][][][][][]'; a wider or narrower element would let a write through one alias be read through the other.
 
 
 ==== soundArrayDeepNesting.ts (1 errors) ====
@@ -30,10 +25,5 @@ soundArrayDeepNesting.ts(20,7): error TS2322: Type 'string[][][][][][][][][][]' 
     const deepWide: (string | number)[][][][][][][][][][] = deep;
           ~~~~~~~~
 !!! error TS2322: Type 'string[][][][][][][][][][]' is not assignable to type '(string | number)[][][][][][][][][][]'.
-!!! error TS2322:   Type 'string[][][][][][][][][]' is not assignable to type '(string | number)[][][][][][][][][]'.
-!!! error TS2322:     Type 'string[][][][][][][][]' is not assignable to type '(string | number)[][][][][][][][]'.
-!!! error TS2322:       Type 'string[][][][][][][]' is not assignable to type '(string | number)[][][][][][][]'.
-!!! error TS2322:         Type 'string[][][][][][]' is not assignable to type '(string | number)[][][][][][]'.
-!!! error TS2322:           Type 'string[][][][][]' is not assignable to type '(string | number)[][][][][]'.
-!!! error TS2322:             Sound mode: a mutable array's element type 'string[][][][]' must be identical to '(string | number)[][][][]'; a wider or narrower element would let a write through one alias be read through the other.
+!!! error TS2322:   Sound mode: a mutable array's element type 'string[][][][][][][][][]' must be identical to '(string | number)[][][][][][][][][]'; a wider or narrower element would let a write through one alias be read through the other.
     

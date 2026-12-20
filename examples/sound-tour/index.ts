@@ -22,8 +22,8 @@ class Dog extends Animal {
 class Cat extends Animal {}
 
 // ---------------------------------------------------------------------------
-// Rule: method-syntax members are checked contravariantly, like function
-// properties, when the target interface is declared in a non-.d.ts file.
+// Rule: a method implementation must accept every argument allowed by the
+// interface, just like a function property.
 // (study 01 §2.6, council2-soundness F7 — no GitHub issue)
 //
 // Unsound otherwise: the implementation narrows the parameter, and a caller
@@ -73,11 +73,11 @@ const mixed: (string | number)[] = ["a", 1, "b"];
 console.log(`mixed: ${mixed.join(",")}`);
 
 // ---------------------------------------------------------------------------
-// Rule: a writable property must have the IDENTICAL type in source and target
-// when the target property is declared in your own .ts sources (TS100074).
-// `readonly` properties, getters and method-syntax members keep covariance. A
-// fresh object literal is exempt, and so is a literal returned from a function
-// whose return type was inferred. `unknown` gets no pass; `any` does.
+// Rule: when two names share a writable property, the property's type must
+// agree through both names (TS100074). A read-only view can widen the type.
+// A fresh object literal can also use a wider type because there is no
+// second name for the new object. A function returning a shared object
+// cannot make that guarantee just by omitting its return type.
 // (S3 in the design — no GitHub issue)
 //
 // Unsound otherwise: a write through the wider alias is read back through the
@@ -100,10 +100,10 @@ const pen: Pen = { pet: new Dog("Fido") };
 const makePen: () => Pen = () => ({ pet: new Dog("Buddy") });
 console.log(`pens hold ${pen.pet.name} and ${makePen().pet.name}`);
 
-// The same widening into a target declared in vendor.d.ts keeps TypeScript's
-// ordinary rule, even from a live binding.
+// The vendor can replace its holder's pet. Give it a separate holder so
+// that the original binding still points to a Dog.
 const heldByBinding = { pet: new Dog("Pip") };
-const vendorHolder: VendorHolder = heldByBinding;
+const vendorHolder: VendorHolder = { pet: heldByBinding.pet };
 console.log(`vendor holder holds ${vendorHolder.pet.name}`);
 
 // ---------------------------------------------------------------------------
@@ -164,8 +164,8 @@ console.log(describe("done"));
 // ---------------------------------------------------------------------------
 // Rule: `catch (e: any)` is rejected (TS100072); use `unknown`.
 //
-// Unsound otherwise: the annotation reinstates `any` inside the one block
-// where the value's type is genuinely unknown.
+// A thrown value can be a string, an Error, or any other value.
+// An annotation alone cannot establish which one arrived.
 //
 // Catch as `unknown` and narrow before use, or let sound mode infer the error.
 // ---------------------------------------------------------------------------
@@ -189,15 +189,15 @@ console.log(`parsed bad: ${parseNumber("nope")}`);
 // ---------------------------------------------------------------------------
 // Rule: generic object spread `{...a, ...b}` with a generic operand is
 // typed as `Omit<A, keyof B> & B`, not `A & B` (GitHub #50559, #28234); a
-// key not in T's constraint can never conflict and stays accepted; two
-// concrete operands with a conflicting property type report TS100073.
+// later property replaces an earlier one. Two concrete operands with a
+// conflicting property type report TS100073.
 //
 // Unsound otherwise: `A & B` claims both types for a key the later operand
 // overwrites.
 //
-// Sound way: only spread a generic key that is provably absent from the
-// constraint, and let concrete merges flow through the ordinary structural
-// algorithm.
+// Let the compiler infer the result. A caller can supply extra keys that
+// are absent from the constraint, including `tag`. The return type must
+// describe the value after the overwrite.
 // ---------------------------------------------------------------------------
 function withTag<T extends object>(obj: T, tag: string) {
     return { ...obj, tag };
@@ -252,7 +252,7 @@ console.log(`vendor label: ${String(vendorOptions.label)}`);
 // conditional-typed member no write position.
 // ---------------------------------------------------------------------------
 interface Producer<out T> {
-    produce(): T;
+    readonly produce: () => T;
 }
 const dogProducer: Producer<Dog> = { produce: () => new Dog("Nell") };
 const animalProducer: Producer<Animal> = dogProducer;
@@ -266,22 +266,19 @@ const taggedWide: Tagged<string | number> = taggedText;
 console.log(`tag: ${taggedWide.tag}`);
 
 // ---------------------------------------------------------------------------
-// Rule: a gate fires where a value flows into a target your own .ts sources
-// declare — an assignment, an argument, a return, a property initializer, a
-// default. A call into a signature a declaration file declares keeps the
-// ordinary rule, and `extends` inside a conditional type is a classification
-// question, not a write, so it keeps TypeScript's covariant answer.
-// (the trust boundary — no GitHub issue)
+// The vendor's declaration permits writes to the array. Passing `dogs`
+// directly would let the vendor add an animal that has no `bark` method.
+// A copy gives the vendor its own array. The elements are still shared.
 //
-// Sound way: nothing to write differently. This is the boundary that keeps
-// the gates off code you did not declare.
+// A conditional type classifies the element types without giving anyone
+// a reference to the array. `Dog[] extends Animal[]` still holds there.
 // ---------------------------------------------------------------------------
 const registry: VendorRegistry = {
     admit(animals) {
         console.log(`registry admitted ${animals.length}`);
     },
 };
-registry.admit(dogs);
+registry.admit([...dogs]);
 
 type IsAnimalArray<T> = T extends Animal[] ? "yes" : "no";
 const classification: IsAnimalArray<Dog[]> = "yes";
@@ -381,5 +378,7 @@ async function reserveOrWait(available: boolean): Promise<string, never> {
         return `waitlist (${reason})`;
     }
 }
-reserveOrWait(true).then(console.log);
-reserveOrWait(false).then(console.log);
+console.log(await reserveOrWait(true));
+console.log(await reserveOrWait(false));
+
+export {};

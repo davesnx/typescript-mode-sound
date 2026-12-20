@@ -67,9 +67,10 @@ const (
 )
 
 type TypeResolution struct {
-	target       TypeSystemEntity
-	propertyName TypeSystemPropertyName
-	result       bool
+	target        TypeSystemEntity
+	propertyName  TypeSystemPropertyName
+	result        bool
+	soundRechecks []func()
 }
 
 // ContextualInfo
@@ -622,6 +623,7 @@ type Checker struct {
 	soundScopedExactOptional                    bool
 	sound                                       bool
 	soundEffects                                map[*ast.Node]*Type
+	soundFormatters                             map[*ast.Node]*SoundFormatter
 	canCollectSymbolAliasAccessibilityData      bool
 	wasCanceled                                 bool
 	arrayVariances                              []VarianceFlags
@@ -838,10 +840,13 @@ type Checker struct {
 	subtypeRelation                             *Relation
 	strictSubtypeRelation                       *Relation
 	assignableRelation                          *Relation
+	varianceRelation                            *Relation
+	libraryInheritanceRelation                  *Relation
 	comparableRelation                          *Relation
 	identityRelation                            *Relation
 	soundValueFlowRelation                      *Relation
-	soundReachCache                             map[*Type]bool
+	soundReceiverRelation                       *Relation
+	soundOverrideRelation                       *Relation
 	enumRelation                                map[EnumRelationKey]RelationComparisonResult
 	getGlobalESSymbolType                       func() *Type
 	getGlobalBigIntType                         func() *Type
@@ -1069,13 +1074,9 @@ func NewChecker(program Program, tracer *Tracer) (*Checker, *sync.Mutex) {
 	c.noConstraintType = c.newAnonymousType(nil /*symbol*/, nil, nil, nil, nil)
 	c.circularConstraintType = c.newAnonymousType(nil /*symbol*/, nil, nil, nil, nil)
 	c.resolvingDefaultType = c.newAnonymousType(nil /*symbol*/, nil, nil, nil, nil)
-	c.markerSuperType = c.newTypeParameter(nil)
-	c.markerSubType = c.newTypeParameter(nil)
-	c.markerSubType.AsTypeParameter().constraint = c.markerSuperType
+	c.markerSuperType, c.markerSubType = c.newVarianceMarkers()
 	c.markerOtherType = c.newTypeParameter(nil)
-	c.markerSuperTypeForCheck = c.newTypeParameter(nil)
-	c.markerSubTypeForCheck = c.newTypeParameter(nil)
-	c.markerSubTypeForCheck.AsTypeParameter().constraint = c.markerSuperTypeForCheck
+	c.markerSuperTypeForCheck, c.markerSubTypeForCheck = c.newVarianceMarkers()
 	c.noTypePredicate = &TypePredicate{kind: TypePredicateKindIdentifier, parameterIndex: 0, parameterName: "<<unresolved>>", t: c.anyType}
 	c.anySignature = c.newSignature(SignatureFlagsNone, nil, nil, nil, nil, c.anyType, nil, 0)
 	c.unknownSignature = c.newSignature(SignatureFlagsNone, nil, nil, nil, nil, c.errorType, nil, 0)
@@ -1094,9 +1095,16 @@ func NewChecker(program Program, tracer *Tracer) (*Checker, *sync.Mutex) {
 	c.subtypeRelation = &Relation{}
 	c.strictSubtypeRelation = &Relation{}
 	c.assignableRelation = &Relation{}
+	c.varianceRelation = c.assignableRelation
+	if c.sound {
+		c.varianceRelation = &Relation{}
+		c.libraryInheritanceRelation = &Relation{}
+	}
 	c.comparableRelation = &Relation{}
 	c.identityRelation = &Relation{}
 	c.soundValueFlowRelation = &Relation{}
+	c.soundReceiverRelation = &Relation{}
+	c.soundOverrideRelation = &Relation{}
 	c.enumRelation = make(map[EnumRelationKey]RelationComparisonResult)
 	c.moduleImportAttributesTypes = make(map[*ast.Symbol]*Type)
 	c.getGlobalESSymbolType = c.getGlobalTypeResolver("Symbol", 0 /*arity*/, false /*reportErrors*/)
@@ -2710,11 +2718,16 @@ func (c *Checker) checkTypeParameterDeferred(node *ast.Node) {
 				if tr := c.tracer; tr != nil {
 					defer tr.Push(tracing.PhaseCheckTypes, "checkTypeParameterDeferred", map[string]any{"parent": c.getDeclaredTypeOfSymbol(symbol).id, "id": typeParameter.id}, false)()
 				}
+				if c.sound {
+					super, sub := c.markerSuperTypeForCheck, c.markerSubTypeForCheck
+					defer func() { c.markerSuperTypeForCheck, c.markerSubTypeForCheck = super, sub }()
+					c.markerSuperTypeForCheck, c.markerSubTypeForCheck = c.newVarianceMarkers()
+				}
 				source := c.createMarkerType(symbol, typeParameter, core.IfElse(modifiers == ast.ModifierFlagsOut, c.markerSubTypeForCheck, c.markerSuperTypeForCheck))
 				target := c.createMarkerType(symbol, typeParameter, core.IfElse(modifiers == ast.ModifierFlagsOut, c.markerSuperTypeForCheck, c.markerSubTypeForCheck))
-				saveVarianceTypeParameter := typeParameter
+				saveVarianceTypeParameter := c.varianceTypeParameter
 				c.varianceTypeParameter = typeParameter
-				c.checkTypeAssignableTo(source, target, node, diagnostics.Type_0_is_not_assignable_to_type_1_as_implied_by_variance_annotation)
+				c.checkTypeRelatedToEx(source, target, c.varianceRelation, node, diagnostics.Type_0_is_not_assignable_to_type_1_as_implied_by_variance_annotation, nil)
 				c.varianceTypeParameter = saveVarianceTypeParameter
 			}
 		}
@@ -2726,6 +2739,9 @@ func (c *Checker) shouldCheckErasableSyntax(node *ast.Node) bool {
 }
 
 func (c *Checker) checkParameter(node *ast.Node) {
+	if c.sound && !ast.IsInJSFile(node) {
+		c.checkSoundRequirement(node)
+	}
 	// Grammar checking
 	// It is a SyntaxError if the Identifier "eval" or the Identifier "arguments" occurs as the
 	// Identifier in a PropertySetParameterList of a PropertyAssignment that is contained in strict code
@@ -3081,8 +3097,8 @@ func (c *Checker) checkTypeReferenceOrImport(node *ast.Node) {
 	if !c.isErrorType(t) {
 		if len(node.TypeArguments()) != 0 {
 			typeParameters := c.getTypeParametersForTypeReferenceOrImport(node)
-			if len(typeParameters) != 0 {
-				c.checkTypeArgumentConstraints(node, typeParameters)
+			if len(typeParameters) != 0 && !c.checkTypeArgumentConstraints(node, typeParameters) && c.sound {
+				c.nodeLinks.Get(node).flags |= NodeCheckFlagsReportedConstraintError
 			}
 		}
 		symbol := c.getResolvedSymbolOrNil(node)
@@ -3149,6 +3165,10 @@ func (c *Checker) checkTypePredicate(node *ast.Node) {
 		return
 	}
 	parameterName := node.AsTypePredicateNode().ParameterName
+	if c.soundGateApplies(node) && !ast.IsInJSFile(node) && ast.IsFunctionLikeDeclaration(parent) && parent.Body() != nil &&
+		!c.soundPredicateProved(parent, typePredicate) {
+		c.error(node, diagnostics.Sound_mode_Colon_the_function_body_does_not_prove_the_declared_predicate)
+	}
 	if typePredicate.kind != TypePredicateKindThis && typePredicate.kind != TypePredicateKindAssertsThis {
 		if typePredicate.parameterIndex >= 0 {
 			if signatureHasRestParameter(signature) && int(typePredicate.parameterIndex) == len(signature.parameters)-1 {
@@ -3175,6 +3195,37 @@ func (c *Checker) checkTypePredicate(node *ast.Node) {
 			}
 		}
 	}
+}
+
+func (c *Checker) soundPredicateProved(fn *ast.Node, pred *TypePredicate) bool {
+	if pred.kind == TypePredicateKindIdentifier {
+		inferred := c.getTypePredicateFromBody(fn)
+		return inferred != nil && inferred.parameterIndex == pred.parameterIndex && c.isTypeIdenticalTo(inferred.t, pred.t)
+	}
+	if pred.kind != TypePredicateKindAssertsIdentifier || pred.parameterIndex < 0 || int(pred.parameterIndex) >= len(fn.Parameters()) || !ast.IsBlock(fn.Body()) {
+		return false
+	}
+	param := fn.Parameters()[pred.parameterIndex]
+	if param.Initializer() != nil || !ast.IsIdentifier(param.Name()) || c.isSymbolAssigned(param.Symbol()) {
+		return false
+	}
+	declared := c.getTypeOfSymbol(param.Symbol())
+	proved := func(flow *ast.FlowNode) bool {
+		if flow == nil {
+			return false
+		}
+		if !c.isReachableFlowNode(flow) {
+			return true
+		}
+		actual := c.getFlowTypeOfReferenceEx(param.Name(), declared, declared, fn, flow)
+		if pred.t == nil {
+			return c.getTypeWithFacts(actual, TypeFactsFalsy).flags&TypeFlagsNever != 0
+		}
+		return c.isTypeRelatedTo(actual, pred.t, c.soundValueFlowRelation)
+	}
+	return !ast.ForEachReturnStatement(fn.Body(), func(stmt *ast.Node) bool {
+		return !proved(getFlowNodeOfNode(stmt))
+	}) && (!c.functionHasImplicitReturn(fn) || proved(fn.BodyData().EndFlowNode))
 }
 
 func (c *Checker) getTypePredicateParent(node *ast.Node) *ast.SignatureDeclaration {
@@ -4127,7 +4178,7 @@ func (c *Checker) checkForOfStatement(node *ast.Node) {
 			// because we accessed properties from anyType, or it may have led to an error inside
 			// getElementTypeOfIterable.
 			if iteratedType != nil {
-				c.checkTypeAssignableToElabVFRel(iteratedType, leftType, varExpr, data.Expression, nil, c.vfRelationForWriteTarget(varExpr))
+				c.checkTypeAssignableToElabVF(iteratedType, leftType, varExpr, data.Expression, nil)
 			}
 		}
 	}
@@ -4173,7 +4224,7 @@ func (c *Checker) checkReturnStatement(node *ast.Node) {
 				c.error(node, diagnostics.Setters_cannot_return_a_value)
 			}
 		} else if ast.IsConstructorDeclaration(container) {
-			if exprNode != nil && !c.checkTypeAssignableToElabVF(exprType, returnType, node, exprNode, nil, container) {
+			if exprNode != nil && !c.checkTypeAssignableToElabVF(exprType, returnType, node, exprNode, nil) {
 				c.error(node, diagnostics.Return_type_of_constructor_signature_must_be_assignable_to_the_instance_type_of_the_class)
 			}
 		} else if c.getReturnTypeFromAnnotation(container) != nil {
@@ -4186,6 +4237,12 @@ func (c *Checker) checkReturnStatement(node *ast.Node) {
 	}
 }
 
+func isInferredConstructionOf(expr *ast.Node, source, target *Type) bool {
+	return ast.IsNewExpression(expr) && len(expr.TypeArguments()) == 0 &&
+		source.flags&target.flags&TypeFlagsObject != 0 && source.objectFlags&target.objectFlags&ObjectFlagsReference != 0 &&
+		source.Target() == target.Target()
+}
+
 // When checking an arrow expression such as `(x) => exp`, then `node` is the expression `exp`.
 // Otherwise, `node` is a return statement.
 func (c *Checker) checkReturnExpression(container *ast.Node, unwrappedReturnType *Type, node *ast.Node, expr *ast.Node, exprType *Type, inConditionalExpression bool) {
@@ -4193,6 +4250,10 @@ func (c *Checker) checkReturnExpression(container *ast.Node, unwrappedReturnType
 	functionFlags := ast.GetFunctionFlags(container)
 	if expr != nil {
 		unwrappedExpr := ast.SkipParentheses(expr)
+		if c.sound && container.Type() != nil && isInferredConstructionOf(unwrappedExpr, exprType, unwrappedReturnType) &&
+			c.nodeLinks.Get(ast.SkipTypeParentheses(container.Type())).flags&NodeCheckFlagsReportedConstraintError != 0 {
+			return
+		}
 		if ast.IsConditionalExpression(unwrappedExpr) {
 			whenTrue := unwrappedExpr.AsConditionalExpression().WhenTrue
 			whenFalse := unwrappedExpr.AsConditionalExpression().WhenFalse
@@ -4210,7 +4271,7 @@ func (c *Checker) checkReturnExpression(container *ast.Node, unwrappedReturnType
 		effectiveExpr = c.getEffectiveCheckNode(expr)
 	}
 	errorNode := core.IfElse(inReturnStatement && !inConditionalExpression, node, effectiveExpr)
-	c.checkTypeAssignableToElabVF(unwrappedExprType, unwrappedReturnType, errorNode, effectiveExpr, nil, container)
+	c.checkTypeAssignableToElabVF(unwrappedExprType, unwrappedReturnType, errorNode, effectiveExpr, nil)
 }
 
 func (c *Checker) checkWithStatement(node *ast.Node) {
@@ -4395,6 +4456,9 @@ func (c *Checker) checkClassLikeDeclaration(node *ast.Node) {
 	nodeInAmbientContext := node.Flags&ast.NodeFlagsAmbient != 0
 	if !nodeInAmbientContext {
 		c.checkClassForStaticPropertyNameConflicts(node)
+		if c.sound && !ast.IsInJSFile(node) && symbol.Flags&ast.SymbolFlagsInterface != 0 && c.typeHasCallOrConstructSignatures(classType) {
+			c.error(node.Name(), diagnostics.Sound_mode_Colon_cannot_prove_0, "that class instances implement a merged call or construct signature")
+		}
 	}
 
 	baseTypeNode := ast.GetClassExtendsHeritageElement(node)
@@ -4420,8 +4484,14 @@ func (c *Checker) checkClassLikeDeclaration(node *ast.Node) {
 			if !c.checkTypeAssignableTo(typeWithThis, baseWithThis, nil, nil) {
 				c.issueMemberSpecificError(node, typeWithThis, baseWithThis, diagnostics.Class_0_incorrectly_extends_base_class_1)
 			} else {
+				site := core.OrElse(node.Name(), node)
+				relation := c.assignableRelation
+				if c.sound && !nodeInAmbientContext && !c.vfSiteIsInferredTier(node) {
+					relation = c.soundOverrideRelation
+					c.checkTypeRelatedToEx(typeWithThis, baseWithThis, relation, site, diagnostics.Class_0_incorrectly_extends_base_class_1, nil)
+				}
 				// Report static side error only when instance type is assignable
-				c.checkTypeAssignableTo(staticType, c.getTypeWithoutSignatures(staticBaseType), core.OrElse(node.Name(), node), diagnostics.Class_static_side_0_incorrectly_extends_base_class_static_side_1)
+				c.checkTypeRelatedToEx(staticType, c.getTypeWithoutSignatures(staticBaseType), relation, site, diagnostics.Class_static_side_0_incorrectly_extends_base_class_static_side_1, nil)
 			}
 			if baseConstructorType.flags&TypeFlagsTypeVariable != 0 {
 				if !c.isMixinConstructorType(staticType) {
@@ -5103,19 +5173,14 @@ func (c *Checker) checkPropertyInitialization(node *ast.Node) {
 }
 
 func (c *Checker) isPropertyWithoutInitializer(node *ast.Node) bool {
-	return ast.IsPropertyDeclaration(node) && !ast.HasAbstractModifier(node) && !isExclamationToken(node.PostfixToken()) && node.Initializer() == nil
+	return ast.IsPropertyDeclaration(node) && !ast.HasAbstractModifier(node) && (!isExclamationToken(node.PostfixToken()) || c.sound && !ast.IsInJSFile(node)) && node.Initializer() == nil
 }
 
 func (c *Checker) isPropertyInitializedInStaticBlocks(propName *ast.Node, propType *Type, staticBlocks []*ast.Node, startPos int, endPos int) bool {
 	for _, staticBlock := range staticBlocks {
 		// static block must be within the provided range as they are evaluated in document order (unlike constructors)
 		if staticBlock.Pos() >= startPos && staticBlock.Pos() <= endPos {
-			reference := c.factory.NewPropertyAccessExpression(c.factory.NewKeywordExpression(ast.KindThisKeyword), nil, propName, ast.NodeFlagsNone)
-			reference.Expression().Parent = reference
-			reference.Parent = staticBlock
-			reference.FlowNodeData().FlowNode = staticBlock.AsClassStaticBlockDeclaration().ReturnFlowNode
-			flowType := c.getFlowTypeOfReferenceEx(reference, propType, c.getOptionalType(propType, false), nil, nil)
-			if !c.containsUndefinedType(flowType) {
+			if c.propertyInitializedAt(propName, propType, staticBlock, staticBlock.AsClassStaticBlockDeclaration().ReturnFlowNode) {
 				return true
 			}
 		}
@@ -5124,6 +5189,15 @@ func (c *Checker) isPropertyInitializedInStaticBlocks(propName *ast.Node, propTy
 }
 
 func (c *Checker) isPropertyInitializedInConstructor(propName *ast.Node, propType *Type, constructor *ast.Node) bool {
+	return c.propertyInitializedAt(propName, propType, constructor, constructor.AsConstructorDeclaration().ReturnFlowNode)
+}
+
+func (c *Checker) FieldInitializedAt(field *ast.Symbol, scope *ast.Node, flow *ast.FlowNode) bool {
+	return flow != nil && field.ValueDeclaration != nil &&
+		c.propertyInitializedAt(field.ValueDeclaration.Name(), c.GetTypeOfSymbol(field), scope, flow)
+}
+
+func (c *Checker) propertyInitializedAt(propName *ast.Node, propType *Type, scope *ast.Node, flow *ast.FlowNode) bool {
 	var reference *ast.Node
 	if ast.IsComputedPropertyName(propName) {
 		reference = c.factory.NewElementAccessExpression(c.factory.NewKeywordExpression(ast.KindThisKeyword), nil, propName.Expression(), ast.NodeFlagsNone)
@@ -5131,8 +5205,8 @@ func (c *Checker) isPropertyInitializedInConstructor(propName *ast.Node, propTyp
 		reference = c.factory.NewPropertyAccessExpression(c.factory.NewKeywordExpression(ast.KindThisKeyword), nil, propName, ast.NodeFlagsNone)
 	}
 	reference.Expression().Parent = reference
-	reference.Parent = constructor
-	reference.FlowNodeData().FlowNode = constructor.AsConstructorDeclaration().ReturnFlowNode
+	reference.Parent = scope
+	reference.FlowNodeData().FlowNode = flow
 	flowType := c.getFlowTypeOfReferenceEx(reference, propType, c.getOptionalType(propType, false), nil, nil)
 	return !c.containsUndefinedType(flowType)
 }
@@ -5149,6 +5223,12 @@ func (c *Checker) checkInterfaceDeclaration(node *ast.Node) {
 	c.checkExportsOnMergedDeclarations(node)
 	symbol := c.getSymbolOfDeclaration(node)
 	c.checkTypeParameterListsIdentical(symbol)
+	if c.sound && symbol.Name == "Promise" && !c.program.IsSourceFileDefaultLibrary(ast.GetSourceFileOfNode(node).Path()) &&
+		symbol == c.getGlobalPromiseType().symbol && core.Some(node.Members(), func(member *ast.Node) bool {
+		return ast.IsCallSignatureDeclaration(member) || ast.IsConstructSignatureDeclaration(member)
+	}) {
+		c.error(node.Name(), diagnostics.Sound_mode_Colon_cannot_prove_0, "that Promise instances implement a merged call or construct signature")
+	}
 	// Only check this symbol once
 	if links := c.declaredTypeLinks.Get(symbol); !links.interfaceChecked {
 		links.interfaceChecked = true
@@ -5156,8 +5236,14 @@ func (c *Checker) checkInterfaceDeclaration(node *ast.Node) {
 		typeWithThis := c.getTypeWithThisArgument(t, nil, false)
 		// run subsequent checks only if first set succeeded
 		if c.checkInheritedPropertiesAreIdentical(t, node.Name()) {
+			relation := c.assignableRelation
+			if c.sound && core.Every(symbol.Declarations, func(d *ast.Node) bool {
+				return c.program.IsSourceFileDefaultLibrary(ast.GetSourceFileOfNode(d).Path())
+			}) {
+				relation = c.libraryInheritanceRelation
+			}
 			for _, baseType := range c.getBaseTypes(t) {
-				c.checkTypeAssignableTo(typeWithThis, c.getTypeWithThisArgument(baseType, t.AsInterfaceType().thisType, false), node.Name(), diagnostics.Interface_0_incorrectly_extends_interface_1)
+				c.checkTypeRelatedToEx(typeWithThis, c.getTypeWithThisArgument(baseType, t.AsInterfaceType().thisType, false), relation, node.Name(), diagnostics.Interface_0_incorrectly_extends_interface_1, nil)
 			}
 			c.checkIndexConstraints(t, symbol /*isStaticIndex*/, false)
 		}
@@ -5788,6 +5874,10 @@ func (c *Checker) checkExportSpecifier(node *ast.ExportSpecifierNode) {
 			c.error(exportedName, diagnostics.Cannot_export_0_Only_local_declarations_can_be_exported_from_a_module, exportedName.Text())
 		} else {
 			c.markLinkedReferences(node, ReferenceHintExportSpecifier, nil /*propSymbol*/, nil /*parentType*/)
+			if c.sound && !ast.IsInJSFile(node) && !ast.IsTypeOnlyImportOrExportDeclaration(node) &&
+				symbol != nil && symbol.ValueDeclaration != nil && ast.IsVariableDeclaration(symbol.ValueDeclaration) {
+				c.checkSoundIteratorStore(exportedName, c.getTypeOfSymbol(symbol))
+			}
 		}
 	} else if c.program.GetEmitModuleFormatOfFile(ast.GetSourceFileOfNode(node)) == core.ModuleKindCommonJS &&
 		ast.ModuleExportNameIsDefault(node.PropertyNameOrName()) {
@@ -5884,7 +5974,7 @@ func (c *Checker) checkExportAssignment(node *ast.Node) {
 	c.checkExternalModuleExports(container)
 	if typeNode := node.Type(); typeNode != nil && node.Kind == ast.KindExportAssignment {
 		t := c.getTypeFromTypeNode(typeNode)
-		c.checkTypeAssignableToElabVF(exprType, t, node.Expression(), node.Expression(), nil /*headMessage*/, node)
+		c.checkTypeAssignableToElabVF(exprType, t, node.Expression(), node.Expression(), nil)
 	}
 	if (node.Flags&ast.NodeFlagsAmbient != 0) && !ast.IsEntityNameExpression(node.Expression()) {
 		c.grammarErrorOnNode(node.Expression(), diagnostics.The_expression_of_an_export_assignment_must_be_an_identifier_or_qualified_name_in_an_ambient_context)
@@ -6007,6 +6097,11 @@ func (c *Checker) checkVariableDeclaration(node *ast.Node) {
 	}
 	c.checkGrammarVariableDeclaration(node.AsVariableDeclaration())
 	c.checkVariableLikeDeclaration(node)
+	if c.sound && !ast.IsInJSFile(node) && node.Parent.Flags&ast.NodeFlagsUsing != 0 {
+		if init := node.Initializer(); init == nil || !c.soundAcquisition(init) {
+			c.error(core.OrElse(init, node), diagnostics.Sound_mode_Colon_resource_lifetime_violation_Colon_0, "acquire a fresh resource instead of disposing a shared handle")
+		}
+	}
 }
 
 // Check variable, parameter, or property declaration
@@ -6095,7 +6190,7 @@ func (c *Checker) checkVariableLikeDeclaration(node *ast.Node) {
 				if c.strictNullChecks && needCheckWidenedType {
 					c.checkNonNullNonVoidType(initializerType, node)
 				} else {
-					c.checkTypeAssignableToElabVF(initializerType, c.getWidenedTypeForVariableLikeDeclaration(node, false), node, initializer, nil, node)
+					c.checkTypeAssignableToElabVF(initializerType, c.getWidenedTypeForVariableLikeDeclaration(node, false), node, initializer, nil)
 				}
 			}
 			// check the binding pattern with empty elements
@@ -6111,6 +6206,9 @@ func (c *Checker) checkVariableLikeDeclaration(node *ast.Node) {
 	}
 	// For a commonjs `const x = require`, validate the alias and exit
 	symbol := c.getSymbolOfDeclaration(node)
+	if c.sound && !ast.IsInJSFile(node) && (initializer != nil || ast.IsBindingElement(node) || ast.IsForInOrOfStatement(node.Parent.Parent)) && c.soundProtectedGlobal(symbol) {
+		c.error(name, diagnostics.Sound_mode_Colon_cannot_prove_0, "the behavior of a replaced built-in")
+	}
 	if symbol.Flags&ast.SymbolFlagsAlias != 0 && ast.IsVariableDeclarationInitializedToRequire(node) {
 		c.checkAliasSymbol(node)
 		return
@@ -6124,7 +6222,7 @@ func (c *Checker) checkVariableLikeDeclaration(node *ast.Node) {
 		// Don't validate for-in initializer as it is already an error
 		if initializer != nil && !ast.IsForInStatement(node.Parent.Parent) {
 			initializerType := c.checkExpressionCached(initializer)
-			c.checkTypeAssignableToElabVF(initializerType, t, node, initializer, nil /*headMessage*/, node)
+			c.checkTypeAssignableToElabVF(initializerType, t, node, initializer, nil)
 			blockScopeKind := c.getCombinedNodeFlagsCached(node) & ast.NodeFlagsBlockScoped
 			if blockScopeKind == ast.NodeFlagsAwaitUsing {
 				globalAsyncDisposableType := c.getGlobalAsyncDisposableType()
@@ -6158,7 +6256,7 @@ func (c *Checker) checkVariableLikeDeclaration(node *ast.Node) {
 			c.errorNextVariableOrPropertyDeclarationMustHaveSameType(symbol.ValueDeclaration, t, node, declarationType)
 		}
 		if initializer != nil {
-			c.checkTypeAssignableToElabVF(c.checkExpressionCached(initializer), declarationType, node, initializer, nil /*headMessage*/, node)
+			c.checkTypeAssignableToElabVF(c.checkExpressionCached(initializer), declarationType, node, initializer, nil)
 		}
 		if symbol.ValueDeclaration != nil && !c.areDeclarationFlagsIdentical(node, symbol.ValueDeclaration) {
 			c.error(name, diagnostics.All_declarations_of_0_must_have_identical_modifiers, scanner.DeclarationNameToString(name))
@@ -6317,7 +6415,7 @@ func (c *Checker) checkDecorator(node *ast.Node) {
 	default:
 		panic("Unhandled case in checkDecorator")
 	}
-	c.checkTypeAssignableToVF(returnType, expectedReturnType, node.Expression(), headMessage, node.Parent)
+	c.checkTypeAssignableToVF(returnType, expectedReturnType, node.Expression(), headMessage)
 }
 
 func (c *Checker) checkIteratedTypeOrElementType(use IterationUse, inputType *Type, sentType *Type, errorNode *ast.Node) *Type {
@@ -6326,6 +6424,11 @@ func (c *Checker) checkIteratedTypeOrElementType(use IterationUse, inputType *Ty
 	}
 	t := c.getIteratedTypeOrElementType(use, inputType, sentType, errorNode, true /*checkAssignability*/)
 	if t != nil {
+		if c.sound && errorNode != nil && !c.vfSiteIsInferredTier(errorNode) {
+			c.addDeferredDiagnostic(func() {
+				c.checkSoundIterationReceivers(inputType, use, errorNode)
+			})
+		}
 		return t
 	}
 	return c.anyType
@@ -6340,7 +6443,9 @@ func (c *Checker) getIteratedTypeOrElementType(use IterationUse, inputType *Type
 		return nil
 	}
 	iterableExists := c.getGlobalIterableType() != c.emptyGenericType
-	possibleOutOfBounds := c.compilerOptions.NoUncheckedIndexedAccess == core.TSTrue && use&IterationUsePossiblyOutOfBounds != 0
+	possibleOutOfBounds := c.uncheckedIndexReads() && use&IterationUsePossiblyOutOfBounds != 0 ||
+		c.sound && use&(IterationUseForOfFlag|IterationUseSpreadFlag|IterationUseYieldStarFlag) != 0 &&
+			c.soundSparseIteration(inputType, errorNode)
 	if iterableExists || allowAsyncIterables {
 		iterationTypes := c.getIterationTypesOfIterable(inputType, use, core.IfElse(iterableExists, errorNode, nil))
 		if checkAssignability {
@@ -6357,7 +6462,7 @@ func (c *Checker) getIteratedTypeOrElementType(use IterationUse, inputType *Type
 					diagnostic = diagnostics.Cannot_delegate_iteration_to_value_because_the_next_method_of_its_iterator_expects_type_1_but_the_containing_generator_will_always_send_0
 				}
 				if diagnostic != nil {
-					c.checkTypeAssignableTo(sentType, iterationTypes.nextType, errorNode, diagnostic)
+					c.checkTypeAssignableToVF(sentType, iterationTypes.nextType, errorNode, diagnostic)
 				}
 			}
 		}
@@ -6424,7 +6529,7 @@ func (c *Checker) getIteratedTypeOrElementType(use IterationUse, inputType *Type
 	arrayElementType := c.getIndexTypeOfType(arrayType, c.numberType)
 	if hasStringConstituent && arrayElementType != nil {
 		// This is just an optimization for the case where arrayOrStringType is string | string[]
-		if arrayElementType.flags&TypeFlagsStringLike != 0 && c.compilerOptions.NoUncheckedIndexedAccess != core.TSTrue {
+		if arrayElementType.flags&TypeFlagsStringLike != 0 && !c.uncheckedIndexReads() {
 			return c.stringType
 		}
 		if possibleOutOfBounds {
@@ -6496,6 +6601,9 @@ func (c *Checker) getIterationTypesOfIterable(t *Type, use IterationUse, errorNo
 		return IterationTypes{c.anyType, c.anyType, c.anyType}
 	}
 	key := IterationTypesKey{typeId: t.id, use: use & IterationUseCacheFlags}
+	if c.sound && use&IterationUseYieldStarFlag != 0 && !c.vfSiteIsInferredTier(errorNode) {
+		key.use |= IterationUseYieldStarFlag
+	}
 	// If we are reporting errors and encounter a cached `noIterationTypes`, we should ignore the cached value and continue as if nothing was cached.
 	// In addition, we should not cache any new results for this call.
 	noCache := false
@@ -6506,6 +6614,9 @@ func (c *Checker) getIterationTypesOfIterable(t *Type, use IterationUse, errorNo
 		noCache = true
 	}
 	result := c.getIterationTypesOfIterableWorker(t, use, errorNode, noCache)
+	if key.use&IterationUseYieldStarFlag != 0 && result.hasTypes() {
+		result.nextType = c.soundDelegatedNextType(t, use, result.nextType)
+	}
 	if !noCache {
 		c.iterationTypesCache[key] = result
 	}
@@ -7600,7 +7711,9 @@ func (c *Checker) getQuickTypeOfExpression(node *ast.Node) *Type {
 	// Optimize for the common case of a call to a function with a single non-generic call
 	// signature where we can just fetch the return type without checking the arguments.
 	case ast.IsCallExpression(expr) && expr.Expression().Kind != ast.KindSuperKeyword && !ast.IsRequireCall(expr, true /*requireStringLiteralLikeArgument*/) && !c.isSymbolOrSymbolForCall(expr) && !ast.IsImportCall(expr):
-		if c.isSoundPromiseCall(expr) {
+		if c.foreignCall(expr) || c.isSoundPromiseCall(expr) || c.sound && !ast.IsInJSFile(expr) &&
+			(ast.IsElementAccessExpression(expr.Expression()) || ast.IsPropertyAccessExpression(expr.Expression()) &&
+				(expr.Expression().Name().Text() == "values" || expr.Expression().Name().Text() == "entries")) {
 			return nil
 		}
 		if isCallChain(expr) {
@@ -7796,6 +7909,24 @@ func (c *Checker) checkExpressionEx(node *ast.Node, checkMode CheckMode) *Type {
 	c.instantiationCount = 0
 	uninstantiatedType := c.checkExpressionWorker(node, checkMode)
 	t := c.instantiateTypeWithSingleGenericCallSignature(node, uninstantiatedType, checkMode)
+	if c.sound && t == c.anyType && !ast.IsInJSFile(node) {
+		t = c.unknownType
+	}
+	if c.sound && (ast.IsAccessExpression(node) || ast.IsIdentifier(node)) && !ast.IsInJSFile(node) {
+		c.checkSoundIteratorStore(node, t)
+	}
+	if c.sound && !ast.IsInJSFile(node) && someType(t, c.soundArrayIteratorMethod) {
+		var receiver *Type
+		if t.flags&TypeFlagsUnion != 0 && ast.IsAccessExpression(node) && ast.IsCallExpression(node.Parent) && node.Parent.Expression() == node {
+			if actual := c.getTypeOfExpression(node.Expression()); everyType(actual, c.isArrayOrTupleType) {
+				receiver = actual
+			}
+		}
+		t = c.mapType(t, func(method *Type) *Type { return c.soundArrayIteratorSignature(method, receiver) })
+	}
+	if c.sound && (ast.IsCallExpression(node) || ast.IsPropertyAccessExpression(node)) && !ast.IsInJSFile(node) {
+		c.checkUsingResult(node, t)
+	}
 	if isConstEnumObjectType(t) {
 		c.checkConstEnumAccess(node, t)
 	}
@@ -8395,6 +8526,16 @@ func (c *Checker) checkElementAccessExpression(node *ast.Node, exprType *Type, c
 		effectiveIndexType = c.numberType
 	}
 	assignmentTargetKind := getAssignmentTargetKind(node)
+	if c.sound && !ast.IsInJSFile(node) {
+		name := c.getPropertyNameFromIndex(indexType, node)
+		c.checkSoundAccess(node, exprType, name, assignmentTargetKind)
+		if name == ast.InternalSymbolNameMissing && (assignmentTargetKind != AssignmentKindNone || isDeleteTarget(node)) &&
+			someType(c.getBaseConstraintOrType(indexType), func(t *Type) bool {
+				return isTypeUsableAsPropertyName(t) && c.soundProtectedBuiltin(c.getPropertyOfType(objectType, getPropertyNameFromType(t)))
+			}) {
+			c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "the behavior of a replaced built-in")
+		}
+	}
 	var accessFlags AccessFlags
 	if assignmentTargetKind == AssignmentKindNone {
 		accessFlags = AccessFlagsExpressionPosition
@@ -8403,8 +8544,47 @@ func (c *Checker) checkElementAccessExpression(node *ast.Node, exprType *Type, c
 			core.IfElse(assignmentTargetKind == AssignmentKindCompound, AccessFlagsExpressionPosition, 0) |
 			core.IfElse(c.isGenericObjectType(objectType) && !isThisTypeParameter(objectType), AccessFlagsNoIndexSignatures, 0)
 	}
+	own := false
+	if c.sound && !ast.IsInJSFile(node) && assignmentTargetKind == AssignmentKindNone && !isDeleteTarget(node) {
+		own = c.soundOwnIndexRead(node, objectType, effectiveIndexType)
+		if own || (objectType.flags&TypeFlagsStringLike != 0 || c.isArrayOrTupleType(objectType) && c.soundDenseSequence(node.Expression())) &&
+			c.soundFactsAt(node, indexExpression, node.Expression())&indexFacts == indexFacts {
+			accessFlags &^= AccessFlagsExpressionPosition
+		}
+	}
 	indexedAccessType := core.OrElse(c.getIndexedAccessTypeOrUndefined(objectType, effectiveIndexType, accessFlags, node, nil), c.errorType)
-	return c.checkIndexedAccessIndexType(c.getFlowTypeOfAccessExpression(node, c.getResolvedSymbolOrNil(node), indexedAccessType, indexExpression, checkMode), node)
+	result := c.checkIndexedAccessIndexType(c.getFlowTypeOfAccessExpression(node, c.getResolvedSymbolOrNil(node), indexedAccessType, indexExpression, checkMode), node)
+	if c.sound && !ast.IsInJSFile(node) && assignmentTargetKind == AssignmentKindNone && !isDeleteTarget(node) && !own &&
+		result.flags&TypeFlagsAnyOrUnknown == 0 && !isTypeUsableAsPropertyName(effectiveIndexType) &&
+		someType(c.getBaseConstraintOrType(effectiveIndexType), func(key *Type) bool {
+			return c.maybeTypeOfKind(key, TypeFlagsStringLike) && someType(c.getReducedApparentType(objectType), func(t *Type) bool {
+				if len(c.getIndexInfosOfType(t)) == 0 {
+					return false
+				}
+				if c.soundIndexKeysOverlap(c.getStringLiteralType("__proto__"), key) && c.getApplicableIndexInfoForName(t, "__proto__") != nil {
+					return true
+				}
+				return core.Some(c.getPropertiesOfObjectType(c.globalObjectType), func(prop *ast.Symbol) bool {
+					return c.soundIndexIncludesProperty(key, prop) && c.getPropertyOfType(t, prop.Name) == prop && c.getApplicableIndexInfoForName(t, prop.Name) != nil
+				})
+			})
+		}) {
+		return c.unknownType
+	}
+	if c.sound && assignmentTargetKind != AssignmentKindNone && !ast.IsInJSFile(node) && !c.isErrorType(result) {
+		target := ast.GetAssignmentTarget(node)
+		if ast.IsBinaryExpression(target) && target.AsBinaryExpression().OperatorToken.Kind != ast.KindEqualsToken {
+			return result
+		}
+		write := c.soundIndexWriteType(node, objectType, indexType, result)
+		if assignmentTargetKind == AssignmentKindDefinite {
+			return write
+		}
+		if write != result {
+			c.checkTypeAssignableToElabVF(c.getUnaryResultType(result), write, node, nil, nil)
+		}
+	}
+	return result
 }
 
 // Return true if given node is an expression consisting of an identifier (possibly parenthesized)
@@ -8536,6 +8716,9 @@ func (c *Checker) checkImportCallExpression(node *ast.Node) *Type {
 	}
 	// resolveExternalModuleName will return undefined if the moduleReferenceExpression is not a string literal
 	moduleSymbol := c.resolveExternalModuleName(node, specifier, false /*ignoreErrors*/, importAttributesType)
+	if c.sound && !ast.IsInJSFile(node) && c.unverifiedModule(moduleSymbol) {
+		return c.createPromiseReturnType(node, c.unknownType)
+	}
 	if moduleSymbol != nil {
 		esModuleSymbol := c.resolveExternalModuleSymbol(moduleSymbol, true /*dontResolveAlias*/)
 		if esModuleSymbol != nil {
@@ -8580,6 +8763,30 @@ func (c *Checker) checkCallExpression(node *ast.Node, checkMode CheckMode) *Type
 		return c.resolveExternalModuleTypeByLiteral(node.Arguments()[0])
 	}
 	returnType := c.getReturnTypeOfSignature(signature)
+	if c.sound && !ast.IsInJSFile(node) && signature.declaration != nil {
+		decl := signature.declaration
+		if ast.IsInterfaceDeclaration(decl.Parent) && c.program.IsSourceFileDefaultLibrary(ast.GetSourceFileOfNode(decl).Path()) {
+			switch decl.Parent.Name().Text() {
+			case "ProxyConstructor":
+				return c.unknownType
+			case "ObjectConstructor":
+				if decl.Name() != nil && ast.IsIdentifier(decl.Name()) && decl.Name().Text() == "create" &&
+					c.soundCreatedTarget(ast.WalkUpParenthesizedExpressions(node.Parent)) == node {
+					return c.emptyObjectType
+				}
+			}
+		}
+	}
+	if c.foreignCall(node) {
+		for _, arg := range node.Arguments() {
+			if ast.IsSpreadElement(arg) || someType(c.getTypeOfExpression(arg), func(t *Type) bool {
+				return t.flags&(TypeFlagsPrimitive|TypeFlagsNever) == 0
+			}) {
+				c.error(arg, diagnostics.Sound_mode_Colon_cannot_prove_0, "isolation of this argument from unverified code")
+			}
+		}
+		return c.unknownType
+	}
 	if c.isSoundPromiseCall(node) && signature.declaration != nil && c.GetPromiseRejectionType(returnType) == c.unknownType &&
 		c.program.IsSourceFileDefaultLibrary(ast.GetSourceFileOfNode(signature.declaration).Path()) {
 		if reason := c.soundEscapes(node); reason != c.unknownType {
@@ -9358,7 +9565,18 @@ func (c *Checker) chooseOverload(s *CallState, relation *Relation) *Signature {
 				continue
 			}
 		}
+		if c.sound && inferenceContext != nil && len(s.candidates) == 1 && len(candidate.typeParameters) == 1 &&
+			checkCandidate.target == candidate && len(inferenceContext.inferredTypeParameters) == 0 && !s.recursiveResolution &&
+			len(s.args) == 1 && ast.IsCallExpression(s.node) && !c.vfSiteIsInferredTier(s.node) {
+			checkCandidate = c.soundContextualFactory(s.node, s.args, checkCandidate)
+		}
 		s.candidates[candidateIndex] = checkCandidate
+		if c.sound && inferenceContext != nil && candidateIndex+1 < len(s.candidates) && len(s.args) == 1 && ast.IsCallExpression(s.node) && !c.vfSiteIsInferredTier(s.node) {
+			checkCandidate = c.soundPrimitiveOverload(s.args[0], checkCandidate, s.candidates[candidateIndex+1:])
+		}
+		if c.sound && len(candidate.typeParameters) != 0 && checkCandidate.target == candidate {
+			c.checkSoundReceiverConstraints(s.node, s.typeArguments, checkCandidate)
+		}
 		return checkCandidate
 	}
 	return nil
@@ -9426,6 +9644,9 @@ func (c *Checker) hasCorrectArity(node *ast.Node, args []*ast.Node, signature *S
 	// JSX signatures can have extra parameters provided by the library which we don't check
 	if callIsIncomplete || argCount >= effectiveMinimumArguments {
 		return true
+	}
+	if c.sound && effectiveMinimumArguments >= 2 && signature.target != nil {
+		return false
 	}
 	for i := argCount; i < effectiveMinimumArguments; i++ {
 		t := c.getTypeAtPosition(signature, i)
@@ -9510,6 +9731,15 @@ func (c *Checker) checkTypeArguments(signature *Signature, typeArgumentNodes []*
 			}
 		}
 	}
+	if c.sound && len(typeArgumentNodes) == 2 && c.soundCurriedFactory(signature) {
+		arity := c.instantiateType(c.getTypeAtPosition(signature, 0), mapper)
+		if !c.soundSupportsPartial(typeArgumentTypes[1], c.soundCurriedArity(arity, typeArgumentTypes[1]), c.getSingleCallSignature(typeArgumentTypes[0])) {
+			if reportErrors {
+				c.error(typeArgumentNodes[0], diagnostics.Sound_mode_Colon_cannot_prove_0, "that the curried signature matches the callback")
+			}
+			return nil
+		}
+	}
 	return typeArgumentTypes
 }
 
@@ -9559,6 +9789,18 @@ func (c *Checker) isSignatureApplicable(node *ast.Node, args []*ast.Node, signat
 				checkArgType = argType
 			}
 			effectiveCheckArgumentNode := c.getEffectiveCheckNode(arg)
+			if relation == c.soundValueFlowRelation && i == 0 {
+				if element := c.soundSetElement(node, signature, checkArgType); element != nil {
+					yielded := c.checkIteratedTypeOrElementType(IterationUseForOf, checkArgType, c.undefinedType, arg)
+					if !c.checkTypeRelatedToEx(yielded, element, relation, core.IfElse(reportErrors, effectiveCheckArgumentNode, nil), headMessage, diagnosticOutput) {
+						return false
+					}
+					continue
+				}
+			}
+			if relation == c.soundValueFlowRelation && c.soundDiscardsCallbackResult(node, signature, i, checkArgType, paramType) {
+				continue
+			}
 			if !c.checkTypeRelatedToAndOptionallyElaborate(checkArgType, paramType, relation, core.IfElse(reportErrors, effectiveCheckArgumentNode, nil), effectiveCheckArgumentNode, headMessage, diagnosticOutput) {
 				c.maybeAddMissingAwaitInfo(arg, checkArgType, paramType, relation, reportErrors, diagnosticOutput)
 				return false
@@ -9568,6 +9810,11 @@ func (c *Checker) isSignatureApplicable(node *ast.Node, args []*ast.Node, signat
 	if restType != nil {
 		spreadType := c.getSpreadArgumentType(args, argCount, len(args), restType, nil /*context*/, checkMode)
 		restArgCount := len(args) - argCount
+		if relation == c.soundValueFlowRelation && restArgCount > 0 && !slices.ContainsFunc(args[argCount:], func(arg *ast.Node) bool {
+			return ast.IsSpreadElement(arg) || ast.IsSyntheticExpression(arg)
+		}) {
+			spreadType = c.createArrayLiteralType(spreadType)
+		}
 		var errorNode *ast.Node
 		if reportErrors {
 			switch restArgCount {
@@ -9655,6 +9902,8 @@ func (c *Checker) inferTypeArguments(node *ast.Node, signature *Signature, args 
 	// example, given a 'function wrap<T, U>(cb: (x: T) => U): (x: T) => U' and a call expression
 	// 'let f: (x: string) => number = wrap(s => s.length)', we infer from the declared type of 'f' to the
 	// return type of 'wrap'.
+	var curriedCalls []*Signature
+	var direct *Signature
 	if !ast.IsDecorator(node) && !ast.IsBinaryExpression(node) {
 		skipBindingPatterns := core.Every(signature.typeParameters, func(p *Type) bool { return c.getDefaultFromTypeParameter(p) != nil })
 		contextualType := c.getContextualType(node, core.IfElse(skipBindingPatterns, ContextFlagsSkipBindingPatterns, ContextFlagsNone))
@@ -9695,6 +9944,9 @@ func (c *Checker) inferTypeArguments(node *ast.Node, signature *Signature, args 
 					}
 					// Inferences made from return types have lower priority than all other inferences.
 					c.inferTypes(context.inferences, inferenceSourceType, inferenceTargetType, InferencePriorityReturnType, false)
+					if c.sound && len(args) == 2 && ast.IsCallExpression(node) && inferenceTargetType.flags&TypeFlagsIntersection != 0 && c.soundCurriedFactory(signature) {
+						curriedCalls, direct = c.soundCurriedSignatures(inferenceSourceType)
+					}
 				}
 				// Create a type mapper for instantiating generic contextual types using the inferences made
 				// from the return type. We need a separate inference pass here because (a) instantiation of
@@ -9742,7 +9994,23 @@ func (c *Checker) inferTypeArguments(node *ast.Node, signature *Signature, args 
 		if arg.Kind != ast.KindOmittedExpression {
 			paramType := c.getTypeAtPosition(signature, i)
 			if c.couldContainTypeVariables(paramType) {
-				argType := c.checkExpressionWithContextualType(arg, paramType, context, checkMode)
+				contextual := paramType
+				mode := checkMode
+				if i == 1 && direct != nil && ast.IsFunctionExpressionOrArrowFunction(arg) && c.isContextSensitive(arg) && len(arg.Parameters()) == len(direct.parameters) {
+					contextual = c.getOrCreateTypeFromSignature(direct)
+					mode &^= CheckModeSkipContextSensitive
+				} else if c.sound && direct == nil && i == 1 && len(args) == 2 && ast.IsCallExpression(node) &&
+					ast.IsArrowFunction(arg) && ast.IsCallExpression(arg.Body()) && c.isContextSensitive(arg) && c.soundCurriedFactory(signature) {
+					if forwarded := c.soundForwardedContext(arg); forwarded != nil {
+						contextual = forwarded
+						mode &^= CheckModeSkipContextSensitive
+					}
+				}
+				if c.sound && mode&CheckModeSkipGenericFunctions != 0 && i == 1 && len(args) == 2 &&
+					ast.IsCallExpression(ast.SkipParentheses(arg)) && c.soundCurriedFactory(signature) {
+					mode &^= CheckModeSkipGenericFunctions
+				}
+				argType := c.checkExpressionWithContextualType(arg, contextual, context, mode)
 				c.inferTypes(context.inferences, argType, paramType, InferencePriorityNone, false)
 			}
 		}
@@ -9751,7 +10019,13 @@ func (c *Checker) inferTypeArguments(node *ast.Node, signature *Signature, args 
 		spreadType := c.getSpreadArgumentType(args, argCount, len(args), restType, context, checkMode)
 		c.inferTypes(context.inferences, spreadType, restType, InferencePriorityNone, false)
 	}
-	return c.getInferredTypes(context)
+	inferred := c.getInferredTypes(context)
+	if direct != nil && !hasInferenceCandidates(context.inferences[0]) && inferred[0] == c.getConstraintOfTypeParameter(signature.typeParameters[0]) {
+		if overloads := c.soundCheckedOverloads(signature, inferred, args[1], curriedCalls); overloads != nil {
+			inferred[0] = overloads
+		}
+	}
+	return inferred
 }
 
 // No signature was applicable. We have already reported the errors for the invalid signature.
@@ -10887,13 +11161,21 @@ func (c *Checker) checkNonNullAssertion(node *ast.Node) *Type {
 		// so the child is still visited on this branch.
 		return c.checkNonNullChain(node) //nolint:customlint // checkNonNullChain checks the operand
 	}
-	return c.GetNonNullableType(c.checkExpression(node.Expression()))
+	return c.nonNullAssertionType(node, c.checkExpression(node.Expression()))
+}
+
+func (c *Checker) nonNullAssertionType(node *ast.Node, operand *Type) *Type {
+	result := c.GetNonNullableType(operand)
+	if c.sound && !ast.IsInJSFile(node) && !c.isTypeRelatedTo(operand, result, c.soundValueFlowRelation) {
+		c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_the_assertion_from_0_to_1_Check_the_value_first, c.TypeToString(operand), c.TypeToString(result))
+	}
+	return result
 }
 
 func (c *Checker) checkNonNullChain(node *ast.Node) *Type {
 	leftType := c.checkExpression(node.Expression())
 	nonOptionalType := c.getOptionalExpressionType(leftType, node.Expression())
-	return c.propagateOptionalTypeMarker(c.GetNonNullableType(nonOptionalType), node, nonOptionalType != leftType)
+	return c.propagateOptionalTypeMarker(c.nonNullAssertionType(node, nonOptionalType), node, nonOptionalType != leftType)
 }
 
 func (c *Checker) checkExpressionWithTypeArguments(node *ast.Node) *Type {
@@ -10937,7 +11219,11 @@ func (c *Checker) getInstantiationExpressionType(exprType *Type, node *ast.Node)
 		return core.SameMap(applicableSignatures, func(sig *Signature) *Signature {
 			typeArgumentTypes := c.checkTypeArguments(sig, typeArguments.Nodes, true /*reportErrors*/, nil)
 			if typeArgumentTypes != nil {
-				return c.getSignatureInstantiation(sig, typeArgumentTypes, ast.IsInJSFile(sig.declaration), nil)
+				instantiated := c.getSignatureInstantiation(sig, typeArgumentTypes, ast.IsInJSFile(sig.declaration), nil)
+				if c.sound {
+					c.checkSoundReceiverConstraints(node, typeArguments.Nodes, instantiated)
+				}
+				return instantiated
 			}
 			return sig
 		})
@@ -11077,6 +11363,10 @@ func (c *Checker) checkDeleteExpression(node *ast.Node) *Type {
 		c.error(expr, diagnostics.The_operand_of_a_delete_operator_cannot_be_a_private_identifier)
 	}
 	symbol := c.getExportSymbolOfValueSymbolIfExported(c.getResolvedSymbolOrNil(expr))
+	if c.sound && !ast.IsInJSFile(expr) {
+		c.checkSoundDelete(expr, symbol)
+		return c.booleanType
+	}
 	if symbol != nil {
 		if c.isReadonlySymbol(symbol) {
 			c.error(expr, diagnostics.The_operand_of_a_delete_operator_cannot_be_a_read_only_property)
@@ -11085,6 +11375,133 @@ func (c *Checker) checkDeleteExpression(node *ast.Node) *Type {
 		}
 	}
 	return c.booleanType
+}
+
+func (c *Checker) soundIndexIncludesProperty(key *Type, prop *ast.Symbol) bool {
+	name := c.getLiteralTypeFromProperty(prop, TypeFlagsStringOrNumberLiteralOrUnique, true)
+	return name.flags&TypeFlagsNever == 0 && c.soundIndexKeysOverlap(name, key)
+}
+
+func (c *Checker) soundIndexKeysOverlap(a, b *Type) bool {
+	if a.flags&TypeFlagsIntersection != 0 {
+		for _, part := range a.Types() {
+			if part.flags&(TypeFlagsStringLike|TypeFlagsNumberLike|TypeFlagsESSymbolLike) != 0 && !c.soundIndexKeysOverlap(part, b) {
+				return false
+			}
+		}
+		return true
+	}
+	if b.flags&TypeFlagsIntersection != 0 {
+		return c.soundIndexKeysOverlap(b, a)
+	}
+	if a.flags&TypeFlagsNumberLiteral != 0 {
+		a = c.getStringLiteralType(getPropertyNameFromType(a))
+	}
+	if b.flags&TypeFlagsNumberLiteral != 0 {
+		b = c.getStringLiteralType(getPropertyNameFromType(b))
+	}
+	if c.isApplicableIndexType(a, b) || !isTypeUsableAsPropertyName(a) && c.isApplicableIndexType(b, a) {
+		return true
+	}
+	if a.flags&TypeFlagsTemplateLiteral != 0 && b.flags&TypeFlagsTemplateLiteral != 0 {
+		return !c.templateLiteralTypesDefinitelyUnrelated(a.AsTemplateLiteralType(), b.AsTemplateLiteralType())
+	}
+	if a == c.numberType {
+		a, b = b, a
+	}
+	if b == c.numberType && a.flags&TypeFlagsTemplateLiteral != 0 {
+		for _, text := range a.AsTemplateLiteralType().texts {
+			if strings.Trim(text, "0123456789e.+-") != "" && !strings.Contains("-Infinity", text) && !strings.Contains("NaN", text) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+func (c *Checker) checkSoundIndexTargets(node *ast.Node, receiver, index *Type, property func(*ast.Symbol, bool), value func(*Type)) {
+	if c.isErrorType(index) {
+		return
+	}
+	index = c.getBaseConstraintOrType(index)
+	forEachType(c.getReducedApparentType(receiver), func(t *Type) {
+		forEachType(index, func(key *Type) {
+			if isTypeUsableAsPropertyName(key) {
+				if prop := c.getPropertyOfType(t, getPropertyNameFromType(key)); prop != nil {
+					property(prop, true)
+					return
+				}
+			} else {
+				for _, prop := range c.getPropertiesOfType(t) {
+					if c.soundIndexIncludesProperty(key, prop) {
+						property(prop, false)
+					}
+				}
+			}
+			for _, info := range c.getIndexInfosOfType(t) {
+				if (info.isReadonly || value != nil) && c.soundIndexKeysOverlap(key, info.keyType) {
+					c.errorIfWritingToReadonlyIndex(info, t, node)
+					if value != nil {
+						value(info.valueType)
+					}
+				}
+			}
+		})
+	})
+}
+
+func (c *Checker) soundIndexWriteType(node *ast.Node, receiver, index, result *Type) *Type {
+	var types []*Type
+	add := func(t *Type) {
+		if t != result && t.flags&TypeFlagsAny == 0 {
+			types = append(types, t)
+		}
+	}
+	c.checkSoundIndexTargets(node, receiver, index, func(prop *ast.Symbol, literal bool) {
+		if literal {
+			return
+		}
+		if c.isReadonlySymbol(prop) {
+			c.error(node, diagnostics.Cannot_assign_to_0_because_it_is_a_read_only_property, c.symbolToString(prop))
+		} else if prop.Flags&ast.SymbolFlagsMethod != 0 {
+			c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "replacement of a method through a shared receiver")
+		} else {
+			add(c.getWriteTypeOfSymbol(prop))
+		}
+	}, add)
+	if len(types) == 0 {
+		return result
+	}
+	if result.flags&TypeFlagsAny == 0 {
+		types = append(types, result)
+	}
+	return c.getIntersectionType(types)
+}
+
+func (c *Checker) checkSoundDelete(expr *ast.Node, symbol *ast.Symbol) {
+	var readonly, required bool
+	check := func(prop *ast.Symbol) {
+		if prop != nil && prop != c.unknownSymbol {
+			readonly = readonly || c.isReadonlySymbol(prop)
+			required = required || prop.Flags&ast.SymbolFlagsOptional == 0
+		}
+	}
+	check(symbol)
+	receiver := c.getReducedApparentType(c.getTypeOfExpression(expr.Expression()))
+	if ast.IsElementAccessExpression(expr) {
+		index := c.getTypeOfExpression(expr.AsElementAccessExpression().ArgumentExpression)
+		c.checkSoundIndexTargets(expr, receiver, index, func(prop *ast.Symbol, _ bool) { check(prop) }, nil)
+	} else if receiver.flags&TypeFlagsUnion != 0 {
+		for _, t := range receiver.Types() {
+			check(c.getPropertyOfType(t, expr.Name().Text()))
+		}
+	}
+	if readonly {
+		c.error(expr, diagnostics.The_operand_of_a_delete_operator_cannot_be_a_read_only_property)
+	} else if required {
+		c.error(expr, diagnostics.The_operand_of_a_delete_operator_must_be_optional)
+	}
 }
 
 func (c *Checker) checkDeleteExpressionMustBeOptional(expr *ast.Node, symbol *ast.Symbol) {
@@ -11256,9 +11673,12 @@ func (c *Checker) checkYieldExpression(node *ast.Node) *Type {
 	}
 	signatureYieldType := core.OrElse(iterationTypes.yieldType, c.anyType)
 	signatureNextType := core.OrElse(iterationTypes.nextType, c.anyType)
+	if c.sound && returnType != nil && signatureNextType == c.anyType && !c.vfSiteIsInferredTier(fn) {
+		signatureNextType = c.unknownType
+	}
 	yieldedType := c.getYieldedTypeOfYieldExpression(node, yieldExpressionType, signatureNextType, isAsync)
 	if returnType != nil && yieldedType != nil {
-		c.checkTypeAssignableToElabVF(yieldedType, signatureYieldType, core.OrElse(node.Expression(), node), node.Expression(), nil, fn)
+		c.checkTypeAssignableToElabVF(yieldedType, signatureYieldType, core.OrElse(node.Expression(), node), node.Expression(), nil)
 	}
 	if node.AsYieldExpression().AsteriskToken != nil {
 		use := core.IfElse(isAsync, IterationUseAsyncYieldStar, IterationUseYieldStar)
@@ -11324,10 +11744,26 @@ func (c *Checker) checkIdentifier(node *ast.Node, checkMode CheckMode) *Type {
 	}
 	localOrExportSymbol := c.getExportSymbolOfValueSymbolIfExported(symbol)
 	targetSymbol := c.resolveAliasWithDeprecationCheck(localOrExportSymbol, node)
+	if c.sound && !ast.IsInJSFile(node) && (node.Text() == "eval" || node.Text() == "Function") &&
+		targetSymbol == c.getGlobalSymbol(node.Text(), ast.SymbolFlagsValue, nil) {
+		c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "the behavior of dynamically compiled code")
+	}
+	if c.sound && !ast.IsInJSFile(node) && c.unverifiedImport(node, localOrExportSymbol, targetSymbol) &&
+		!(ast.IsCallExpression(node.Parent) && node.Parent.Expression() == node) {
+		return c.unknownType
+	}
+	if c.sound && !ast.IsInJSFile(node) && soundConstrained(targetSymbol.ValueDeclaration) && !(ast.IsCallExpression(node.Parent) && node.Parent.Expression() == node) {
+		c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "preservation of function preconditions outside a direct call")
+	}
 	if len(targetSymbol.Declarations) != 0 && c.isDeprecatedSymbol(targetSymbol) && c.isUncalledFunctionReference(node, targetSymbol) {
 		c.addDeprecatedSuggestion(node, targetSymbol.Declarations, node.Text())
 	}
 	declaration := localOrExportSymbol.ValueDeclaration
+	if c.sound && !ast.IsInJSFile(node) {
+		if owner := c.soundResourceOwner(declaration); owner != nil {
+			c.checkUsingReference(node, owner)
+		}
+	}
 	immediateDeclaration := declaration
 	// If the identifier is declared in a binding pattern for which we're currently computing the implied type and the
 	// reference occurs with the same binding pattern, return the non-inferrable any type. This for example occurs in
@@ -11409,8 +11845,9 @@ func (c *Checker) checkIdentifier(node *ast.Node, checkMode CheckMode) *Type {
 	// We only look for uninitialized variables in strict null checking mode, and only when we can analyze
 	// the entire control flow graph from the variable's declaration (i.e. when the flow container and
 	// declaration container are the same).
+	trustAssertion := !c.sound || ast.IsInJSFile(node)
 	isNeverInitialized := immediateDeclaration != nil && ast.IsVariableDeclaration(immediateDeclaration) && !ast.IsForInOrOfStatement(immediateDeclaration.Parent.Parent) &&
-		immediateDeclaration.Initializer() == nil && immediateDeclaration.AsVariableDeclaration().ExclamationToken == nil &&
+		immediateDeclaration.Initializer() == nil && (!trustAssertion || immediateDeclaration.AsVariableDeclaration().ExclamationToken == nil) &&
 		c.isMutableLocalVariableDeclaration(immediateDeclaration) && !c.isSymbolAssignedDefinitely(symbol)
 	assumeInitialized := isParameter ||
 		c.sound && ast.IsVariableDeclaration(declaration) && ast.IsCatchClause(declaration.Parent) ||
@@ -11420,8 +11857,8 @@ func (c *Checker) checkIdentifier(node *ast.Node, checkMode CheckMode) *Type {
 		isModuleExports ||
 		c.isSameScopedBindingElement(node, declaration) ||
 		t != c.autoType && t != c.autoArrayType && (!c.strictNullChecks || t.flags&(TypeFlagsAnyOrUnknown|TypeFlagsVoid) != 0 || IsInTypeQuery(node) || c.isInAmbientOrTypeNode(node) || node.Parent.Kind == ast.KindExportSpecifier) ||
-		ast.IsNonNullExpression(node.Parent) ||
-		ast.IsVariableDeclaration(declaration) && declaration.AsVariableDeclaration().ExclamationToken != nil ||
+		trustAssertion && ast.IsNonNullExpression(node.Parent) ||
+		trustAssertion && ast.IsVariableDeclaration(declaration) && declaration.AsVariableDeclaration().ExclamationToken != nil ||
 		declaration.Flags&ast.NodeFlagsAmbient != 0
 	var initialType *Type
 	switch {
@@ -11521,9 +11958,273 @@ func (c *Checker) checkPropertyAccessChain(node *ast.Node, checkMode CheckMode) 
 	return c.propagateOptionalTypeMarker(c.checkPropertyAccessExpressionOrQualifiedName(node, node.Expression(), c.checkNonNullType(nonOptionalType, node.Expression()), node.Name(), checkMode, false), node, nonOptionalType != leftType)
 }
 
+func (c *Checker) publishesReceiver(receiver *Type, member *ast.Node, budget *int) bool {
+	*budget--
+	if *budget < 0 {
+		return true
+	}
+	owner := member
+	if ast.IsPropertyDeclaration(member) {
+		owner = ast.GetContainingFunction(member)
+	}
+	var visit func(*ast.Node) bool
+	visit = func(n *ast.Node) bool {
+		if n.Kind != ast.KindThisKeyword {
+			return n.ForEachChild(visit)
+		}
+		access := n.Parent
+		if !ast.IsPropertyAccessExpression(access) || ast.GetContainingFunction(n) != owner ||
+			ast.IsCallExpression(access.Parent) && access.Parent.Expression() == access {
+			return true
+		}
+		if prop := c.getPropertyOfType(receiver, access.Name().Text()); prop != nil {
+			for _, d := range prop.Declarations {
+				if (ast.IsGetAccessorDeclaration(d) || ast.IsSetAccessorDeclaration(d) && getAssignmentTargetKind(access) != AssignmentKindNone) &&
+					(d.Body() == nil || c.publishesReceiver(receiver, d, budget)) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	return member.ForEachChild(visit)
+}
+
+func (c *Checker) soundAcquisition(expr *ast.Node) bool {
+	fresh := func(n *ast.Node) bool {
+		if n == nil {
+			return false
+		}
+		n = ast.SkipParentheses(n)
+		if n.Kind == ast.KindNullKeyword {
+			return true
+		}
+		if !ast.IsNewExpression(n) && !ast.IsObjectLiteralExpression(n) {
+			return false
+		}
+		t := c.getTypeOfExpression(n)
+		receiver := t
+		budget := 128
+		for _, key := range []string{"dispose", "asyncDispose"} {
+			if prop := c.getPropertyOfType(t, c.getPropertyNameForKnownSymbolName(key)); prop != nil {
+				d := prop.ValueDeclaration
+				if d == nil || !ast.IsMethodDeclaration(d) || d.Body() == nil || c.publishesReceiver(receiver, d, &budget) {
+					return false
+				}
+			}
+		}
+		if ast.IsObjectLiteralExpression(n) {
+			return true
+		}
+		for range 64 {
+			if t.symbol == nil || t.symbol.ValueDeclaration == nil || !ast.IsClassLike(t.symbol.ValueDeclaration) ||
+				t.symbol.ValueDeclaration.Flags&ast.NodeFlagsAmbient != 0 || ast.IsInJSFile(t.symbol.ValueDeclaration) {
+				return false
+			}
+			for _, member := range t.symbol.ValueDeclaration.Members() {
+				if ast.IsPropertyDeclaration(member) && member.Initializer() != nil && c.publishesReceiver(receiver, member, &budget) ||
+					ast.IsConstructorDeclaration(member) && member.Body() != nil && (c.publishesReceiver(receiver, member, &budget) ||
+						ast.ForEachReturnStatement(member.Body(), func(ret *ast.Node) bool { return ret.Expression() != nil })) {
+					return false
+				}
+			}
+			bases := c.getBaseTypes(c.getDeclaredTypeOfClassOrInterface(t.symbol))
+			if len(bases) == 0 {
+				return true
+			}
+			t = bases[0]
+		}
+		return false
+	}
+	expr = ast.SkipParentheses(expr)
+	if ast.IsAwaitExpression(expr) {
+		expr = ast.SkipParentheses(expr.Expression())
+	}
+	if !ast.IsCallExpression(expr) {
+		return fresh(expr)
+	}
+	fn := c.getResolvedSignature(expr, nil, CheckModeNormal).declaration
+	if fn == nil || !ast.IsFunctionDeclaration(fn) || fn.Body() == nil || c.foreignCall(expr) {
+		return false
+	}
+	return !ast.ForEachReturnStatement(fn.Body(), func(ret *ast.Node) bool { return !fresh(ret.Expression()) })
+}
+
+func soundBorrow(decl *ast.Node) bool {
+	return ast.IsVariableDeclaration(decl) && ast.IsVariableDeclarationList(decl.Parent) &&
+		ast.IsVarConst(decl.Parent) && ast.IsIdentifier(decl.Name()) && decl.Type() == nil &&
+		decl.Initializer() != nil && ast.IsIdentifier(decl.Initializer()) && ast.GetContainingFunction(decl) != nil
+}
+
+func (c *Checker) soundResourceOwner(decl *ast.Node) *ast.Node {
+	for decl != nil && ast.IsVariableDeclaration(decl) {
+		if decl.Parent.Flags&ast.NodeFlagsUsing != 0 {
+			return decl
+		}
+		if !soundBorrow(decl) {
+			break
+		}
+		source := c.getResolvedSymbol(decl.Initializer()).ValueDeclaration
+		if source == nil || source.Pos() >= decl.Pos() || ast.GetSourceFileOfNode(source) != ast.GetSourceFileOfNode(decl) {
+			break
+		}
+		decl = source
+	}
+	return nil
+}
+
+func (c *Checker) checkUsingResult(node *ast.Node, result *Type) {
+	access := node
+	if ast.IsCallExpression(node) {
+		access = node.Expression()
+	} else if ast.IsCallExpression(node.Parent) && node.Parent.Expression() == node {
+		return
+	}
+	if !ast.IsPropertyAccessExpression(access) || !ast.IsIdentifier(access.Expression()) {
+		return
+	}
+	decl := c.soundResourceOwner(c.getResolvedSymbol(access.Expression()).ValueDeclaration)
+	if decl == nil || ast.GetContainingFunction(node) != ast.GetContainingFunction(decl) {
+		return
+	}
+	if ast.IsAwaitExpression(node.Parent) {
+		result = c.getAwaitedTypeNoAlias(result)
+	}
+	receiver := c.getTypeOfExpression(access.Expression())
+	budget := 128
+	if ast.IsCallExpression(node) {
+		method := c.getResolvedSignature(node, nil, CheckModeNormal).declaration
+		if method == nil || !ast.IsMethodDeclaration(method) || method.Body() == nil || c.publishesReceiver(receiver, method, &budget) {
+			c.error(node, diagnostics.Sound_mode_Colon_resource_lifetime_violation_Colon_0, "the method may retain or publish its receiver")
+			return
+		}
+	} else if prop := c.getPropertyOfType(receiver, access.Name().Text()); prop != nil {
+		for _, member := range prop.Declarations {
+			if (ast.IsGetAccessorDeclaration(member) || ast.IsSetAccessorDeclaration(member) && getAssignmentTargetKind(node) != AssignmentKindNone) &&
+				(member.Body() == nil || c.publishesReceiver(receiver, member, &budget)) {
+				c.error(node, diagnostics.Sound_mode_Colon_resource_lifetime_violation_Colon_0, "the accessor may publish its receiver")
+				return
+			}
+		}
+	}
+	if result == nil || someType(result, func(t *Type) bool {
+		return t.flags&(TypeFlagsPrimitive|TypeFlagsVoid|TypeFlagsNever) == 0
+	}) {
+		c.error(node, diagnostics.Sound_mode_Colon_resource_lifetime_violation_Colon_0, "return a primitive snapshot and await pending work before disposal")
+	}
+}
+
+func (c *Checker) checkUsingReference(node, declaration *ast.Node) {
+	if ast.GetContainingFunction(node) != ast.GetContainingFunction(declaration) {
+		c.error(node, diagnostics.Sound_mode_Colon_resource_lifetime_violation_Colon_0, "a closure can outlive the resource")
+		return
+	}
+	access := node.Parent
+	if soundBorrow(access) && access.Initializer() == node && declaration.Pos() < access.Pos() {
+		return
+	}
+	if ast.IsVoidExpression(access) || ast.IsTypeOfExpression(access) {
+		return
+	}
+	if ast.IsPropertyAccessExpression(access) && access.Expression() == node {
+		return
+	}
+	if ast.IsElementAccessExpression(access) && access.Expression() == node {
+		key := access.AsElementAccessExpression().ArgumentExpression
+		if ast.IsPropertyAccessExpression(key) && (key.Name().Text() == "dispose" || key.Name().Text() == "asyncDispose") {
+			c.error(access, diagnostics.Sound_mode_Colon_resource_lifetime_violation_Colon_0, "the using scope already owns disposal")
+			return
+		}
+	}
+	if !ast.IsReturnStatement(access) {
+		access = node
+	}
+	c.error(access, diagnostics.Sound_mode_Colon_resource_lifetime_violation_Colon_0, "a resource cannot escape its using scope")
+}
+
+func (c *Checker) checkSoundAccess(node *ast.Node, receiver *Type, name string, assignment AssignmentKind) {
+	deleting := isDeleteTarget(node)
+	write := assignment != AssignmentKindNone || deleting
+	if name == "__proto__" && !deleting && someType(receiver, func(t *Type) bool {
+		return c.getPropertyOfType(t, name) == nil && c.getApplicableIndexInfoForName(t, name) != nil
+	}) {
+		c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "that '__proto__' is an own data property")
+	}
+	if builtin := c.getPropertyOfObjectType(c.globalObjectType, name); !write && builtin != nil {
+		view := receiver
+		if ast.IsAccessExpression(node) {
+			expr := node.Expression()
+			for range 16 {
+				if !c.isEmptyObjectType(view) {
+					break
+				}
+				sym := c.soundStable(ast.SkipParentheses(expr))
+				if sym == nil || !ast.IsVariableDeclaration(sym.ValueDeclaration) || sym.ValueDeclaration.Initializer() == nil {
+					break
+				}
+				expr = sym.ValueDeclaration.Initializer()
+				view = c.getTypeOfExpression(expr)
+			}
+		}
+		if someType(c.getReducedApparentType(view), func(t *Type) bool {
+			prop := c.getPropertyOfType(t, name)
+			if prop != builtin {
+				return view != receiver && prop != nil && !c.isTypeRelatedTo(c.getTypeOfSymbol(prop), c.getTypeOfSymbol(builtin), c.soundValueFlowRelation)
+			}
+			literal := soundLiteralNodeOf(t)
+			return c.getApplicableIndexInfoForName(t, name) != nil || c.isEmptyObjectType(t) && literal == nil ||
+				literal != nil && core.Some(literal.Properties(), func(p *ast.Node) bool {
+					return ast.IsPropertyAssignment(p) && ast.IsProtoSetter(p.Name())
+				})
+		}) {
+			c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "that the receiver provides the expected '"+name+"' property")
+		}
+	}
+	if deleting && c.soundProtectedGlobal(c.getPropertyOfType(receiver, name)) {
+		c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "the behavior of a replaced built-in")
+	}
+	if receiver.symbol == c.globalThisSymbol && (name == "eval" || name == "Function") {
+		c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "the behavior of dynamically compiled code")
+	}
+	switch name {
+	case "assign", "set", "deleteProperty", "defineProperty", "defineProperties", "setPrototypeOf":
+		if receiver.symbol != nil && (receiver.symbol.Name == "ObjectConstructor" || receiver.symbol.Name == "Reflect") &&
+			slices.ContainsFunc(receiver.symbol.Declarations, func(d *ast.Node) bool {
+				return c.program.IsSourceFileDefaultLibrary(ast.GetSourceFileOfNode(d).Path())
+			}) {
+			call := node.Parent
+			if (name == "assign" || name == "defineProperty") && ast.IsCallExpression(call) && call.Expression() == node && c.soundFreshObjectWrite(call) {
+				break
+			}
+			c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "that reflective mutation preserves existing aliases")
+		}
+	}
+	if write && c.isGenericObjectType(receiver) && !isThisTypeParameter(receiver) {
+		c.error(node, diagnostics.Sound_mode_Colon_this_write_may_violate_a_narrower_instantiation_of_0, c.TypeToString(receiver))
+	} else if write && name != ast.InternalSymbolNameMissing {
+		if prop := c.getPropertyOfType(receiver, name); prop != nil && prop.Flags&ast.SymbolFlagsMethod != 0 {
+			c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "replacement of a method through a shared receiver")
+		}
+	}
+	if !someType(receiver, isTupleType) {
+		return
+	}
+	switch name {
+	case "copyWithin", "fill", "pop", "push", "reverse", "shift", "sort", "splice", "unshift":
+		c.error(node, diagnostics.Sound_mode_Colon_this_operation_may_invalidate_a_tuple_position)
+	default:
+		if write && (name == ast.InternalSymbolNameMissing || name == "length" || deleting) {
+			c.error(node, diagnostics.Sound_mode_Colon_this_operation_may_invalidate_a_tuple_position)
+		}
+	}
+}
+
 func (c *Checker) checkPropertyAccessExpressionOrQualifiedName(node *ast.Node, left *ast.Node, leftType *Type, right *ast.Node, checkMode CheckMode, writeOnly bool) *Type {
 	parentSymbol := c.getResolvedSymbolOrNil(left)
 	assignmentKind := getAssignmentTargetKind(node)
+	if c.sound && ast.IsPropertyAccessExpression(node) && !ast.IsInJSFile(node) {
+		c.checkSoundAccess(node, leftType, right.Text(), assignmentKind)
+	}
 	widenedType := leftType
 	if assignmentKind != AssignmentKindNone || c.isMethodAccessForCall(node) {
 		widenedType = c.getWidenedType(leftType)
@@ -11621,7 +12322,7 @@ func (c *Checker) checkPropertyAccessExpressionOrQualifiedName(node *ast.Node, l
 			c.error(node, diagnostics.Index_signature_in_type_0_only_permits_reading, c.TypeToString(apparentType))
 		}
 		propType = indexInfo.valueType
-		if c.compilerOptions.NoUncheckedIndexedAccess == core.TSTrue && getAssignmentTargetKind(node) != AssignmentKindDefinite {
+		if c.uncheckedIndexReads() && getAssignmentTargetKind(node) != AssignmentKindDefinite {
 			propType = c.getUnionType([]*Type{propType, c.missingType})
 		}
 		if c.compilerOptions.NoPropertyAccessFromIndexSignature == core.TSTrue && ast.IsPropertyAccessExpression(node) {
@@ -12426,6 +13127,9 @@ func (c *Checker) tryGetThisTypeAtEx(node *ast.Node, includeGlobalThis bool, con
 		if thisType == nil {
 			thisType = c.getContextualThisParameterType(container)
 		}
+		if c.sound && thisType == c.voidType && !c.vfSiteIsInferredTier(node) {
+			thisType = c.unknownType
+		}
 		if thisType != nil {
 			return c.getFlowTypeOfReference(node, thisType)
 		}
@@ -12592,8 +13296,13 @@ func (c *Checker) checkAssertionDeferred(node *ast.Node) {
 		// `never` is comparable to everything as a source (relater.go's comparable relation),
 		// so `x as never` always type-checks today for any x: a four-character universal cast,
 		// shorter than `as unknown as T`. Sound mode bans it outright (study 02 §1.2, §4.4).
-		if c.sound && !ast.IsInJSFile(errNode) && targetType.flags&TypeFlagsNever != 0 {
-			c.error(errNode, diagnostics.Sound_mode_Colon_never_is_not_a_valid_type_assertion_target)
+		if c.sound && !ast.IsInJSFile(errNode) {
+			source := c.assertionLinks.Get(node).exprType
+			if targetType.flags&TypeFlagsNever != 0 {
+				c.error(errNode, diagnostics.Sound_mode_Colon_never_is_not_a_valid_type_assertion_target)
+			} else if !c.isTypeRelatedTo(source, targetType, c.soundValueFlowRelation) {
+				c.error(errNode, diagnostics.Sound_mode_Colon_cannot_prove_the_assertion_from_0_to_1_Check_the_value_first, c.TypeToString(source), c.TypeToString(targetType))
+			}
 			return
 		}
 		widenedType := c.getWidenedType(exprType)
@@ -12882,6 +13591,9 @@ func (c *Checker) checkObjectLiteralDestructuringPropertyAssignment(node *ast.No
 		exprType := c.getLiteralTypeFromPropertyName(name)
 		if isTypeUsableAsPropertyName(exprType) {
 			text := getPropertyNameFromType(exprType)
+			if c.sound && !ast.IsInJSFile(property) {
+				c.checkSoundAccess(property, objectLiteralType, text, AssignmentKindNone)
+			}
 			prop := c.getPropertyOfType(objectLiteralType, text)
 			if prop != nil {
 				c.markPropertyAsReferenced(prop, property, rightIsThis)
@@ -12926,7 +13638,7 @@ func (c *Checker) checkArrayLiteralAssignment(node *ast.Node, sourceType *Type, 
 	// present (aka the tuple element property). This call also checks that the parentType is in
 	// fact an iterable or array (depending on target language).
 	possiblyOutOfBoundsType := core.OrElse(c.checkIteratedTypeOrElementType(IterationUseDestructuring|IterationUsePossiblyOutOfBounds, sourceType, c.undefinedType, node), c.errorType)
-	inBoundsType := core.IfElse(c.compilerOptions.NoUncheckedIndexedAccess == core.TSTrue, nil, possiblyOutOfBoundsType)
+	inBoundsType := core.IfElse(c.uncheckedIndexReads(), nil, possiblyOutOfBoundsType)
 	for i := range elements {
 		t := possiblyOutOfBoundsType
 		if elements[i].Kind == ast.KindSpreadElement {
@@ -12990,7 +13702,10 @@ func (c *Checker) checkReferenceAssignment(target *ast.Node, sourceType *Type, c
 		diagnostics.The_target_of_an_object_rest_assignment_may_not_be_an_optional_property_access,
 		diagnostics.The_left_hand_side_of_an_assignment_expression_may_not_be_an_optional_property_access)
 	if c.checkReferenceExpression(target, message, optionalMessage) {
-		c.checkTypeAssignableToElabVFRel(sourceType, targetType, target, target, nil, c.vfRelationForWriteTarget(target))
+		if c.sound && !ast.IsInJSFile(target) {
+			c.checkSoundPrototypeWrite(target, sourceType)
+		}
+		c.checkTypeAssignableToElabVF(sourceType, targetType, target, target, nil)
 	}
 	return sourceType
 }
@@ -13049,6 +13764,38 @@ func (c *Checker) formatSoundIntersectWriteTypes(types []*Type) string {
 	return strings.Join(parts, ", ")
 }
 
+func (c *Checker) checkSoundPrototypeWrite(target *ast.Node, value *Type) {
+	access := ast.SkipOuterExpressions(target, ast.OEKParentheses|ast.OEKNonNullAssertions)
+	if !ast.IsElementAccessExpression(access) || !someType(value, func(t *Type) bool {
+		return t.flags&(TypeFlagsPrimitive|TypeFlagsVoid|TypeFlagsNever) == 0
+	}) {
+		return
+	}
+	key := access.AsElementAccessExpression().ArgumentExpression
+	index := c.getTypeOfExpression(key)
+	if isTypeUsableAsPropertyName(index) || !someType(c.getBaseConstraintOrType(index), func(t *Type) bool {
+		return c.soundIndexKeysOverlap(c.getStringLiteralType("__proto__"), t)
+	}) || !someType(c.getTypeOfExpression(access.Expression()), func(t *Type) bool {
+		return c.getApplicableIndexInfoForName(t, "__proto__") != nil
+	}) {
+		return
+	}
+	if sym := c.soundStable(key); sym != nil && ast.IsVariableDeclaration(sym.ValueDeclaration) {
+		loop := sym.ValueDeclaration.Parent.Parent
+		if ast.IsForInStatement(loop) && c.isMatchingReference(access.Expression(), loop.Expression()) {
+			if obj := c.soundStable(loop.Expression()); obj != nil && ast.IsVariableDeclaration(obj.ValueDeclaration) {
+				init := obj.ValueDeclaration.Initializer()
+				if init != nil && c.soundClosedLiteral(init) && !core.Some(c.soundLiteralOrigin(init).Properties(), func(p *ast.Node) bool {
+					return ast.GetPropertyNameForPropertyNameNode(p.Name()) == "__proto__"
+				}) {
+					return
+				}
+			}
+		}
+	}
+	c.error(access, diagnostics.Sound_mode_Colon_cannot_prove_0, "that a computed write cannot change the prototype")
+}
+
 func (c *Checker) checkAssignmentOperator(left *ast.Node, operator ast.Kind, right *ast.Node, leftType *Type, rightType *Type) {
 	if ast.IsAssignmentOperator(operator) {
 		// We ignore assignments of undefined to CommonJS exports when there are multiple assignment declarations
@@ -13062,6 +13809,12 @@ func (c *Checker) checkAssignmentOperator(left *ast.Node, operator ast.Kind, rig
 			leftType = c.checkPropertyAccessExpression(left, CheckModeNormal, true /*writeOnly*/)
 		}
 		if c.checkReferenceExpression(left, diagnostics.The_left_hand_side_of_an_assignment_expression_must_be_a_variable_or_a_property_access, diagnostics.The_left_hand_side_of_an_assignment_expression_may_not_be_an_optional_property_access) {
+			if c.sound && !ast.IsInJSFile(left) && !c.isErrorType(leftType) {
+				c.checkSoundPrototypeWrite(left, rightType)
+				if access := ast.SkipOuterExpressions(left, ast.OEKParentheses|ast.OEKNonNullAssertions); operator != ast.KindEqualsToken && ast.IsElementAccessExpression(access) {
+					leftType = c.soundIndexWriteType(access, c.getTypeOfExpression(access.Expression()), c.getTypeOfExpression(access.AsElementAccessExpression().ArgumentExpression), leftType)
+				}
+			}
 			if c.sound && ast.IsPropertyAccessExpression(left) {
 				if prop := c.symbolNodeLinks.Get(left).resolvedSymbol; prop != nil {
 					if links := c.valueSymbolLinks.Get(prop); links.soundIntersectWrite && !ast.IsInJSFile(left) && !c.isTypeAssignableTo(rightType, leftType) {
@@ -13082,7 +13835,7 @@ func (c *Checker) checkAssignmentOperator(left *ast.Node, operator ast.Kind, rig
 				}
 			}
 			// to avoid cascading errors check assignability only if 'isReference' check succeeded and no errors were reported
-			c.checkTypeAssignableToElabVFRel(rightType, leftType, left, right, headMessage, c.vfRelationForWriteTarget(left))
+			c.checkTypeAssignableToElabVF(rightType, leftType, left, right, headMessage)
 		}
 	}
 }
@@ -13445,6 +14198,10 @@ func (c *Checker) checkReferenceExpression(expr *ast.Node, invalidReferenceMessa
 		c.error(expr, invalidOptionalChainMessage)
 		return false
 	}
+	if c.sound && !ast.IsInJSFile(node) && c.soundProtectedGlobal(c.getResolvedSymbolOrNil(node)) {
+		c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "the behavior of a replaced built-in")
+		return false
+	}
 	return true
 }
 
@@ -13623,6 +14380,24 @@ func (c *Checker) checkObjectLiteral(node *ast.Node, checkMode CheckMode) *Type 
 			c.checkNodeDeferred(memberDecl)
 		}
 		if computedNameType != nil && computedNameType.flags&TypeFlagsStringOrNumberLiteralOrUnique == 0 {
+			if c.sound && !inDestructuringPattern && !ast.IsInJSFile(memberDecl) {
+				check := func(prev *ast.Symbol) {
+					if someType(c.getBaseConstraintOrType(computedNameType), func(key *Type) bool { return c.soundIndexIncludesProperty(key, prev) }) {
+						want := c.getNonMissingTypeOfSymbol(prev)
+						if someType(want, c.isFunctionType) {
+							c.checkTypeAssignableToVF(c.getTypeOfSymbol(member), want, memberDecl.Name(), nil)
+						}
+					}
+				}
+				for _, prev := range propertiesArray {
+					check(prev)
+				}
+				for _, prev := range c.getPropertiesOfType(spread) {
+					if propertiesTable[prev.Name] == nil {
+						check(prev)
+					}
+				}
+			}
 			if c.isTypeAssignableTo(computedNameType, c.stringNumberSymbolType) {
 				if c.isTypeAssignableTo(computedNameType, c.numberType) {
 					hasComputedNumberProperty = true
@@ -13709,6 +14484,17 @@ func (c *Checker) checkSoundSpreadConflicts(spreadSoFar *Type, next *Type, node 
 	if spreadSoFar == nil || spreadSoFar == c.emptyObjectType || c.isErrorType(spreadSoFar) || c.isErrorType(next) {
 		return
 	}
+	if !c.isGenericObjectType(next) && !c.soundClosedLiteral(node.Expression()) && !c.soundDisjointBranches(node.Expression(), spreadSoFar) && len(c.soundParameterFields(node.Expression())) == 0 {
+		previous := c.getPropertiesOfType(spreadSoFar)
+		for _, prev := range previous {
+			if c.isSpreadableProperty(prev) && c.getPropertyOfType(next, prev.Name) == nil {
+				if core.Some(previous, IsKnownSymbol) || c.soundMethodSpread(ast.SkipParentheses(node.Expression())) == nil {
+					c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "a spread cannot overwrite '"+c.symbolToString(prev)+"' with a hidden property")
+				}
+				break
+			}
+		}
+	}
 	for _, nextProp := range c.getPropertiesOfType(next) {
 		if nextProp.Flags&ast.SymbolFlagsOptional != 0 || !c.isSpreadableProperty(nextProp) {
 			continue
@@ -13720,9 +14506,56 @@ func (c *Checker) checkSoundSpreadConflicts(spreadSoFar *Type, next *Type, node 
 		prevType := c.getTypeOfSymbol(prevProp)
 		nextType := c.getTypeOfSymbol(nextProp)
 		if !c.isTypeAssignableTo(nextType, prevType) && !c.isTypeAssignableTo(prevType, nextType) {
-			c.error(node, diagnostics.Sound_mode_Colon_property_0_has_conflicting_types_1_and_2_in_this_object_spread, nextProp.Name, c.TypeToString(prevType), c.TypeToString(nextType))
+			c.error(node, diagnostics.Sound_mode_Colon_property_0_has_conflicting_types_1_and_2_in_this_object_spread, c.symbolToString(nextProp), c.TypeToString(prevType), c.TypeToString(nextType))
 		}
 	}
+}
+
+func (c *Checker) soundLiteralOrigin(node *ast.Node) *ast.Node {
+	node = ast.SkipParentheses(node)
+	if sym := c.soundStable(node); sym != nil && ast.IsVariableDeclaration(sym.ValueDeclaration) &&
+		sym.ValueDeclaration.Type() == nil && sym.ValueDeclaration.Initializer() != nil {
+		return ast.SkipParentheses(sym.ValueDeclaration.Initializer())
+	}
+	return node
+}
+
+func (c *Checker) soundClosedLiteral(node *ast.Node) bool {
+	node = c.soundLiteralOrigin(node)
+	return ast.IsObjectLiteralExpression(node) && !core.Some(node.AsObjectLiteralExpression().Properties.Nodes, func(p *ast.Node) bool {
+		return ast.IsSpreadAssignment(p) || p.Name() == nil || ast.IsComputedPropertyName(p.Name())
+	})
+}
+
+func (c *Checker) soundDisjointBranches(expr *ast.Node, previous *Type) bool {
+	disjoint := func(branch *ast.Node) bool {
+		branch = ast.SkipParentheses(branch)
+		if c.isNullOrUndefined(branch) {
+			return true
+		}
+		if !ast.IsObjectLiteralExpression(branch) {
+			return false
+		}
+		for _, p := range branch.Properties() {
+			if p.Name() == nil || !ast.IsIdentifier(p.Name()) || ast.IsAccessor(p) || p.Name().Text() == "__proto__" {
+				return false
+			}
+			key := p.Name().Text()
+			if someType(previous, func(t *Type) bool {
+				return c.getPropertyOfType(t, key) != nil || c.getApplicableIndexInfoForName(t, key) != nil
+			}) {
+				return false
+			}
+		}
+		return true
+	}
+	expr = ast.SkipParentheses(expr)
+	if ast.IsConditionalExpression(expr) {
+		cond := expr.AsConditionalExpression()
+		return disjoint(cond.WhenTrue) && disjoint(cond.WhenFalse)
+	}
+	return ast.IsBinaryExpression(expr) && expr.AsBinaryExpression().OperatorToken.Kind == ast.KindAmpersandAmpersandToken &&
+		c.getTypeOfExpression(expr.AsBinaryExpression().Left).flags&TypeFlagsBooleanLike != 0 && disjoint(expr.AsBinaryExpression().Right)
 }
 
 /**
@@ -13822,6 +14655,8 @@ func (c *Checker) getSpreadType(left *Type, right *Type, symbol *ast.Symbol, obj
 				rightTypeWithoutUndefined := c.removeMissingOrUndefinedType(rightType)
 				if leftTypeWithoutUndefined == rightTypeWithoutUndefined {
 					links.resolvedType = leftType
+				} else if c.sound && left.symbol == symbol && c.soundLiteralCallbackFits(left, leftProp, leftType, rightTypeWithoutUndefined, true) {
+					links.resolvedType = rightTypeWithoutUndefined
 				} else {
 					links.resolvedType = c.getUnionTypeEx([]*Type{leftType, rightTypeWithoutUndefined}, UnionReductionSubtype, nil, nil)
 				}
@@ -14063,7 +14898,7 @@ func (c *Checker) checkPropertyAssignment(node *ast.Node, checkMode CheckMode) *
 	initializerType := c.checkExpressionForMutableLocation(node.Initializer(), checkMode)
 	if node.Type() != nil {
 		t := c.getTypeFromTypeNode(node.Type())
-		c.checkTypeAssignableToElabVF(initializerType, t, node, node.Initializer(), nil /*headMessage*/, node)
+		c.checkTypeAssignableToElabVF(initializerType, t, node, node.Initializer(), nil)
 		return t
 	}
 	return initializerType
@@ -14080,7 +14915,7 @@ func (c *Checker) checkShorthandPropertyAssignment(node *ast.Node, inDestructuri
 	expressionType := c.checkExpressionForMutableLocation(expr, checkMode)
 	if node.Type() != nil {
 		t := c.getTypeFromTypeNode(node.Type())
-		c.checkTypeAssignableToElabVF(expressionType, t, node, expr, nil /*headMessage*/, node)
+		c.checkTypeAssignableToElabVF(expressionType, t, node, expr, nil)
 		return t
 	}
 	return expressionType
@@ -14229,27 +15064,8 @@ func (c *Checker) isReadonlyAssignmentDeclaration(node *ast.Node) bool {
 	return c.getTypeOfPropertyOfType(propertyDescriptorType, "set") == nil
 }
 
-// soundGateApplies reports whether a sound-mode gate should tighten checking against decl.
-// A gate stays inert unless c.sound is on and decl's source file is not a declaration
-// (.d.ts) file: the bundled lib and every ambient/third-party declaration file are a trust
-// boundary, so consuming them keeps today's rules on both sides (sound-plan-v2.md §A
-// decision 1). Every gate consults this with the declaration of the relation's target side
-// (the type being assigned to, the interface being extended, the parameter being called).
 func (c *Checker) soundGateApplies(decl *ast.Node) bool {
 	return c.sound && decl != nil && !ast.GetSourceFileOfNode(decl).IsDeclarationFile
-}
-
-// soundGateAppliesToSymbol is soundGateApplies for a target symbol rather than a specific
-// declaration node, using the symbol's own value declaration (or its first declaration).
-func (c *Checker) soundGateAppliesToSymbol(target *ast.Symbol) bool {
-	if target == nil {
-		return false
-	}
-	decl := target.ValueDeclaration
-	if decl == nil && len(target.Declarations) != 0 {
-		decl = target.Declarations[0]
-	}
-	return c.soundGateApplies(decl)
 }
 
 func (c *Checker) isReadonlySymbol(symbol *ast.Symbol) bool {
@@ -15298,6 +16114,9 @@ func (c *Checker) errorNoModuleMemberSymbol(moduleSymbol *ast.Symbol, targetSymb
 	if c.compilerOptions.NoCheck.IsTrue() {
 		return
 	}
+	if c.sound && ast.IsImportSpecifier(name.Parent) {
+		c.nodeLinks.Get(name.Parent).flags |= NodeCheckFlagsReportedImportError
+	}
 	moduleName := c.getFullyQualifiedName(moduleSymbol, node)
 	declarationName := scanner.DeclarationNameToString(name)
 	var suggestion *ast.Symbol
@@ -15817,6 +16636,9 @@ func (c *Checker) resolveExternalModule(
 	}
 
 	if moduleNotFoundError != nil {
+		if c.sound && errorNode.Parent != nil && ast.IsImportDeclaration(errorNode.Parent) && errorNode.Parent.ModuleSpecifier() == errorNode {
+			c.nodeLinks.Get(errorNode.Parent).flags |= NodeCheckFlagsReportedImportError
+		}
 		// See if this was possibly a projectReference redirect
 		if resolvedModule.IsResolved() {
 			redirect := c.program.GetProjectReferenceFromSource(tspath.ToPath(resolvedModule.ResolvedFileName, c.program.GetCurrentDirectory(), c.program.UseCaseSensitiveFileNames()))
@@ -17192,6 +18014,9 @@ func (c *Checker) getTypeForVariableLikeDeclaration(declaration *ast.Node, inclu
 		}
 	}
 	if declaredType != nil {
+		if c.sound && ast.IsParameterDeclaration(declaration) && c.soundCallableRest(declaration, declaredType) {
+			return c.neverType
+		}
 		return c.addOptionalityScoped(declaredType, isProperty, isOptional, declaration)
 	}
 	if c.noImplicitAny && ast.IsVariableDeclaration(declaration) && !ast.IsBindingPattern(declaration.Name()) &&
@@ -18255,6 +19080,9 @@ func (c *Checker) getBindingElementTypeFromParentType(declaration *ast.Node, par
 			// Use explicitly specified property name ({ p: xxx } form), or otherwise the implied name ({ p } form)
 			name := declaration.PropertyNameOrName()
 			indexType := c.getLiteralTypeFromPropertyName(name)
+			if c.sound && !ast.IsInJSFile(declaration) && isTypeUsableAsPropertyName(indexType) {
+				c.checkSoundAccess(name, parentType, getPropertyNameFromType(indexType), AssignmentKindNone)
+			}
 			declaredType := c.getIndexedAccessTypeEx(parentType, indexType, accessFlags, name, nil)
 			t = c.getFlowTypeOfDestructuring(declaration, declaredType)
 		}
@@ -19011,12 +19839,14 @@ func (c *Checker) getSiblingsOfContext(context *WideningContext) []*Type {
 }
 
 func (c *Checker) getUndefinedProperty(prop *ast.Symbol) *ast.Symbol {
-	if cached := c.undefinedProperties[prop.Name]; cached != nil {
+	if cached := c.undefinedProperties[prop.Name]; !c.sound && cached != nil {
 		return cached
 	}
 	result := c.createSymbolWithType(prop, c.undefinedOrMissingType)
 	result.Flags |= ast.SymbolFlagsOptional
-	c.undefinedProperties[prop.Name] = result
+	if !c.sound {
+		c.undefinedProperties[prop.Name] = result
+	}
 	return result
 }
 
@@ -19174,10 +20004,18 @@ func (c *Checker) addOptionalityEx(t *Type, isProperty bool, isOptional bool) *T
 
 // addOptionalityScoped is addOptionalityEx for a property whose declaration is known.
 func (c *Checker) addOptionalityScoped(t *Type, isProperty bool, isOptional bool, declaration *ast.Node) *Type {
-	if isProperty && c.soundScopedExactOptional && !c.soundGateApplies(declaration) {
+	if isProperty && c.soundScopedExactOptional && !soundSourceOrContract(declaration) {
 		isProperty = false
 	}
 	return c.addOptionalityEx(t, isProperty, isOptional)
+}
+
+func soundSourceOrContract(decl *ast.Node) bool {
+	if decl == nil {
+		return false
+	}
+	file := ast.GetSourceFileOfNode(decl)
+	return !file.IsDeclarationFile || strings.HasPrefix(file.Text(), core.SoundContractHeader)
 }
 
 // A synthetic property has no declaration of its own worth reading: a mapped type's member is
@@ -19206,7 +20044,7 @@ func (c *Checker) eoptOriginIsTrustBoundary(decls []*ast.Node) bool {
 	if len(decls) == 0 {
 		return false
 	}
-	return !slices.ContainsFunc(decls, c.soundGateApplies)
+	return !slices.ContainsFunc(decls, soundSourceOrContract)
 }
 
 // eoptDemote rewrites `T | missing` to `T | undefined`, which is what an optional property
@@ -19767,6 +20605,10 @@ func (c *Checker) resolveObjectTypeMembers(t *Type, source *Type, typeParameters
 		constructSignatures = c.instantiateSignatures(resolved.declaredConstructSignatures, mapper)
 		indexInfos = c.instantiateIndexInfos(resolved.declaredIndexInfos, mapper)
 	}
+	promise := c.sound && source.symbol != nil && source.symbol.Name == "Promise" && source == c.getGlobalPromiseType()
+	if promise {
+		callSignatures, constructSignatures = nil, nil
+	}
 	baseTypes := c.getBaseTypes(source)
 	if len(baseTypes) != 0 {
 		if !instantiated {
@@ -19781,8 +20623,10 @@ func (c *Checker) resolveObjectTypeMembers(t *Type, source *Type, typeParameters
 				instantiatedBaseType = c.getTypeWithThisArgument(c.instantiateType(baseType, mapper), thisArgument, false /*needsApparentType*/)
 			}
 			members = c.addInheritedMembers(members, c.getPropertiesOfType(instantiatedBaseType))
-			callSignatures = core.Concatenate(callSignatures, c.getSignaturesOfType(instantiatedBaseType, SignatureKindCall))
-			constructSignatures = core.Concatenate(constructSignatures, c.getSignaturesOfType(instantiatedBaseType, SignatureKindConstruct))
+			if !promise {
+				callSignatures = core.Concatenate(callSignatures, c.getSignaturesOfType(instantiatedBaseType, SignatureKindCall))
+				constructSignatures = core.Concatenate(constructSignatures, c.getSignaturesOfType(instantiatedBaseType, SignatureKindConstruct))
+			}
 			var inheritedIndexInfos []*IndexInfo
 			if instantiatedBaseType != c.anyType {
 				inheritedIndexInfos = c.getIndexInfosOfType(instantiatedBaseType)
@@ -20669,6 +21513,7 @@ func (c *Checker) getReturnTypeOfSignature(sig *Signature) *Type {
 	} else if sig.flags&SignatureFlagsIsOuterCallChain != 0 {
 		t = c.getOptionalType(t, false /*isProperty*/)
 	}
+	rechecks := c.typeResolutions[len(c.typeResolutions)-1].soundRechecks
 	if !c.popTypeResolution() {
 		if sig.declaration != nil {
 			typeNode := sig.declaration.Type()
@@ -20687,6 +21532,9 @@ func (c *Checker) getReturnTypeOfSignature(sig *Signature) *Type {
 	}
 	if sig.resolvedReturnType == nil {
 		sig.resolvedReturnType = t
+	}
+	for _, check := range rechecks {
+		check()
 	}
 	return sig.resolvedReturnType
 }
@@ -20979,6 +21827,9 @@ func (c *Checker) checkAndAggregateYieldOperandTypes(fn *ast.Node, checkMode Che
 			nextType = iterationTypes.nextType
 		} else {
 			nextType = c.getContextualType(yieldExpr, ContextFlagsNone)
+		}
+		if c.sound && nextType == c.anyType && !c.vfSiteIsInferredTier(fn) {
+			nextType = c.unknownType
 		}
 		if nextType != nil {
 			nextTypes = core.AppendIfUnique(nextTypes, nextType)
@@ -22391,11 +23242,6 @@ func (c *Checker) createUnionOrIntersectionProperty(containingType *Type, name s
 	var writeTypes []*Type
 	var firstValueDeclaration *ast.Node
 	var hasNonUniformValueDeclaration bool
-	// Sound mode (#33911): a write through a union-typed reference must satisfy every member,
-	// not just the one the union's read type happens to widen to. Scoped to a union whose
-	// every member property is declared in sound-compiled source (soundGateAppliesToSymbol);
-	// a member declared in a .d.ts keeps today's rule (§A trust boundary).
-	soundUnionWrite := c.sound && isUnion
 	for prop := range propSet.Values() {
 		if firstValueDeclaration == nil {
 			firstValueDeclaration = prop.ValueDeclaration
@@ -22409,9 +23255,6 @@ func (c *Checker) createUnionOrIntersectionProperty(containingType *Type, name s
 		if firstType == nil {
 			firstType = t
 			nameType = c.valueSymbolLinks.Get(prop).nameType
-		}
-		if soundUnionWrite && !c.soundGateAppliesToSymbol(prop) {
-			soundUnionWrite = false
 		}
 		writeType := c.getWriteTypeOfSymbol(prop)
 		if writeTypes != nil || writeType != t {
@@ -22431,20 +23274,15 @@ func (c *Checker) createUnionOrIntersectionProperty(containingType *Type, name s
 		}
 		propTypes = append(propTypes, t)
 	}
-	if writeTypes == nil && soundUnionWrite {
-		// Force every member's read type into the write set so the write type is computed as
-		// their intersection below, even when no member is a set-accessor with its own
-		// distinct write type (the ordinary reason writeTypes is non-nil).
-		writeTypes = slices.Clone(propTypes)
-	}
-	var soundMemberTypes []*Type
-	if soundUnionWrite {
-		// Snapshot the per-member property types themselves (not their intersection, which
-		// collapses to `never` for a genuine conflict and reports nothing useful) so the 100070
-		// diagnostic can name them individually.
-		soundMemberTypes = slices.Clone(propTypes)
-	}
 	propTypes = append(propTypes, indexTypes...)
+	soundUnionWrite := c.sound && isUnion
+	if soundUnionWrite {
+		if writeTypes == nil {
+			writeTypes = propTypes
+		} else {
+			writeTypes = append(writeTypes, indexTypes...)
+		}
+	}
 	result := c.newSymbolEx(propFlags|optionalFlag, name, checkFlags|syntheticFlag)
 	result.Declarations = declarations
 	if !hasNonUniformValueDeclaration && firstValueDeclaration != nil {
@@ -22456,7 +23294,9 @@ func (c *Checker) createUnionOrIntersectionProperty(containingType *Type, name s
 	links.containingType = containingType
 	links.nameType = nameType
 	links.soundIntersectWrite = soundUnionWrite
-	links.soundIntersectWriteTypes = soundMemberTypes
+	if soundUnionWrite {
+		links.soundIntersectWriteTypes = writeTypes
+	}
 	if len(propTypes) > 2 {
 		// When `propTypes` has the potential to explode in size when normalized, defer normalization until absolutely needed
 		result.CheckFlags |= ast.CheckFlagsDeferredType
@@ -23258,6 +24098,9 @@ func (c *Checker) isTypeParameterPossiblyReferenced(tp *Type, node *ast.Node) bo
 			}
 			return true
 		case ast.KindMethodDeclaration, ast.KindMethodSignature:
+			if c.sound && ast.GetThisParameter(node) == nil && soundSourceOrContract(node) {
+				return true
+			}
 			returnType := node.Type()
 			return returnType == nil && node.Body() != nil ||
 				core.Some(node.TypeParameters(), containsReference) ||
@@ -23641,6 +24484,9 @@ func (c *Checker) getTypeFromTypeNode(node *ast.Node) *Type {
 func (c *Checker) getTypeFromTypeNodeWorker(node *ast.Node) *Type {
 	switch node.Kind {
 	case ast.KindAnyKeyword, ast.KindJSDocAllType:
+		if c.soundGateApplies(node) && !ast.IsInJSFile(node) && !(ast.IsVariableDeclaration(node.Parent) && ast.IsCatchClause(node.Parent.Parent)) {
+			return c.unknownType
+		}
 		return c.anyType
 	case ast.KindJSDocNonNullableType:
 		return c.getTypeFromTypeNode(node.Type())
@@ -24433,7 +25279,7 @@ func (c *Checker) getTupleElementType(t *Type, index int) *Type {
 		return propType
 	}
 	if everyType(t, isTupleType) {
-		return c.getTupleElementTypeOutOfStartCount(t, jsnum.Number(index), core.IfElse(c.compilerOptions.NoUncheckedIndexedAccess == core.TSTrue, c.undefinedType, nil))
+		return c.getTupleElementTypeOutOfStartCount(t, jsnum.Number(index), core.IfElse(c.uncheckedIndexReads(), c.undefinedType, nil))
 	}
 	return nil
 }
@@ -25175,6 +26021,21 @@ func (c *Checker) getTypeFromConditionalTypeNode(node *ast.Node) *Type {
 func (c *Checker) isConditionalTypeAssignableTo(root *ConditionalRoot, source, target *Type) bool {
 	if !c.sound || len(root.inferTypeParameters) == 0 || source.objectFlags&target.objectFlags&ObjectFlagsReference == 0 || source.Target() != target.Target() {
 		return c.isTypeAssignableTo(source, target)
+	}
+	pattern := ast.SkipTypeParentheses(root.node.ExtendsType)
+	if ast.IsTypeReferenceNode(pattern) && c.getMergedSymbol(c.getSymbolFromTypeReference(pattern)) == target.Target().symbol {
+		offset := len(target.Target().AsInterfaceType().OuterTypeParameters())
+		nodes := pattern.TypeArguments()
+		args := c.getTypeArguments(target)
+		matched := core.SameMapIndex(args, func(arg *Type, i int) *Type {
+			if arg == c.unknownType && i >= offset && i-offset < len(nodes) && ast.SkipTypeParentheses(nodes[i-offset]).Kind == ast.KindAnyKeyword {
+				return c.getTypeArguments(source)[i]
+			}
+			return arg
+		})
+		if !core.Same(args, matched) {
+			target = c.createTypeReference(target.Target(), matched)
+		}
 	}
 	prior := root.activeComparisons
 	root.activeComparisons = append(prior, source)
@@ -26061,6 +26922,13 @@ func (c *Checker) newTypeParameter(symbol *ast.Symbol) *Type {
 	t := c.newType(TypeFlagsTypeParameter, ObjectFlagsNone, &TypeParameter{})
 	t.symbol = symbol
 	return t
+}
+
+func (c *Checker) newVarianceMarkers() (*Type, *Type) {
+	super := c.newTypeParameter(nil)
+	sub := c.newTypeParameter(nil)
+	sub.AsTypeParameter().constraint = super
+	return super, sub
 }
 
 // This function is used to propagate certain flags when creating new object type references and union types.
@@ -27836,7 +28704,7 @@ func (c *Checker) getIndexedAccessTypeOrUndefined(objectType *Type, indexType *T
 	}
 	// In noUncheckedIndexedAccess mode, indexed access operations that occur in an expression in a read position and resolve to
 	// an index signature have 'undefined' included in their type.
-	if c.compilerOptions.NoUncheckedIndexedAccess == core.TSTrue && accessFlags&AccessFlagsExpressionPosition != 0 {
+	if c.uncheckedIndexReads() && accessFlags&AccessFlagsExpressionPosition != 0 {
 		accessFlags |= AccessFlagsIncludeUndefined
 	}
 	// If the index type is generic, or if the object type is generic and doesn't originate in an expression and

@@ -2,17 +2,180 @@ package tsctests
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/microsoft/TypeScript/tsc/internal/core"
 	"github.com/microsoft/TypeScript/tsc/internal/execute"
+	"github.com/microsoft/TypeScript/tsc/internal/execute/incremental"
 	"github.com/microsoft/TypeScript/tsc/internal/execute/tsc"
 	"github.com/microsoft/TypeScript/tsc/internal/fswatch"
+	"github.com/microsoft/TypeScript/tsc/internal/json"
 	"gotest.tools/v3/assert"
 )
+
+func TestSoundBuildInfoVersion(t *testing.T) {
+	t.Parallel()
+	const root = "/home/src/workspaces/project/"
+	const cache = root + "tsconfig.tsbuildinfo"
+	for _, mode := range []string{"--incremental", "--build"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			args := []string{mode, "--pretty", "false"}
+			sys := newTestSys(&tscInput{files: FileMap{
+				root + "tsconfig.json": `{"compilerOptions":{"target":"es2022","sound":true,"incremental":true,"noEmit":true},"files":["a.ts"]}`,
+				root + "a.ts":          `declare function show(label: string): void; show(42);`,
+			}}, false)
+			check := func() {
+				t.Helper()
+				sys.clearOutput()
+				execute.CommandLine(t.Context(), sys, args, sys)
+				assert.Assert(t, strings.Contains(sys.getOutput(false), "TS2345"), sys.getOutput(false))
+			}
+			check()
+			var stale incremental.BuildInfo
+			assert.NilError(t, json.Unmarshal([]byte(sys.readFileNoError(cache)), &stale))
+			stale.Version = core.Version()
+			stale.Errors = false
+			stale.SemanticErrors = false
+			stale.SemanticDiagnosticsPerFile = nil
+			data, err := json.Marshal(&stale)
+			assert.NilError(t, err)
+			sys.writeFileNoError(cache, string(data))
+			check()
+			sys.fs.writtenFiles.Delete(cache)
+			check()
+			assert.Assert(t, !sys.fs.writtenFiles.Has(cache))
+		})
+	}
+}
+
+func TestSoundBuildInputTimestamp(t *testing.T) {
+	t.Parallel()
+	const root = "/home/src/workspaces/project/"
+	const dependency = root + "events.ts"
+	const cache = root + "tsconfig.tsbuildinfo"
+	const present = `export const event = "first";`
+	const missing = `export const event = undefined;`
+	for _, files := range []string{`["main.ts"]`, `["main.ts","events.ts"]`} {
+		t.Run(files, func(t *testing.T) {
+			t.Parallel()
+			sys := newTestSys(&tscInput{files: FileMap{
+				root + "tsconfig.json": `{"compilerOptions":{"target":"es2022","sound":true,"incremental":true,"noEmit":true},"files":` + files + `}`,
+				root + "main.ts":       `import { event } from "./events.js"; const key: string = event;`,
+				dependency:             present,
+			}}, false)
+			build := func() string {
+				sys.clearOutput()
+				execute.CommandLine(t.Context(), sys, []string{"--build", "--pretty", "false"}, sys)
+				return sys.getOutput(false)
+			}
+			assert.Equal(t, build(), "")
+			for _, source := range []string{missing, present} {
+				sys.writeFileNoError(dependency, source)
+				assert.NilError(t, sys.FS().Chtimes(dependency, time.Time{}, sys.mapFs().GetModTime(cache)))
+				out := build()
+				if source == missing {
+					assert.Assert(t, strings.Contains(out, "TS2322"), out)
+				} else {
+					assert.Equal(t, out, "")
+				}
+			}
+			sys.fs.writtenFiles.Delete(cache)
+			assert.Equal(t, build(), "")
+			assert.Assert(t, !sys.fs.writtenFiles.Has(cache))
+		})
+	}
+}
+
+func TestSoundPrototypeDependency(t *testing.T) {
+	t.Parallel()
+	const root = "/home/src/workspaces/project/"
+	const path = root + "lib.ts"
+	const source = `interface Base { toJSON(): unknown }
+const methods = { name: 42, toJSON() { return {}; } };
+export const base: Base = `
+	const safe = source + `{ toJSON() { return {}; } };`
+	const hidden = source + `{ ...methods };`
+	for _, mode := range []string{"--incremental", "--build", "--watch"} {
+		t.Run(mode, func(t *testing.T) {
+			t.Parallel()
+			args := []string{mode, "--pretty", "false"}
+			sys := newTestSys(&tscInput{
+				files: FileMap{
+					root + "tsconfig.json": `{"compilerOptions":{"target":"es2022","sound":true,"incremental":true,"noEmit":true},"files":["a.ts"]}`,
+					root + "a.ts": `import * as lib from "./index.js";
+const proto = { name: "x", ...lib.base }; const name: string = proto.name;`,
+					root + "index.ts": `export { base } from "./lib.js";`,
+					path:              hidden,
+				},
+				commandLineArgs: args,
+			}, false)
+			w := execute.CommandLine(t.Context(), sys, args, sys).Watcher
+			assert.Equal(t, w != nil, mode == "--watch")
+			check := func(code string) {
+				t.Helper()
+				out := sys.getOutput(false)
+				if code == hidden {
+					assert.Assert(t, strings.Contains(out, "a.ts(2,28): error TS100093"), out)
+				} else if w != nil {
+					assert.Assert(t, strings.Contains(out, "Found 0 errors"), out)
+				} else {
+					assert.Equal(t, out, "")
+				}
+			}
+			check(hidden)
+			for _, code := range []string{safe, hidden, safe} {
+				sys.clearOutput()
+				sys.writeFileNoError(path, code)
+				if w != nil {
+					sys.mockWatchBackend.SendEvents([]fswatch.Event{{Path: path, Kind: fswatch.EventUpdate}})
+					w.DoCycle()
+				} else {
+					execute.CommandLine(t.Context(), sys, args, sys)
+				}
+				check(code)
+			}
+		})
+	}
+}
+
+func TestSoundWatchRuntime(t *testing.T) {
+	t.Parallel()
+	const root = "/home/src/workspaces/project/"
+	const decl = core.SoundContractHeader + "\nexport declare function label(): string;\n"
+	const js = `export function label() { return "ok"; }`
+	const path = root + "lib.js"
+	args := []string{"--watch", "--pretty", "false"}
+	sys := newTestSys(&tscInput{
+		files: FileMap{
+			root + "tsconfig.json": `{"compilerOptions":{"target":"es2022","sound":true,"noEmit":true},"files":["a.ts"]}`,
+			root + "a.ts":          `import {label} from "./lib.js"; const name: string = label();`,
+			root + "lib.d.ts": fmt.Sprintf("%s\n/* @sound runtime %d %x %x */\n", decl, core.ScriptTargetES2022,
+				sha256.Sum256([]byte(decl)), sha256.Sum256([]byte(js))),
+			path: js,
+		},
+		commandLineArgs: args,
+	}, false)
+	w := execute.CommandLine(t.Context(), sys, args, sys).Watcher
+	if w == nil || !strings.Contains(sys.getOutput(false), "Found 0 errors") {
+		t.Fatal(sys.getOutput(false))
+	}
+	for _, code := range []string{`export function label() { return 42; }`, js} {
+		sys.clearOutput()
+		sys.writeFileNoError(path, code)
+		sys.mockWatchBackend.SendEvents([]fswatch.Event{{Path: path, Kind: fswatch.EventUpdate}})
+		w.DoCycle()
+		out := sys.getOutput(false)
+		if code != js && !strings.Contains(out, "TS100094") || code == js && !strings.Contains(out, "Found 0 errors") {
+			t.Fatalf("after %s: %s", code, out)
+		}
+	}
+}
 
 // createTestWatcher sets up a minimal project with a tsconfig and
 // returns a Watcher ready for concurrent testing, plus the TestSys

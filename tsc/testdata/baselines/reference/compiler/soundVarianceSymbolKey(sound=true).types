@@ -19,7 +19,7 @@ export interface C7<T> {
 >tag : "c7"
 
   read(): T
->read : () => T
+>read : (this: C7<T>) => T
 
   [c7Key]?: C7Unify<C7<T>>
 >[c7Key] : C7Unify<C7<T>> | undefined

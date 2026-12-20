@@ -2,9 +2,8 @@ soundVarianceSymbolKey.ts(13,1): error TS2375: Type 'C7<string>' is not assignab
   Types of property '[c7Key]' are incompatible.
     Sound mode: property '[c7Key]' is writable, so its type 'C7Unify<C7<string>>' must be identical to 'C7Unify<C7<string | number>>'; a wider or narrower type would let a write through one alias be read through the other.
 soundVarianceSymbolKey.ts(14,1): error TS2375: Type 'C7<string | number>' is not assignable to type 'C7<string>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
-  The types returned by 'read()' are incompatible between these types.
-    Type 'string | number' is not assignable to type 'string'.
-      Type 'number' is not assignable to type 'string'.
+  Types of property '[c7Key]' are incompatible.
+    Sound mode: property '[c7Key]' is writable, so its type 'C7Unify<C7<string | number>>' must be identical to 'C7Unify<C7<string>>'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== soundVarianceSymbolKey.ts (2 errors) ====
@@ -28,7 +27,6 @@ soundVarianceSymbolKey.ts(14,1): error TS2375: Type 'C7<string | number>' is not
     sub = sup
     ~~~
 !!! error TS2375: Type 'C7<string | number>' is not assignable to type 'C7<string>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
-!!! error TS2375:   The types returned by 'read()' are incompatible between these types.
-!!! error TS2375:     Type 'string | number' is not assignable to type 'string'.
-!!! error TS2375:       Type 'number' is not assignable to type 'string'.
+!!! error TS2375:   Types of property '[c7Key]' are incompatible.
+!!! error TS2375:     Sound mode: property '[c7Key]' is writable, so its type 'C7Unify<C7<string | number>>' must be identical to 'C7Unify<C7<string>>'; a wider or narrower type would let a write through one alias be read through the other.
     

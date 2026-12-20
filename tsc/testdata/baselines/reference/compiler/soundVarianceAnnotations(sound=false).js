@@ -29,6 +29,14 @@ class Animal {
 class Dog extends Animal {
     bark(): void {}
 }
+function produce<T>(value: T): Producer<T> { return { produce: () => value }; }
+const fresh: Producer<Animal> = produce(new Dog());
+const explicit: Producer<Animal> = produce<Dog>(new Dog());
+function read(p: Producer<Animal> | Producer<Dog>) { return p["produce"](); }
+interface ReadView<out A> { (): Producer<A> }
+interface WriteView<out A> { (): WrongOut<A> }
+interface DeferredView<out A> { (): Deferred<A> }
+interface Deferred<out T> { consume(value: T): void }
 
 
 //// [soundVarianceAnnotations.js]
@@ -44,3 +52,7 @@ class Animal {
 class Dog extends Animal {
     bark() { }
 }
+function produce(value) { return { produce: () => value }; }
+const fresh = produce(new Dog());
+const explicit = produce(new Dog());
+function read(p) { return p["produce"](); }

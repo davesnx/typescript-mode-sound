@@ -246,5 +246,5 @@ func TestDisposalRemainsAnEscapingError(t *testing.T) {
 function use() { using value = resource; void value; }
 /** @throws {never} */
 function handled() { try { using value = resource; void value; } catch {} }`,
-	}, "review:3")
+	}, "TS100092:3", "TS100092:5", "review:3")
 }

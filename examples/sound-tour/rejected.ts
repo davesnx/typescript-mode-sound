@@ -41,8 +41,7 @@ const shelterByMethod: ShelterMethod = {
 
 // ---------------------------------------------------------------------------
 // A mutable array is covariant, so a wider write leaks into the narrower
-// array a caller still holds. The argument is a value flowing into a
-// parameter this file declares, which is what makes the gate apply.
+// array a caller still holds.
 // ---------------------------------------------------------------------------
 function fillWithCat(animals: Animal[]): void {
     animals.push(new Cat("Felix"));
@@ -135,8 +134,7 @@ function toNever(x: string) {
 }
 
 // ---------------------------------------------------------------------------
-// An explicit `: any` annotation on a catch variable defeats every other
-// sound-mode gate.
+// A catch variable can hold any thrown value, including a string.
 // ---------------------------------------------------------------------------
 function parseNumberUnsound(input: string): number {
     try {
@@ -145,12 +143,9 @@ function parseNumberUnsound(input: string): number {
             throw new Error(`not a number: ${input}`);
         }
         return n;
-        // Runtime failure: e.message compiles with no check at all; if a caller
-        // throws a non-Error value (a string, a number), e.message reads
-        // `undefined` instead of failing to compile.
     }
     catch (e: any) { // expected: TS100072
-        console.log(`parseNumberUnsound failed: ${e.message}`);
+        console.log("parseNumberUnsound failed:", e);
         return 0;
     }
 }

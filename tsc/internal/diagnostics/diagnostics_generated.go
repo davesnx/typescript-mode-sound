@@ -4460,6 +4460,26 @@ var Sound_mode_Colon_non_exhaustive_switch_Missing_cases_Colon_0 = &Message{code
 
 var Sound_mode_Colon_duplicate_switch_case_for_0 = &Message{code: 100084, category: CategoryError, key: "Sound_mode_Colon_duplicate_switch_case_for_0_100084", text: "Sound mode: duplicate switch case for {0}."}
 
+var Sound_mode_Colon_cannot_prove_the_assertion_from_0_to_1_Check_the_value_first = &Message{code: 100085, category: CategoryError, key: "Sound_mode_Colon_cannot_prove_the_assertion_from_0_to_1_Check_the_value_first_100085", text: "Sound mode: cannot prove the assertion from '{0}' to '{1}'. Check the value first."}
+
+var Sound_mode_Colon_cannot_suppress_type_checking = &Message{code: 100086, category: CategoryError, key: "Sound_mode_Colon_cannot_suppress_type_checking_100086", text: "Sound mode: cannot suppress type checking."}
+
+var Sound_mode_Colon_cannot_grant_write_access_to_readonly_property_0 = &Message{code: 100087, category: CategoryError, key: "Sound_mode_Colon_cannot_grant_write_access_to_readonly_property_0_100087", text: "Sound mode: cannot grant write access to readonly property '{0}'."}
+
+var Sound_mode_Colon_the_source_may_hide_an_incompatible_property_0 = &Message{code: 100088, category: CategoryError, key: "Sound_mode_Colon_the_source_may_hide_an_incompatible_property_0_100088", text: "Sound mode: the source may hide an incompatible property '{0}'."}
+
+var Sound_mode_Colon_this_write_may_violate_a_narrower_instantiation_of_0 = &Message{code: 100089, category: CategoryError, key: "Sound_mode_Colon_this_write_may_violate_a_narrower_instantiation_of_0_100089", text: "Sound mode: this write may violate a narrower instantiation of '{0}'."}
+
+var Sound_mode_Colon_this_operation_may_invalidate_a_tuple_position = &Message{code: 100090, category: CategoryError, key: "Sound_mode_Colon_this_operation_may_invalidate_a_tuple_position_100090", text: "Sound mode: this operation may invalidate a tuple position."}
+
+var Sound_mode_Colon_the_function_body_does_not_prove_the_declared_predicate = &Message{code: 100091, category: CategoryError, key: "Sound_mode_Colon_the_function_body_does_not_prove_the_declared_predicate_100091", text: "Sound mode: the function body does not prove the declared predicate."}
+
+var Sound_mode_Colon_resource_lifetime_violation_Colon_0 = &Message{code: 100092, category: CategoryError, key: "Sound_mode_Colon_resource_lifetime_violation_Colon_0_100092", text: "Sound mode: resource lifetime violation: {0}"}
+
+var Sound_mode_Colon_cannot_prove_0 = &Message{code: 100093, category: CategoryError, key: "Sound_mode_Colon_cannot_prove_0_100093", text: "Sound mode: cannot prove {0}."}
+
+var Sound_mode_Colon_runtime_module_does_not_match_the_checked_declaration_for_0 = &Message{code: 100094, category: CategoryError, key: "Sound_mode_Colon_runtime_module_does_not_match_the_checked_declaration_for_0_100094", text: "Sound mode: runtime module does not match the checked declaration for '{0}'."}
+
 func keyToMessage(key Key) *Message {
 	switch key {
 	case "Unterminated_string_literal_1002":
@@ -8920,6 +8940,26 @@ func keyToMessage(key Key) *Message {
 		return Sound_mode_Colon_non_exhaustive_switch_Missing_cases_Colon_0
 	case "Sound_mode_Colon_duplicate_switch_case_for_0_100084":
 		return Sound_mode_Colon_duplicate_switch_case_for_0
+	case "Sound_mode_Colon_cannot_prove_the_assertion_from_0_to_1_Check_the_value_first_100085":
+		return Sound_mode_Colon_cannot_prove_the_assertion_from_0_to_1_Check_the_value_first
+	case "Sound_mode_Colon_cannot_suppress_type_checking_100086":
+		return Sound_mode_Colon_cannot_suppress_type_checking
+	case "Sound_mode_Colon_cannot_grant_write_access_to_readonly_property_0_100087":
+		return Sound_mode_Colon_cannot_grant_write_access_to_readonly_property_0
+	case "Sound_mode_Colon_the_source_may_hide_an_incompatible_property_0_100088":
+		return Sound_mode_Colon_the_source_may_hide_an_incompatible_property_0
+	case "Sound_mode_Colon_this_write_may_violate_a_narrower_instantiation_of_0_100089":
+		return Sound_mode_Colon_this_write_may_violate_a_narrower_instantiation_of_0
+	case "Sound_mode_Colon_this_operation_may_invalidate_a_tuple_position_100090":
+		return Sound_mode_Colon_this_operation_may_invalidate_a_tuple_position
+	case "Sound_mode_Colon_the_function_body_does_not_prove_the_declared_predicate_100091":
+		return Sound_mode_Colon_the_function_body_does_not_prove_the_declared_predicate
+	case "Sound_mode_Colon_resource_lifetime_violation_Colon_0_100092":
+		return Sound_mode_Colon_resource_lifetime_violation_Colon_0
+	case "Sound_mode_Colon_cannot_prove_0_100093":
+		return Sound_mode_Colon_cannot_prove_0
+	case "Sound_mode_Colon_runtime_module_does_not_match_the_checked_declaration_for_0_100094":
+		return Sound_mode_Colon_runtime_module_does_not_match_the_checked_declaration_for_0
 	default:
 		return nil
 	}

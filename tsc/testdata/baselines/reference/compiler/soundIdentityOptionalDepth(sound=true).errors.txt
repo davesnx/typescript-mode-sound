@@ -1,10 +1,12 @@
+main.ts(17,7): error TS2322: Type '{ opts: MainOpts; }' is not assignable to type 'Holder'.
+  The types of 'opts.inner' are incompatible between these types.
+    Sound mode: property 'inner' is writable, so its type '{ flag?: boolean; }' must be identical to '{ flag?: boolean | undefined; } | undefined'; a wider or narrower type would let a write through one alias be read through the other.
 main.ts(21,7): error TS2322: Type '{ opts: MainWrong; }' is not assignable to type 'Holder'.
   Types of property 'opts' are incompatible.
     Sound mode: property 'opts' is writable, so its type 'MainWrong' must be identical to 'LibOpts'; a wider or narrower type would let a write through one alias be read through the other.
 main.ts(31,7): error TS2322: Type '{ opts: LibOpts; }' is not assignable to type 'OwnHolder'.
   The types of 'opts.inner' are incompatible between these types.
-    Type '{ flag?: boolean | undefined; } | undefined' is not assignable to type '{ flag?: boolean; }'.
-      Type 'undefined' is not assignable to type '{ flag?: boolean; }'.
+    Sound mode: property 'inner' is writable, so its type '{ flag?: boolean | undefined; } | undefined' must be identical to '{ flag?: boolean; }'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== lib.d.ts (0 errors) ====
@@ -12,7 +14,7 @@ main.ts(31,7): error TS2322: Type '{ opts: LibOpts; }' is not assignable to type
         inner?: { flag?: boolean };
     }
     
-==== main.ts (2 errors) ====
+==== main.ts (3 errors) ====
     interface MainOpts {
         inner?: { flag?: boolean };
     }
@@ -30,6 +32,10 @@ main.ts(31,7): error TS2322: Type '{ opts: LibOpts; }' is not assignable to type
     // freshness exemption does not apply and the rule really is what decides.
     declare const own: { opts: MainOpts };
     const accepted: Holder = own;
+          ~~~~~~~~
+!!! error TS2322: Type '{ opts: MainOpts; }' is not assignable to type 'Holder'.
+!!! error TS2322:   The types of 'opts.inner' are incompatible between these types.
+!!! error TS2322:     Sound mode: property 'inner' is writable, so its type '{ flag?: boolean; }' must be identical to '{ flag?: boolean | undefined; } | undefined'; a wider or narrower type would let a write through one alias be read through the other.
     
     // Rejected: a real difference in the property type, which the normalisation does not touch.
     declare const wrong: { opts: MainWrong };
@@ -51,8 +57,7 @@ main.ts(31,7): error TS2322: Type '{ opts: LibOpts; }' is not assignable to type
           ~~~~~~~
 !!! error TS2322: Type '{ opts: LibOpts; }' is not assignable to type 'OwnHolder'.
 !!! error TS2322:   The types of 'opts.inner' are incompatible between these types.
-!!! error TS2322:     Type '{ flag?: boolean | undefined; } | undefined' is not assignable to type '{ flag?: boolean; }'.
-!!! error TS2322:       Type 'undefined' is not assignable to type '{ flag?: boolean; }'.
+!!! error TS2322:     Sound mode: property 'inner' is writable, so its type '{ flag?: boolean | undefined; } | undefined' must be identical to '{ flag?: boolean; }'; a wider or narrower type would let a write through one alias be read through the other.
     
     export { accepted, rejected, intoOwn };
     

@@ -1,0 +1,39 @@
+//// [tests/cases/compiler/soundModuleCycle.ts] ////
+
+=== main.ts ===
+import { text } from "./other.js";
+>text : Symbol(text, Decl(main.ts, 0, 8))
+
+export type Label = string;
+>Label : Symbol(Label, Decl(main.ts, 0, 34))
+
+export interface Keys { readonly [text]: string }
+>Keys : Symbol(Keys, Decl(main.ts, 1, 27))
+>[text] : Symbol(Keys[text], Decl(main.ts, 2, 23))
+>text : Symbol(text, Decl(main.ts, 0, 8))
+
+const lengths = { get current() { return text.length; } };
+>lengths : Symbol(lengths, Decl(main.ts, 3, 5))
+>current : Symbol(current, Decl(main.ts, 3, 17))
+>text.length : Symbol(String.length, Decl(lib.es5.d.ts, --, --))
+>text : Symbol(text, Decl(main.ts, 0, 8))
+>length : Symbol(String.length, Decl(lib.es5.d.ts, --, --))
+
+export const size = lengths.current;
+>size : Symbol(size, Decl(main.ts, 4, 12))
+>lengths.current : Symbol(current, Decl(main.ts, 3, 17))
+>lengths : Symbol(lengths, Decl(main.ts, 3, 5))
+>current : Symbol(current, Decl(main.ts, 3, 17))
+
+export function later() { return { text }; }
+>later : Symbol(later, Decl(main.ts, 4, 36))
+>text : Symbol(text, Decl(main.ts, 5, 34))
+
+=== other.ts ===
+import { type Label } from "./main.js";
+>Label : Symbol(Label, Decl(other.ts, 0, 8))
+
+export const text = "ok" satisfies Label;
+>text : Symbol(text, Decl(other.ts, 1, 12))
+>Label : Symbol(Label, Decl(other.ts, 0, 8))
+

@@ -121,7 +121,7 @@ function indirect(key: string) {
 function discarded() {
   const p = void Promise.reject("lost");
   if (p != null) return p;
-}`, "review:7", "review:13", "bug:18")
+}`, "review:7", "review:13", "bug:18", "TS100093:3", "TS2571:9", "TS2571:14")
 }
 
 func TestImportedPromiseGuards(t *testing.T) {
@@ -156,7 +156,7 @@ function sync() {
   if (isPromise(result)) throw "async input";
   return result;
 }`,
-	}, "review:10", "review:16", "review:21")
+	}, "review:10", "review:16", "review:21", "TS100091:1", "TS100091:3", "TS2339:4")
 }
 
 func TestUnprovedGuards(t *testing.T) {
@@ -196,7 +196,7 @@ function unreliable() {
 function ignored() {
   const p = work();
   if (!(p instanceof Promise)) return p;
-}`, "review:5", "review:9", "review:13", "review:17", "review:22", "review:30", "review:34")
+}`, "review:5", "review:9", "review:13", "review:17", "review:22", "review:30", "review:34", "TS100091:25")
 }
 
 func TestCompleteHandoffs(t *testing.T) {
@@ -475,6 +475,8 @@ recover();
 overloaded(1);
 Promise.reject("first").catch(api.fail);
 Promise.resolve().then(ok);
+api.fail().catch(() => ok());
+Promise.resolve().then(() => ok());
 `,
 		"/public.ts": `export { default, fail as crash } from "./tasks";
 export * from "./wrapper";
@@ -488,7 +490,7 @@ export function overloaded(n: number) { return Promise.reject(n); }`,
 const call = fail;
 export async function relay() { const p = call(); await p; }
 export async function recover() { try { return await call(); } catch { return 1; } }`,
-	}, "bug:4", "bug:5", "bug:8", "bug:9", "bug:11", "bug:12")
+	}, "bug:4", "bug:5", "bug:8", "bug:9", "bug:11", "bug:12", "TS2345:7", "TS2345:12", "TS2345:13")
 }
 
 func TestImportedCallbacks(t *testing.T) {
@@ -502,7 +504,9 @@ run(ignore, fail);
 run(fail, async () => { throw "again"; });
 declare const unknown: () => Promise<void>;
 run(fail, unknown);
-new Promise<void>(executor).catch(ignore);
+new Promise<void>(executor)
+  .catch(ignore);
+Promise.reject("handled").catch(() => ignore());
 `,
 		"/stream.ts": `export async function run(task: () => Promise<void>, onError: () => void) {
   try { await task(); } catch { await onError(); }
@@ -510,7 +514,7 @@ new Promise<void>(executor).catch(ignore);
 export const executor: () => void = async () => { throw "discarded"; };`,
 		"/handlers.ts": `export const fail = async () => { throw "failed"; };
 export async function ignore() {}`,
-	}, "bug:3", "bug:6", "review:8", "bug:9")
+	}, "bug:3", "bug:6", "review:8", "bug:9", "TS2322:4", "TS2345:3", "TS2345:4", "TS2345:5", "TS2345:6", "TS2345:8", "TS2345:9", "TS2345:10")
 }
 
 func TestImportBoundaries(t *testing.T) {
@@ -683,7 +687,7 @@ async function mutable(cb: () => Promise<void>) {
   cb = async () => {}; await cb();
 }
 mutable(fail);
-`, "bug:4", "bug:6", "bug:8", "bug:9", "bug:10", "bug:15", "review:21")
+`, "bug:4", "bug:6", "bug:8", "bug:9", "bug:10", "bug:15", "review:21", "TS2322:3", "TS2345:4", "TS2345:8", "TS2345:17")
 }
 
 func TestNativeRecovery(t *testing.T) {
@@ -910,7 +914,7 @@ function discard() {
   const jobs = [void Promise.reject("ignored")];
   return Promise.all(jobs);
 }
-`, "review:4", "review:11", "bug:16", "bug:19")
+`, "review:4", "review:11", "bug:16", "bug:19", "TS100093:5")
 }
 
 func TestUncertainTransfer(t *testing.T) {
@@ -947,7 +951,7 @@ new Promise<void>(async resolve => { resolve(); }).catch(() => {});
 new Promise<void>(resolve => { resolve(); }).catch(() => {});
 declare function work(): Promise<void>;
 function load() { return new Promise<void>(() => work()); }
-`, "bug:3", "bug:4", "bug:6", "review:10")
+`, "bug:3", "bug:4", "bug:6", "review:10", "TS2322:2", "TS2345:3", "TS2345:4", "TS2345:6", "TS2345:7", "TS2322:10")
 }
 
 func TestPendingAndMixedSettlement(t *testing.T) {
@@ -959,7 +963,7 @@ Promise.any([Promise.reject("one"), Promise.reject("two")]).catch(() => {});
 Promise.reject().then(() => {});
 async function failure() { await Promise.reject(); }
 failure();
-`, "bug:5", "bug:7")
+`, "bug:5", "bug:7", "TS2345:3")
 }
 
 func TestFirstSettlement(t *testing.T) {
@@ -988,7 +992,7 @@ function load() {
       reject(err);
     }
   });
-}`)
+}`, "TS2345:3")
 }
 
 func TestOverriddenReturn(t *testing.T) {
@@ -1031,7 +1035,9 @@ declare function other(): void;
 other();
 const sync: () => void = () => Promise.reject("bad");
 sync();
-`, "bug:2", "bug:8")
+const kept: () => Promise<void> = async () => {};
+kept();
+`, "bug:2", "bug:8", "TS2322:1", "TS2322:3", "TS2322:7")
 }
 
 func TestSingleObligationPerPromise(t *testing.T) {
@@ -1115,7 +1121,8 @@ asyncFailure().catch(((reason: number) => reason.toFixed()) as any);
 asyncFailure().catch(((reason: string) => reason.toUpperCase()) as any);
 Promise.all([Promise.reject("offline")]).catch(((reason: number) => reason.toFixed()) as any);
 Promise.all([Promise.reject("offline")]).catch(((reason: string) => reason.toUpperCase()) as any);
-`, "bug:2", "bug:8", "bug:15", "bug:18", "bug:20")
+`, "bug:2", "bug:8", "bug:15", "bug:18", "bug:20",
+		"TS2345:2", "TS2345:5", "TS2345:8", "TS2345:11", "TS2345:15", "TS2345:16", "TS2345:18", "TS2345:19", "TS2345:20", "TS2345:21")
 }
 
 func TestPropagatedRejectionHandlers(t *testing.T) {
@@ -1129,7 +1136,7 @@ Promise.reject("offline").finally(() => {}).catch(((reason: number) => reason.to
 Promise.reject("offline").finally(() => {}).catch(((reason: string) => reason.toUpperCase()) as any);
 declare function external(): Promise<string>;
 external().catch(((reason: number) => reason.toFixed()) as any);
-`, "bug:2", "bug:4", "bug:6", "review:9")
+`, "bug:2", "bug:4", "bug:6", "review:9", "TS2345:2", "TS2345:3", "TS2345:4", "TS2345:5", "TS2345:6", "TS2345:7", "TS2345:9")
 }
 
 func TestReturnedPromiseVersusCaughtAwait(t *testing.T) {
@@ -1142,7 +1149,7 @@ async function recover() {
 }
 adopt().catch(((reason: number) => reason.toFixed()) as any);
 recover().catch(((reason: number) => reason.toFixed()) as any);
-`, "bug:7")
+`, "bug:7", "TS2345:7", "TS2345:8")
 }
 
 func TestSecondThenHandlerCannotCatchFirstFailure(t *testing.T) {
@@ -1155,7 +1162,7 @@ Promise.resolve(1)
   .catch(((reason: string) => reason.toUpperCase()) as any);
 Promise.resolve(1).catch(() => { throw "unreachable"; })
   .catch(((reason: number) => reason.toFixed()) as any);
-`, "bug:3")
+`, "bug:3", "TS2345:3", "TS2345:6", "TS2345:8")
 }
 
 func TestInferredAsyncRejection(t *testing.T) {

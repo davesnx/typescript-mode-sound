@@ -260,6 +260,10 @@ func (c *Checker) GetResolvedSignature(node *ast.Node) *Signature {
 	return c.getResolvedSignature(node, nil, CheckModeNormal)
 }
 
+func (c *Checker) GetEffectiveCallArguments(node *ast.Node) []*ast.Node {
+	return c.getEffectiveCallArguments(node)
+}
+
 // Return the type of the given property in the given type, or nil if no such property exists
 func (c *Checker) GetTypeOfPropertyOfType(t *Type, name string) *Type {
 	return c.getTypeOfPropertyOfType(t, name)
@@ -367,9 +371,12 @@ func (c *Checker) IsTypeAssignableTo(source *Type, target *Type) bool {
 	return c.isTypeAssignableTo(source, target)
 }
 
+func (c *Checker) IsTypeAssignableToAt(source, target *Type, site *ast.Node) bool {
+	return c.isTypeRelatedTo(source, target, c.vfRelationAt(site))
+}
+
 func (c *Checker) CheckOverloadConstructor(expr *ast.Node, source, promised *Type) *Type {
-	if !ast.IsNewExpression(expr) || len(expr.TypeArguments()) != 0 || source.flags&promised.flags&TypeFlagsObject == 0 ||
-		source.objectFlags&promised.objectFlags&ObjectFlagsReference == 0 || source.Target() != promised.Target() {
+	if !isInferredConstructionOf(expr, source, promised) {
 		return source
 	}
 	sourceArgs, promisedArgs := c.getTypeArguments(source), c.getTypeArguments(promised)
@@ -377,7 +384,7 @@ func (c *Checker) CheckOverloadConstructor(expr *ast.Node, source, promised *Typ
 		return source
 	}
 	for i, arg := range sourceArgs {
-		if arg.flags&TypeFlagsAny != 0 && promisedArgs[i].flags&TypeFlagsTypeParameter != 0 {
+		if arg.flags&TypeFlagsAnyOrUnknown != 0 && promisedArgs[i].flags&TypeFlagsTypeParameter != 0 {
 			return c.runWithoutResolvedSignatureCaching(expr, func() *Type {
 				return c.checkExpressionWithContextualType(expr, promised, nil, CheckModeNormal)
 			})

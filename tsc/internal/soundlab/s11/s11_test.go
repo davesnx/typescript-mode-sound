@@ -211,7 +211,7 @@ func TestWidenedOverloadAssignment(t *testing.T) {
 function consume<T extends number>(value: T): void;
 function consume(value: string | number): void { value.toString(); }
 const anything: (value: unknown) => void = consume;
-anything(null);`, "bug:4")
+anything(null);`, "TS2322:4", "bug:4")
 }
 
 func TestNarrowedOverloadAssignment(t *testing.T) {
@@ -298,8 +298,9 @@ function identity<T>(x: T): T;
 function identity(x: unknown): unknown { return x; }
 const one: (value: string) => string = identity;
 const ignored: (value: number) => void = identity;
+const opaque: (value: number) => unknown = identity;
 function consume(x: string): void;
 function consume<T extends number>(x: T): void;
 function consume(x: number | string): void {}
-const both: (value: string | number) => void = consume;`)
+const both: (value: string | number) => void = consume;`, "TS2322:5")
 }

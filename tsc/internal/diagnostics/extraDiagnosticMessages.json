@@ -402,5 +402,45 @@
     "Sound mode: duplicate switch case for {0}.": {
         "category": "Error",
         "code": 100084
+    },
+    "Sound mode: cannot prove the assertion from '{0}' to '{1}'. Check the value first.": {
+        "category": "Error",
+        "code": 100085
+    },
+    "Sound mode: cannot suppress type checking.": {
+        "category": "Error",
+        "code": 100086
+    },
+    "Sound mode: cannot grant write access to readonly property '{0}'.": {
+        "category": "Error",
+        "code": 100087
+    },
+    "Sound mode: the source may hide an incompatible property '{0}'.": {
+        "category": "Error",
+        "code": 100088
+    },
+    "Sound mode: this write may violate a narrower instantiation of '{0}'.": {
+        "category": "Error",
+        "code": 100089
+    },
+    "Sound mode: this operation may invalidate a tuple position.": {
+        "category": "Error",
+        "code": 100090
+    },
+    "Sound mode: the function body does not prove the declared predicate.": {
+        "category": "Error",
+        "code": 100091
+    },
+    "Sound mode: resource lifetime violation: {0}": {
+        "category": "Error",
+        "code": 100092
+    },
+    "Sound mode: cannot prove {0}.": {
+        "category": "Error",
+        "code": 100093
+    },
+    "Sound mode: runtime module does not match the checked declaration for '{0}'.": {
+        "category": "Error",
+        "code": 100094
     }
 }

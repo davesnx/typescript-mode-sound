@@ -37,12 +37,10 @@ interface DogHolder {
 declare const dogHolder: DogHolder;
 >dogHolder : DogHolder
 
-// Accepted: the target property is declared in a declaration file.
 const intoLib: LibHolder = dogHolder;
 >intoLib : LibHolder
 >dogHolder : DogHolder
 
-// Rejected: the target property is declared here.
 const intoOwn: OwnHolder = dogHolder;
 >intoOwn : OwnHolder
 >dogHolder : DogHolder

@@ -14,6 +14,7 @@ func Analyze(c *lab.Context) {
 	CheckRejectionContracts(c)
 	owner := map[*ast.Symbol]*ast.Node{}
 	var sites []*ast.Node
+	var containers []*ast.Node
 	lab.Walk(c.File.AsNode(), func(n *ast.Node) {
 		if ast.IsNewExpression(n) {
 			switch effects.DiscardedExecutor(c, n) {
@@ -23,12 +24,29 @@ func Analyze(c *lab.Context) {
 				c.Review(n.Arguments()[0], "Promise executor may return a rejecting Promise that the constructor ignores")
 			}
 		}
-		if ast.IsVariableDeclaration(n) && ast.IsIdentifier(n.Name()) && n.Initializer() != nil {
+		if ast.IsVariableDeclaration(n) && n.Initializer() != nil {
+			value := ast.SkipOuterExpressions(n.Initializer(), ast.OEKAll)
+			if ast.IsObjectLiteralExpression(value) || ast.IsArrayLiteralExpression(value) && ast.IsBindingPattern(n.Name()) {
+				containers = append(containers, n)
+			}
+			if ast.IsBindingPattern(n.Name()) {
+				for _, elem := range n.Name().Elements() {
+					if ast.IsBindingElement(elem) && elem.Name() != nil && ast.IsIdentifier(elem.Name()) {
+						if s := c.Checker.GetSymbolAtLocation(elem.Name()); s != nil {
+							owner[s] = elem
+						}
+					}
+				}
+				return
+			}
 			if s := c.Checker.GetSymbolAtLocation(n.Name()); s != nil {
-				value := ast.SkipOuterExpressions(n.Initializer(), ast.OEKAll)
 				if ast.IsVarConst(n) && ast.IsIdentifier(value) {
 					if decl := owner[c.Checker.GetSymbolAtLocation(value)]; decl != nil && ast.IsVarConst(decl) {
 						owner[s] = decl
+						return
+					}
+					if sym := c.Checker.GetSymbolAtLocation(value); sym != nil && sym.ValueDeclaration != nil &&
+						sym.ValueDeclaration.Flags&ast.NodeFlagsAmbient != 0 {
 						return
 					}
 				}
@@ -36,7 +54,8 @@ func Analyze(c *lab.Context) {
 				sites = append(sites, n)
 			}
 		}
-		if ast.IsExpressionStatement(n) || ast.IsReturnStatement(n) && n.Expression() != nil {
+		if ast.IsExpressionStatement(n) || ast.IsReturnStatement(n) && n.Expression() != nil ||
+			ast.IsBinaryExpression(n) && n.AsBinaryExpression().OperatorToken.Kind == ast.KindCommaToken {
 			sites = append(sites, n)
 		}
 	})
@@ -64,7 +83,7 @@ func Analyze(c *lab.Context) {
 			return
 		}
 		decl := owner[c.Checker.GetSymbolAtLocation(n)]
-		if decl == nil {
+		if decl == nil || decl.Name() == n {
 			return
 		}
 		p := n.Parent
@@ -98,6 +117,9 @@ func Analyze(c *lab.Context) {
 		refs[decl] = append(refs[decl], n)
 	})
 	inputs, joins := arrayHandoffs(c, sites, refs, bindings, transferred)
+	for _, decl := range containers {
+		checkStoredLaunches(c, decl, refs, bindings, inputs)
+	}
 	for _, n := range sites {
 		if transferred[n] {
 			continue
@@ -106,9 +128,15 @@ func Analyze(c *lab.Context) {
 			checkReturn(c, n, inputs)
 			continue
 		}
-		if ast.IsExpressionStatement(n) {
-			state, origin, _ := effects.Rejection(c, n.Expression(), bindings, inputs)
-			report(c, n.Expression(), state, origin)
+		if ast.IsExpressionStatement(n) || ast.IsBinaryExpression(n) {
+			var expr *ast.Node
+			if ast.IsBinaryExpression(n) {
+				expr = n.AsBinaryExpression().Left
+			} else {
+				expr = n.Expression()
+			}
+			state, origin, _ := effects.Rejection(c, expr, bindings, inputs)
+			report(c, expr, state, origin)
 			continue
 		}
 		state, origin, native := effects.Rejection(c, n.Initializer(), bindings, inputs)
@@ -123,6 +151,78 @@ func Analyze(c *lab.Context) {
 			n = discard[n]
 		}
 		report(c, n, state, origin)
+	}
+}
+
+func checkStoredLaunches(c *lab.Context, decl *ast.Node, refs map[*ast.Node][]*ast.Node, bindings map[*ast.Node]*ast.Node, inputs map[*ast.Node][]*ast.Node) {
+	container := ast.SkipOuterExpressions(decl.Initializer(), ast.OEKAll)
+	var items []*ast.Node
+	if ast.IsObjectLiteralExpression(container) {
+		items = container.Properties()
+	} else {
+		items = container.Elements()
+	}
+	for i, item := range items {
+		launch := item
+		if ast.IsObjectLiteralExpression(container) {
+			if !ast.IsPropertyAssignment(item) {
+				continue
+			}
+			launch = item.Initializer()
+		}
+		launch = ast.SkipOuterExpressions(launch, ast.OEKAll)
+		if !ast.IsCallExpression(launch) && !ast.IsNewExpression(launch) {
+			continue
+		}
+		state, origin, _ := effects.Rejection(c, launch, bindings, inputs)
+		if state != effects.Rejects && state != effects.Uncertain {
+			continue
+		}
+		stmt := decl.Parent.Parent
+		if !ast.IsVarConst(decl) || !ast.IsVariableStatement(stmt) || !stmt.Parent.CanHaveStatements() {
+			report(c, launch, state, origin)
+			continue
+		}
+		o := obligation{ctx: c, decl: launch, events: make(map[*ast.Node]pendingPaths), remaining: 1024}
+		var uses []*ast.Node
+		if ast.IsBindingPattern(decl.Name()) {
+			for j, elem := range decl.Name().Elements() {
+				if !ast.IsBindingElement(elem) || elem.Name() == nil || !ast.IsIdentifier(elem.Name()) || elem.Initializer() != nil || elem.AsBindingElement().DotDotDotToken != nil {
+					continue
+				}
+				key := elem.PropertyName()
+				if key == nil {
+					key = elem.Name()
+				}
+				if ast.IsArrayLiteralExpression(container) && ast.IsArrayBindingPattern(decl.Name()) && i == j ||
+					ast.IsObjectLiteralExpression(container) && ast.IsObjectBindingPattern(decl.Name()) &&
+						ast.IsIdentifier(key) && ast.IsIdentifier(item.Name()) && key.Text() == item.Name().Text() {
+					uses = refs[elem]
+				}
+			}
+		} else if ast.IsIdentifier(item.Name()) {
+			for _, ref := range refs[decl] {
+				access := ref.Parent
+				if !ast.IsPropertyAccessExpression(access) || access.Expression() != ref {
+					o.events[ref] = unknown
+				} else if access.Name().Text() == item.Name().Text() {
+					uses = append(uses, access)
+				}
+			}
+		}
+		for _, ref := range uses {
+			if changesPromise(ref) || ast.IsAssignmentTarget(ref) {
+				o.events[ref] = unknown
+			} else if site := handoff(c, ref); site != nil {
+				bindings[ref] = launch
+				if ast.IsReturnStatement(site) {
+					o.events[ref] = forwarding
+				} else {
+					o.events[site] = 0
+				}
+			}
+		}
+		o.review(launch, o.unwind(stmt.Parent, o.visit(stmt.Parent)))
 	}
 }
 

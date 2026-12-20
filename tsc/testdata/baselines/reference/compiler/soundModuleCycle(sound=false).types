@@ -1,0 +1,41 @@
+//// [tests/cases/compiler/soundModuleCycle.ts] ////
+
+=== main.ts ===
+import { text } from "./other.js";
+>text : "ok"
+
+export type Label = string;
+>Label : string
+
+export interface Keys { readonly [text]: string }
+>[text] : string
+>text : "ok"
+
+const lengths = { get current() { return text.length; } };
+>lengths : { readonly current: number; }
+>{ get current() { return text.length; } } : { readonly current: number; }
+>current : number
+>text.length : number
+>text : "ok"
+>length : number
+
+export const size = lengths.current;
+>size : number
+>lengths.current : number
+>lengths : { readonly current: number; }
+>current : number
+
+export function later() { return { text }; }
+>later : () => { text: string; }
+>{ text } : { text: string; }
+>text : string
+
+=== other.ts ===
+import { type Label } from "./main.js";
+>Label : any
+
+export const text = "ok" satisfies Label;
+>text : "ok"
+>"ok" satisfies Label : "ok"
+>"ok" : "ok"
+

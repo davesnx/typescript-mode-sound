@@ -1,8 +1,6 @@
 package effects
 
 import (
-	"maps"
-
 	"github.com/microsoft/TypeScript/tsc/internal/ast"
 	lab "github.com/microsoft/TypeScript/tsc/internal/soundlab"
 )
@@ -154,7 +152,21 @@ func (c *Calls) member(sym *ast.Symbol, name string) *ast.Node {
 
 func (c *Calls) Argument(fn *ast.Node, index int) Argument {
 	if fn != nil && fn.Body() != nil {
-		a := c.summary(fn, 0)
+		var pending []func() bool
+		a := c.summary(fn, 0, &pending)
+		for round := 0; len(pending) > 0; round++ {
+			changed := false
+			for _, propagate := range pending {
+				changed = propagate() || changed
+			}
+			if !changed {
+				break
+			}
+			if round == 63 {
+				clear(c.results)
+				return Argument{Timing: Escapes, Unresolved: true}
+			}
+		}
 		if index < len(a) {
 			return a[index]
 		}
@@ -162,7 +174,7 @@ func (c *Calls) Argument(fn *ast.Node, index int) Argument {
 	return Argument{Timing: Escapes, Unresolved: true}
 }
 
-func (c *Calls) summary(fn *ast.Node, depth int) []Argument {
+func (c *Calls) summary(fn *ast.Node, depth int, pending *[]func() bool) []Argument {
 	if cached, ok := c.results[fn]; ok {
 		return cached
 	}
@@ -172,9 +184,9 @@ func (c *Calls) summary(fn *ast.Node, depth int) []Argument {
 	if c.results == nil {
 		c.results = map[*ast.Node][]Argument{}
 	}
-	c.results[fn] = nil
 	params := valueParameters(fn)
 	result := make([]Argument, len(params))
+	c.results[fn] = result
 	bySymbol := map[*ast.Symbol]*Argument{}
 	for i, p := range params {
 		if !ast.IsIdentifier(p.Name()) || p.AsParameterDeclaration().DotDotDotToken != nil {
@@ -218,7 +230,7 @@ func (c *Calls) summary(fn *ast.Node, depth int) []Argument {
 			remaining = -1
 			return true
 		}
-		c.use(fn, n, arg, depth)
+		c.use(fn, n, arg, depth, pending)
 		return false
 	}
 	for _, p := range params {
@@ -228,13 +240,53 @@ func (c *Calls) summary(fn *ast.Node, depth int) []Argument {
 	}
 	visit(fn.Body())
 	if remaining < 0 {
-		return nil
+		for i := range result {
+			result[i] = Argument{Timing: Escapes, Unresolved: true}
+		}
 	}
-	c.results[fn] = result
 	return result
 }
 
-func (c *Calls) use(fn, n *ast.Node, arg *Argument, depth int) {
+func (a *Argument) observe(timing Timing) {
+	if a.Timing == Unused {
+		a.Timing = timing
+	} else if timing != Unused && timing != a.Timing {
+		a.Timing = Escapes
+	}
+}
+
+func (a *Argument) write(name string, effect Write) bool {
+	if a.Writes == nil {
+		a.Writes = map[string]Write{}
+	}
+	if prev := a.Writes[name]; prev == effect || prev == MayWrite {
+		return false
+	}
+	a.Writes[name] = effect
+	return true
+}
+
+func (a *Argument) forward(fact *Argument, conditional, deferred bool) bool {
+	before := a.Timing
+	timing := fact.Timing
+	if timing == Immediate && (conditional || deferred) {
+		timing = Escapes
+	}
+	a.observe(timing)
+	changed := a.Timing != before
+	if fact.Unresolved && !a.Unresolved {
+		a.Unresolved, changed = true, true
+	}
+	for name, write := range fact.Writes {
+		changed = a.write(name, write) || changed
+	}
+	if len(fact.Writes) != 0 && !a.ConditionalWrite && (conditional || deferred || fact.ConditionalWrite) {
+		a.ConditionalWrite, changed = true, true
+	}
+	return changed
+}
+
+func (c *Calls) use(fn, n *ast.Node, arg *Argument, depth int, pending *[]func() bool) {
 	conditional := false
 	var closure *ast.Node
 	for p := n.Parent; p != nil && p != fn; p = p.Parent {
@@ -261,27 +313,24 @@ func (c *Calls) use(fn, n *ast.Node, arg *Argument, depth int) {
 	}
 	if closure != nil {
 		if closure == fn.Body() || ast.IsReturnStatement(closure.Parent) {
-			arg.Timing = max(arg.Timing, Deferred)
+			arg.observe(Deferred)
 		} else {
-			arg.Timing = max(arg.Timing, Escapes)
+			arg.observe(Escapes)
 		}
 		return
 	}
 	p := n.Parent
 	if ast.IsReturnStatement(p) || n == fn.Body() {
-		arg.Timing = max(arg.Timing, Deferred)
+		arg.observe(Deferred)
 		return
 	}
 	if ast.IsPropertyAccessExpression(p) && p.Expression() == n {
 		if ast.IsDeleteExpression(p.Parent) || ast.IsAssignmentTarget(p) {
-			if arg.Writes == nil {
-				arg.Writes = map[string]Write{}
-			}
 			write := MayWrite
 			if ast.IsDeleteExpression(p.Parent) && !conditional && !ast.IsAsyncFunction(fn) && fn.BodyData().AsteriskToken == nil {
 				write = Deletes
 			}
-			arg.Writes[p.Name().Text()] = write
+			arg.write(p.Name().Text(), write)
 			arg.ConditionalWrite = arg.ConditionalWrite || conditional
 			return
 		}
@@ -300,25 +349,20 @@ func (c *Calls) use(fn, n *ast.Node, arg *Argument, depth int) {
 					break
 				}
 				if v == n {
-					var fact Argument
+					deferred := ast.IsAsyncFunction(fn) || fn.BodyData().AsteriskToken != nil
 					if target != nil && target.Body() != nil {
-						args := c.summary(target, depth+1)
+						args := c.summary(target, depth+1, pending)
 						if i >= len(args) {
 							break
 						}
-						fact = args[i]
+						*pending = append(*pending, func() bool {
+							return arg.forward(&args[i], conditional, deferred)
+						})
 					} else {
-						fact = c.DeclaredArgument(p, i)
+						fact := c.DeclaredArgument(p, i)
+						arg.forward(&fact, conditional, deferred)
 					}
-					if len(fact.Writes) > 0 {
-						if arg.Writes == nil {
-							arg.Writes = map[string]Write{}
-						}
-						maps.Copy(arg.Writes, fact.Writes)
-						arg.ConditionalWrite = arg.ConditionalWrite || conditional || fact.ConditionalWrite
-					}
-					timing = fact.Timing
-					break
+					return
 				}
 			}
 		}
@@ -326,5 +370,5 @@ func (c *Calls) use(fn, n *ast.Node, arg *Argument, depth int) {
 	if timing == Immediate && (conditional || ast.IsAsyncFunction(fn) || fn.BodyData().AsteriskToken != nil) {
 		timing = Escapes
 	}
-	arg.Timing = max(arg.Timing, timing)
+	arg.observe(timing)
 }

@@ -1,0 +1,17 @@
+main.ts(4,42): error TS100080: Sound mode S18: eager use of an import in a module cycle may precede initialization
+
+
+==== main.ts (1 errors) ====
+    import { text } from "./other.js";
+    export type Label = string;
+    export interface Keys { readonly [text]: string }
+    const lengths = { get current() { return text.length; } };
+                                             ~~~~
+!!! error TS100080: Sound mode S18: eager use of an import in a module cycle may precede initialization
+    export const size = lengths.current;
+    export function later() { return { text }; }
+    
+==== other.ts (0 errors) ====
+    import { type Label } from "./main.js";
+    export const text = "ok" satisfies Label;
+    

@@ -1,3 +1,6 @@
+soundPropertyOptionalUndefined.ts(20,7): error TS2322: Type 'Terse' is not assignable to type 'Explicit'.
+  Types of property 'a' are incompatible.
+    Sound mode: property 'a' is writable, so its type 'number' must be identical to 'number | undefined'; a wider or narrower type would let a write through one alias be read through the other.
 soundPropertyOptionalUndefined.ts(26,7): error TS2375: Type 'Terse' is not assignable to type 'Other' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
   Types of property 'a' are incompatible.
     Sound mode: property 'a' is writable, so its type 'number' must be identical to 'string'; a wider or narrower type would let a write through one alias be read through the other.
@@ -6,11 +9,10 @@ soundPropertyOptionalUndefined.ts(33,7): error TS2322: Type 'Terse' is not assig
     Sound mode: property 'a' is writable, so its type 'number' must be identical to 'number | undefined'; a wider or narrower type would let a write through one alias be read through the other.
 soundPropertyOptionalUndefined.ts(38,7): error TS2375: Type 'Explicit' is not assignable to type 'Terse' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
   Types of property 'a' are incompatible.
-    Type 'number | undefined' is not assignable to type 'number'.
-      Type 'undefined' is not assignable to type 'number'.
+    Sound mode: property 'a' is writable, so its type 'number | undefined' must be identical to 'number'; a wider or narrower type would let a write through one alias be read through the other.
 
 
-==== soundPropertyOptionalUndefined.ts (3 errors) ====
+==== soundPropertyOptionalUndefined.ts (4 errors) ====
     // An optional property reads as `T | undefined` under every view, so whether its declared type
     // carries the internal `missing` marker or an explicit `undefined` cannot change any read. The
     // only difference is permission to write an explicit `undefined`, which
@@ -31,6 +33,10 @@ soundPropertyOptionalUndefined.ts(38,7): error TS2375: Type 'Explicit' is not as
     // decides.
     declare const terse: Terse;
     const toExplicit: Explicit = terse;
+          ~~~~~~~~~~
+!!! error TS2322: Type 'Terse' is not assignable to type 'Explicit'.
+!!! error TS2322:   Types of property 'a' are incompatible.
+!!! error TS2322:     Sound mode: property 'a' is writable, so its type 'number' must be identical to 'number | undefined'; a wider or narrower type would let a write through one alias be read through the other.
     
     // Rejected: a real difference in the property type, which the normalisation does not touch.
     interface Other {
@@ -60,6 +66,5 @@ soundPropertyOptionalUndefined.ts(38,7): error TS2375: Type 'Explicit' is not as
           ~~~~~~~
 !!! error TS2375: Type 'Explicit' is not assignable to type 'Terse' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
 !!! error TS2375:   Types of property 'a' are incompatible.
-!!! error TS2375:     Type 'number | undefined' is not assignable to type 'number'.
-!!! error TS2375:       Type 'undefined' is not assignable to type 'number'.
+!!! error TS2375:     Sound mode: property 'a' is writable, so its type 'number | undefined' must be identical to 'number'; a wider or narrower type would let a write through one alias be read through the other.
     

@@ -24,6 +24,8 @@ const (
 	SignatureCheckModeIgnoreReturnTypes  SignatureCheckMode = 1 << 2
 	SignatureCheckModeStrictArity        SignatureCheckMode = 1 << 3
 	SignatureCheckModeStrictTopSignature SignatureCheckMode = 1 << 4
+	SignatureCheckModeReceiver           SignatureCheckMode = 1 << 5
+	SignatureCheckModeStrictVoid         SignatureCheckMode = 1 << 6
 	SignatureCheckModeCallback           SignatureCheckMode = SignatureCheckModeBivariantCallback | SignatureCheckModeStrictCallback
 )
 
@@ -376,6 +378,9 @@ func (c *Checker) checkTypeRelatedToEx(
 		return false
 	}
 	if r.overflow {
+		if r.soundVFGate() {
+			result = TernaryFalse
+		}
 		// Record this relation as having failed such that we don't attempt the overflowing operation again.
 		id, _ := getRelationKey(source, target, IntersectionStateNone, relation == c.identityRelation, false /*ignoreConstraints*/)
 		relation.set(id, RelationComparisonResultFailed|RelationComparisonResultComplexityOverflow)
@@ -386,6 +391,8 @@ func (c *Checker) checkTypeRelatedToEx(
 			errorNode = c.currentNode
 		}
 		c.reportDiagnostic(NewDiagnosticForNode(errorNode, diagnostics.Excessive_complexity_comparing_types_0_and_1, c.TypeToString(source), c.TypeToString(target)), diagnosticOutput)
+	} else if r.unprovedCycle && result == TernaryFalse && errorNode != nil && r.errorChain == nil {
+		c.reportDiagnostic(NewDiagnosticForNode(errorNode, diagnostics.Sound_mode_Colon_cannot_prove_0, "a recursive relation without a guarded step"), diagnosticOutput)
 	} else if r.errorChain != nil {
 		// Check if we should issue an extra diagnostic to produce a quickfix for a slightly incorrect import statement
 		if headMessage != nil && errorNode != nil && result == TernaryFalse && source.symbol != nil && c.exportTypeLinks.Has(source.symbol) {
@@ -434,6 +441,12 @@ func (c *Checker) checkTypeAssignableToAndOptionallyElaborate(source *Type, targ
 
 func (c *Checker) checkTypeRelatedToAndOptionallyElaborate(source *Type, target *Type, relation *Relation, errorNode *ast.Node, expr *ast.Node, headMessage *diagnostics.Message, diagnosticOutput *[]*ast.Diagnostic) bool {
 	if c.isTypeRelatedTo(source, target, relation) {
+		return true
+	}
+	if c.sound && relation == c.soundValueFlowRelation && expr != nil && expr.Parent != nil &&
+		(ast.IsCallOrNewExpression(expr.Parent) || ast.IsVariableDeclaration(expr.Parent) && expr.Parent.Initializer() == expr ||
+			ast.IsFunctionExpressionOrArrowFunction(expr) || ast.IsReturnStatement(expr.Parent)) &&
+		c.soundCallbackFits(source, target, expr, relation) {
 		return true
 	}
 	if errorNode != nil && !c.elaborateError(expr, source, target, relation, headMessage, diagnosticOutput) {
@@ -557,6 +570,10 @@ func (c *Checker) elaborateElement(source *Type, target *Type, relation *Relatio
 	sourcePropType := c.getIndexedAccessTypeOrUndefined(source, nameType, AccessFlagsNone, nil, nil)
 	if sourcePropType == nil || c.checkTypeRelatedTo(sourcePropType, targetPropType, relation, nil /*errorNode*/) {
 		// Don't elaborate on indexes on generic variables or when types match
+		return false
+	}
+	if relation == c.soundValueFlowRelation && isTypeUsableAsPropertyName(nameType) &&
+		c.soundLiteralCallbackFits(source, c.getPropertyOfType(source, getPropertyNameFromType(nameType)), sourcePropType, targetPropType, false) {
 		return false
 	}
 	if next != nil && c.elaborateError(next, sourcePropType, targetPropType, relation, nil /*headMessage*/, diagnosticOutput) {
@@ -1327,6 +1344,20 @@ func (c *Checker) getVariances(t *Type) []VarianceFlags {
 	return c.getVariancesEx(t, false)
 }
 
+func (c *Checker) soundIteratorVariances(t *Type, variances []VarianceFlags) []VarianceFlags {
+	if len(variances) == 3 && variances[2]&VarianceFlagsVarianceMask == VarianceFlagsBivariant {
+		for _, r := range []*IterationTypesResolver{c.syncIterationTypesResolver, c.asyncIterationTypesResolver} {
+			if t == r.getGlobalGeneratorType() || t == r.getGlobalIteratorType() || t == r.getGlobalIterableType() ||
+				t == r.getGlobalIteratorObjectType() || t == r.getGlobalIterableIteratorType() {
+				variances = slices.Clone(variances)
+				variances[2] &^= VarianceFlagsCovariant
+				break
+			}
+		}
+	}
+	return variances
+}
+
 func (c *Checker) getVariancesEx(t *Type, vfApply bool) []VarianceFlags {
 	// Arrays and tuples are known to be covariant, no need to spend time computing this.
 	if t == c.globalArrayType || t == c.globalReadonlyArrayType || t.objectFlags&ObjectFlagsTuple != 0 {
@@ -1406,15 +1437,14 @@ func (c *Checker) getVariancesWorker(symbol *ast.Symbol, typeParameters []*Type)
 			variances := make([]VarianceFlags, len(typeParameters))
 			for i, tp := range typeParameters {
 				modifiers := c.getTypeParameterModifiers(tp)
+				unchecked := c.sound && c.compilerOptions.SkipLibCheck.IsTrue()
 				var variance VarianceFlags
 				switch {
-				case modifiers&ast.ModifierFlagsOut != 0:
-					if modifiers&ast.ModifierFlagsIn != 0 {
-						variance = VarianceFlagsInvariant
-					} else {
-						variance = VarianceFlagsCovariant
-					}
-				case modifiers&ast.ModifierFlagsIn != 0:
+				case modifiers == ast.ModifierFlagsIn|ast.ModifierFlagsOut:
+					variance = VarianceFlagsInvariant
+				case modifiers == ast.ModifierFlagsOut && !unchecked:
+					variance = VarianceFlagsCovariant
+				case modifiers == ast.ModifierFlagsIn && !unchecked:
 					variance = VarianceFlagsContravariant
 				default:
 					saveReliabilityFlags := c.reliabilityFlags
@@ -1436,13 +1466,13 @@ func (c *Checker) getVariancesWorker(symbol *ast.Symbol, typeParameters []*Type)
 						c.varianceMeasuring = true
 						c.varianceBudget = soundVarianceBudget
 					}
-					variance = core.IfElse(c.isTypeAssignableTo(typeWithSub, typeWithSuper), VarianceFlagsCovariant, 0) |
-						core.IfElse(c.isTypeAssignableTo(typeWithSuper, typeWithSub), VarianceFlagsContravariant, 0)
+					variance = core.IfElse(modifiers != ast.ModifierFlagsIn && c.isTypeRelatedTo(typeWithSub, typeWithSuper, c.varianceRelation), VarianceFlagsCovariant, 0) |
+						core.IfElse(modifiers != ast.ModifierFlagsOut && c.isTypeRelatedTo(typeWithSuper, typeWithSub, c.varianceRelation), VarianceFlagsContravariant, 0)
 					// If the instantiations appear to be related bivariantly it may be because the
 					// type parameter is independent (i.e. it isn't witnessed anywhere in the generic
 					// type). To determine this we compare instantiations where the type parameter is
 					// replaced with marker types that are known to be unrelated.
-					if variance == VarianceFlagsBivariant && c.isTypeAssignableTo(c.createMarkerType(symbol, tp, c.markerOtherType), typeWithSuper) {
+					if variance == VarianceFlagsBivariant && c.isTypeRelatedTo(c.createMarkerType(symbol, tp, c.markerOtherType), typeWithSuper, c.varianceRelation) {
 						variance = VarianceFlagsIndependent
 					}
 					c.varianceMeasuring, c.varianceBudget = saveMeasuring, saveBudget
@@ -1554,6 +1584,9 @@ func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature,
 	if source == target {
 		return TernaryTrue
 	}
+	if freshSourceReturn && soundConstrained(source.declaration) && source.declaration != target.declaration {
+		return TernaryFalse
+	}
 	if !(checkMode&SignatureCheckModeStrictTopSignature != 0 && c.isTopSignature(source)) && c.isTopSignature(target) {
 		return TernaryTrue
 	}
@@ -1568,6 +1601,10 @@ func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature,
 		} else {
 			sourceHasMoreParameters = c.getMinArgumentCount(source) > targetCount
 		}
+	}
+	if freshSourceReturn && c.getMinArgumentCount(source) > c.getMinArgumentCount(target) {
+		sourceHasMoreParameters = true
+		targetCount = c.getMinArgumentCount(target)
 	}
 	if sourceHasMoreParameters {
 		if reportErrors && (checkMode&SignatureCheckModeStrictArity == 0) {
@@ -1594,8 +1631,18 @@ func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature,
 		}
 	}
 	sourceCount := c.getParameterCount(source)
+	if (freshSourceReturn || checkMode&SignatureCheckModeReceiver != 0) &&
+		!c.hasEffectiveRestParameter(source) && (targetCount > sourceCount || c.hasEffectiveRestParameter(target)) {
+		if reportErrors {
+			errorReporter(diagnostics.Sound_mode_Colon_cannot_prove_0, "that the function ignores extra arguments")
+		}
+		return TernaryFalse
+	}
 	sourceRestType := c.getNonArrayRestType(source)
 	targetRestType := c.getNonArrayRestType(target)
+	if c.sound && sourceRestType == c.neverType && targetCount == 0 {
+		return TernaryFalse
+	}
 	if sourceRestType != nil || targetRestType != nil {
 		c.instantiateType(core.IfElse(sourceRestType != nil, sourceRestType, targetRestType), reportUnreliableMarkers)
 	}
@@ -1603,20 +1650,30 @@ func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature,
 	if target.declaration != nil {
 		kind = target.declaration.Kind
 	}
-	// Method-syntax members are ordinarily compared bivariantly, unlike a function-typed
-	// property. Sound mode removes that exemption (closing study 01 §2.6), but only against
-	// a target declared in sound-compiled source: a method inherited from a .d.ts (the
-	// bundled lib's EventTarget overrides, for instance) stays under today's rule.
-	methodBivariant := (kind == ast.KindMethodDeclaration || kind == ast.KindMethodSignature) && !c.soundGateApplies(target.declaration)
-	strictVariance := checkMode&SignatureCheckModeCallback == 0 && c.strictFunctionTypes && !methodBivariant && kind != ast.KindConstructor
+	methodBivariant := !freshSourceReturn && (kind == ast.KindConstructor ||
+		(kind == ast.KindMethodDeclaration || kind == ast.KindMethodSignature) && !c.soundGateApplies(target.declaration))
+	strictVariance := checkMode&SignatureCheckModeCallback == 0 && c.strictFunctionTypes && !methodBivariant
 	result := TernaryTrue
+	checkReceiver := freshSourceReturn || checkMode&SignatureCheckModeReceiver != 0
 	sourceThisType := c.getThisTypeOfSignature(source)
+	if checkReceiver && sourceThisType == nil {
+		sourceThisType = c.soundImplicitReceiver(source)
+	}
 	if sourceThisType != nil && sourceThisType != c.voidType {
 		targetThisType := c.getThisTypeOfSignature(target)
+		if checkReceiver && targetThisType == nil {
+			if source.thisParameter == nil {
+				targetThisType = c.soundImplicitReceiver(target)
+			}
+			if targetThisType == nil {
+				targetThisType = c.voidType
+			}
+		}
 		if targetThisType != nil {
 			// void sources are assignable to anything.
 			var related Ternary
-			if !strictVariance {
+			ambientMethod := methodBivariant && target.thisParameter != nil && !soundSourceOrContract(target.declaration)
+			if !strictVariance && (!checkReceiver || ambientMethod && checkMode&SignatureCheckModeCallback == 0) {
 				related = compareTypes(sourceThisType, targetThisType, false /*reportErrors*/)
 			}
 			if related == TernaryFalse {
@@ -1677,7 +1734,7 @@ func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature,
 				c.getTypeFacts(sourceType, TypeFactsIsUndefinedOrNull) == c.getTypeFacts(targetType, TypeFactsIsUndefinedOrNull)
 			var related Ternary
 			if callbacks {
-				related = c.compareSignaturesRelated(targetSig, sourceSig, checkMode&SignatureCheckModeStrictArity|core.IfElse(strictVariance, SignatureCheckModeStrictCallback, SignatureCheckModeBivariantCallback), reportErrors, errorReporter, compareTypes, reportUnreliableMarkers, freshSourceReturn)
+				related = c.compareSignaturesRelated(targetSig, sourceSig, checkMode&(SignatureCheckModeStrictArity|SignatureCheckModeReceiver|SignatureCheckModeStrictVoid)|core.IfElse(strictVariance, SignatureCheckModeStrictCallback, SignatureCheckModeBivariantCallback), reportErrors, errorReporter, compareTypes, reportUnreliableMarkers, freshSourceReturn)
 			} else {
 				if checkMode&SignatureCheckModeCallback == 0 && !strictVariance {
 					related = compareTypes(sourceType, targetType, false /*reportErrors*/)
@@ -1703,7 +1760,13 @@ func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature,
 		// If a signature resolution is already in-flight, skip issuing a circularity error
 		// here and just use the `any` type directly
 		targetReturnType := c.getNonCircularReturnTypeOfSignature(target)
-		if targetReturnType == c.voidType || targetReturnType == c.anyType {
+		if c.sound && targetReturnType == c.voidType && freshSourceReturn && c.soundReturnsRejectingPromise(source) {
+			if reportErrors {
+				errorReporter(diagnostics.Sound_mode_S17_Colon_0, "a void callback discards a potentially rejecting promise")
+			}
+			return TernaryFalse
+		}
+		if targetReturnType == c.anyType || targetReturnType == c.voidType && !freshSourceReturn && checkMode&SignatureCheckModeStrictVoid == 0 {
 			return result
 		}
 		sourceReturnType := c.getNonCircularReturnTypeOfSignature(source)
@@ -1796,6 +1859,9 @@ func (c *Checker) isTopSignature(s *Signature) bool {
 		var restType *Type
 		if c.isArrayType(paramType) {
 			restType = c.getTypeArguments(paramType)[0]
+			if c.sound && restType.flags&TypeFlagsNever != 0 {
+				return false
+			}
 		} else {
 			restType = paramType
 		}
@@ -1854,7 +1920,7 @@ func (c *Checker) getMinArgumentCountEx(signature *Signature, flags MinArgumentC
 		}
 		for i := minArgumentCount - 1; i >= 0; i-- {
 			t := c.getTypeAtPosition(signature, i)
-			if !someType(t, func(t *Type) bool { return t.flags&TypeFlagsVoid != 0 }) {
+			if !someType(t, acceptsVoid) || c.sound && i > 0 && signature.target != nil && i < c.getMinArgumentCount(signature.target) {
 				break
 			}
 			minArgumentCount = i
@@ -2670,6 +2736,8 @@ type Relater struct {
 	relatedInfo    []*ast.Diagnostic
 	maybeKeys      []CacheHashKey
 	maybeKeysSet   collections.Set[CacheHashKey]
+	guardedKeys    int
+	unprovedCycle  bool
 	sourceStack    []*Type
 	targetStack    []*Type
 	maybeCount     int
@@ -3248,12 +3316,16 @@ func (r *Relater) recursiveTypeRelatedTo(source *Type, target *Type, reportError
 	}
 	// If source and target are already being compared, consider them related with assumptions
 	if r.maybeKeysSet.Has(id) {
+		if r.soundVFGate() && !slices.Contains(r.maybeKeys[:r.guardedKeys], id) {
+			r.unprovedCycle = true
+			return TernaryFalse
+		}
 		return TernaryMaybe
 	}
 	// A constrained key indicates that we have type references that reference constrained
 	// type parameters. For such keys we also check against the key we would have gotten if all type parameters
 	// were unconstrained.
-	if constrained {
+	if constrained && !r.soundVFGate() {
 		broadestEquivalentId, _ := getRelationKey(source, target, intersectionState, r.relation == r.c.identityRelation, true /*ignoreConstraints*/)
 		if r.maybeKeysSet.Has(broadestEquivalentId) {
 			return TernaryMaybe
@@ -3263,7 +3335,7 @@ func (r *Relater) recursiveTypeRelatedTo(source *Type, target *Type, reportError
 		// We stop relating if we reach 100 levels of nesting. This is a backstop to catch infinite recursion
 		// that wasn't caught by isDeeplyNestedType. It will also stop relating types that truly are over 100
 		// levels deep, but those are exceedingly rare.
-		return TernaryMaybe
+		return r.incompleteComparison()
 	}
 	maybeStart := len(r.maybeKeys)
 	r.maybeKeys = append(r.maybeKeys, id)
@@ -3283,12 +3355,14 @@ func (r *Relater) recursiveTypeRelatedTo(source *Type, target *Type, reportError
 	}
 	saveReliabilityFlags := r.c.reliabilityFlags
 	r.c.reliabilityFlags = 0
+	priorCycle := r.unprovedCycle
+	r.unprovedCycle = false
 	var result Ternary
 	if r.expandingFlags == ExpandingFlagsBoth {
 		if tr := r.c.tracer; tr != nil {
 			tr.Instant(tracing.PhaseCheckTypes, "recursiveTypeRelatedTo_DepthLimit", map[string]any{"sourceId": source.id, "targetId": target.id, "depth": len(r.sourceStack), "targetDepth": len(r.targetStack)})
 		}
-		result = TernaryMaybe
+		result = r.incompleteComparison()
 	} else {
 		if tr := r.c.tracer; tr != nil {
 			defer tr.Push(tracing.PhaseCheckTypes, "structuredTypeRelatedTo", map[string]any{"sourceId": source.id, "targetId": target.id}, false)()
@@ -3304,6 +3378,12 @@ func (r *Relater) recursiveTypeRelatedTo(source *Type, target *Type, reportError
 		r.targetStack = r.targetStack[:len(r.targetStack)-1]
 	}
 	r.expandingFlags = saveExpandingFlags
+	unproved := r.unprovedCycle && result == TernaryFalse
+	r.unprovedCycle = priorCycle || unproved
+	if unproved || r.overflow && r.soundVFGate() {
+		r.resetMaybeStack(maybeStart, propagatingVarianceFlags, false)
+		return TernaryFalse
+	}
 	if result != TernaryFalse {
 		if result == TernaryTrue || (len(r.sourceStack) == 0 && len(r.targetStack) == 0) {
 			if result == TernaryTrue || result == TernaryMaybe {
@@ -3331,6 +3411,14 @@ func (r *Relater) recursiveTypeRelatedTo(source *Type, target *Type, reportError
 		return TernaryFalse
 	}
 	return result
+}
+
+func (r *Relater) incompleteComparison() Ternary {
+	if r.soundVFGate() || r.c.sound && r.c.arridDepth > 0 {
+		r.overflow = true
+		return TernaryFalse
+	}
+	return TernaryMaybe
 }
 
 func (r *Relater) resetMaybeStack(maybeStart int, propagatingVarianceFlags RelationComparisonResult, markAllAsSucceeded bool) {
@@ -3431,10 +3519,13 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 	var originalErrorChain *ErrorChain
 	saveErrorState := r.getErrorState()
 	relateVariances := func(sourceTypeArguments []*Type, targetTypeArguments []*Type, variances []VarianceFlags, intersectionState IntersectionState) (Ternary, bool) {
-		if result = r.typeArgumentsRelatedTo(sourceTypeArguments, targetTypeArguments, variances, reportErrors, intersectionState); result != TernaryFalse {
+		maybeStart := len(r.maybeKeys)
+		var recursiveArgument int
+		result, recursiveArgument = r.typeArgumentsRelatedTo(sourceTypeArguments, targetTypeArguments, variances, reportErrors, intersectionState)
+		if result != TernaryFalse {
 			return result, true
 		}
-		if core.Some(variances, func(v VarianceFlags) bool { return v&VarianceFlagsAllowsStructuralFallback != 0 }) {
+		if r.relation == r.c.libraryInheritanceRelation || core.Some(variances, func(v VarianceFlags) bool { return v&VarianceFlagsAllowsStructuralFallback != 0 }) {
 			// If some type parameter was `Unmeasurable` or `Unreliable`, and we couldn't pass by assuming it was identical, then we
 			// have to allow a structural fallback check
 			// We elide the variance-based error elaborations, since those might not be too helpful, since we'll potentially
@@ -3487,6 +3578,16 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 			// is a Ternary.Maybe for example caused by the recursion depth limiter.
 			originalErrorChain = r.errorChain
 			r.restoreErrorState(saveErrorState)
+			if r.c.sound {
+				r.resetMaybeStack(maybeStart, 0, false)
+				if recursiveArgument >= 0 {
+					from, to := targetTypeArguments[recursiveArgument], sourceTypeArguments[recursiveArgument]
+					if prop := r.c.getUnmatchedProperty(from, to, false, false); prop != nil && r.c.shouldReportUnmatchedPropertyError(from, to) {
+						r.reportUnmatchedProperty(from, to, prop, false)
+						return TernaryFalse, true
+					}
+				}
+			}
 		}
 		return TernaryFalse, false
 	}
@@ -3726,7 +3827,7 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 		// If we reach 10 levels of nesting for the same conditional type, assume it is an infinitely expanding recursive
 		// conditional type and bail out with a Ternary.Maybe result.
 		if r.c.isDeeplyNestedType(target, r.targetStack, 10) {
-			return TernaryMaybe
+			return r.incompleteComparison()
 		}
 		c := target.AsConditionalType()
 		// We check for a relationship to a conditional type target only when the conditional type has no
@@ -3907,7 +4008,7 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 		// If we reach 10 levels of nesting for the same conditional type, assume it is an infinitely expanding recursive
 		// conditional type and bail out with a Ternary.Maybe result.
 		if r.c.isDeeplyNestedType(source, r.sourceStack, 10) {
-			return TernaryMaybe
+			return r.incompleteComparison()
 		}
 		if target.flags&TypeFlagsConditional != 0 {
 			// Two conditional types 'T1 extends U1 ? X1 : Y1' and 'T2 extends U2 ? X2 : Y2' are related if
@@ -4003,6 +4104,9 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 			return TernaryFalse
 		}
 		switch {
+		case r.soundVFGate() && source.objectFlags&ObjectFlagsReference != 0 && target.objectFlags&ObjectFlagsReference != 0 &&
+			r.c.isReferenceToType(source, r.c.getGlobalPromiseType()) && r.c.isReferenceToType(target, r.c.getGlobalPromiseLikeType()):
+			return r.isRelatedTo(r.c.getTypeArguments(source)[0], r.c.getTypeArguments(target)[0], RecursionFlagsBoth, reportErrors)
 		case source.objectFlags&ObjectFlagsReference != 0 && target.objectFlags&ObjectFlagsReference != 0 && source.Target() == target.Target() && !isTupleType(source) && !r.c.isMarkerType(source) && !r.c.isMarkerType(target):
 			// When strictNullChecks is disabled, the element type of the empty array literal is undefinedWideningType,
 			// and an empty array literal wouldn't be assignable to a `never[]` without this check.
@@ -4017,7 +4121,7 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 			// `const xs: (string|number)[] = ["a"]`) is exempt: nothing else aliases it yet, so
 			// there is no other live binding for the rule to protect.
 			if source.Target() == r.c.globalArrayType &&
-				source.objectFlags&ObjectFlagsArrayLiteral == 0 && r.soundVFGate() {
+				source.objectFlags&ObjectFlagsArrayLiteral == 0 && (r.soundVFGate() || r.c.sound && r.relation == r.c.varianceRelation) {
 				if identical, decided := r.soundArrayElementsIdentical(source, target); decided {
 					if identical != TernaryFalse {
 						return TernaryTrue
@@ -4031,14 +4135,24 @@ func (r *Relater) structuredTypeRelatedToWorker(source *Type, target *Type, repo
 					}
 					return TernaryFalse
 				}
-				// Declined at the nesting bound. That is not a verdict, so fall through to the
-				// covariant table below, which decides inside this relater with the cycle guard,
-				// the depth backstop and the work budget all intact.
 			}
 			// We have type references to the same generic type, and the type references are not marker
 			// type references (which are intended by be compared structurally). Obtain the variance
 			// information for the type parameters and relate the type arguments accordingly.
-			variances := r.c.getVariancesEx(source.Target(), r.soundVFGate() && r.c.soundRefElemsReachable(source, target))
+			variances := r.c.getVariancesEx(source.Target(), r.soundVFGate())
+			if r.soundVFGate() || r.relation == r.c.soundReceiverRelation || r.c.sound && r.relation == r.c.strictSubtypeRelation {
+				checked := r.c.soundIteratorVariances(source.Target(), variances)
+				if len(checked) == 3 && checked[2] != variances[2] {
+					from, to := r.c.getTypeArguments(source)[2], r.c.getTypeArguments(target)[2]
+					if to == r.c.anyType {
+						to = r.c.unknownType
+					}
+					if r.isRelatedTo(to, from, RecursionFlagsBoth, reportErrors) == TernaryFalse {
+						return TernaryFalse
+					}
+				}
+				variances = checked
+			}
 			// We return Ternary.Maybe for a recursive invocation of getVariances (signaled by emptyArray). This
 			// effectively means we measure variance only from type parameter occurrences that aren't nested in
 			// recursive instantiations of the generic type.
@@ -4173,11 +4287,6 @@ func (r *Relater) soundArrayElementsIdentical(source *Type, target *Type) (Terna
 	if sourceElement == targetElement {
 		return TernaryTrue, true
 	}
-	// Neither element type is reachable from sound-compiled source, so this array is a
-	// trust-boundary value and keeps the ordinary covariant rule.
-	if !r.c.soundArrElemsReachable(sourceElement, targetElement) {
-		return TernaryFalse, false
-	}
 	// The wildcard stands for every instantiation at once and is related to and from all types
 	// (see isSimpleTypeRelatedTo). It is identical to none of them, so answering here would
 	// resolve `T[] extends X[] ? A : B` to B for every T, including T = X, before any
@@ -4189,17 +4298,10 @@ func (r *Relater) soundArrayElementsIdentical(source *Type, target *Type) (Terna
 	return r.soundIdenticalBounded(sourceElement, targetElement)
 }
 
-// soundIdenticalBounded asks whether two types are identical, under the nesting bound above.
-// The second result is false when it declines, which is not a verdict: the caller falls back
-// to a comparison that runs inside its own relater, where the guards still apply.
-//
-// Only the sound rules use it. The Unmeasurable branch of typeArgumentsRelatedTo shares the
-// fresh-relater hole but must not share the bound, because bounding it would change what a
-// nested Unmeasurable question answers outside sound mode.
 func (r *Relater) soundIdenticalBounded(source *Type, target *Type) (Ternary, bool) {
 	c := r.c
 	if c.arridDepth >= soundArridDepth {
-		return TernaryFalse, false
+		return r.incompleteComparison(), true
 	}
 	c.arridDepth++
 	result := c.compareTypesIdentical(source, target)
@@ -4211,9 +4313,7 @@ func (r *Relater) soundIdenticalBounded(source *Type, target *Type) (Ternary, bo
 //
 // A mutable data property is read and written through the same declared type, so a source
 // whose property is narrower cannot stand in for the target: a write through the target's
-// view puts a value in it that a reader through the source's view does not expect. Only a
-// property the target itself declares in sound-compiled source is governed, and only when
-// the question is a value flow.
+// view puts a value in it that a reader through the source's view does not expect.
 //
 // Three kinds of member are exempt, each for its own reason. A readonly property has no write
 // position. A method-syntax member is not writable either, so function subtyping already
@@ -4238,7 +4338,7 @@ func (r *Relater) soundPropInvariant(source *Type, targetProp *ast.Symbol) bool 
 			return false
 		}
 	}
-	return slices.ContainsFunc(targetProp.Declarations, r.c.soundGateApplies)
+	return true
 }
 
 // soundPropUninhabitedMarker reports whether t is a phantom variance marker: an object type
@@ -4271,31 +4371,23 @@ func (c *Checker) soundPropUninhabitedMarker(t *Type) bool {
 		return false
 	}
 	return !slices.ContainsFunc(signatures, func(sig *Signature) bool {
-		return !slices.ContainsFunc(sig.parameters, func(param *ast.Symbol) bool {
+		required := min(len(sig.parameters), int(sig.minArgumentCount))
+		return !slices.ContainsFunc(sig.parameters[:required], func(param *ast.Symbol) bool {
 			return c.getTypeOfSymbol(param).flags&TypeFlagsNever != 0
 		})
 	})
 }
 
-// soundPropIdentical is the invariance question itself, with the same crash-safe mechanism as
-// the array rule: a nested identity question declines rather than answers.
 func (r *Relater) soundPropIdentical(sourceType *Type, targetType *Type) (Ternary, bool) {
 	if sourceType == targetType {
-		return TernaryTrue, true
-	}
-	// `any` is the declared escape hatch and keeps its pass. `unknown` does not: it is a
-	// legitimate wide type, and a mutable `unknown` property is exactly what this rule has to
-	// protect. Passing it reopens the widening hole the rule exists to close, with no `any`,
-	// no assertion and no declaration file anywhere in the program.
-	if sourceType.flags&TypeFlagsAny != 0 || targetType.flags&TypeFlagsAny != 0 {
 		return TernaryTrue, true
 	}
 	return r.soundIdenticalBounded(sourceType, targetType)
 }
 
-func (r *Relater) typeArgumentsRelatedTo(sources []*Type, targets []*Type, variances []VarianceFlags, reportErrors bool, intersectionState IntersectionState) Ternary {
+func (r *Relater) typeArgumentsRelatedTo(sources []*Type, targets []*Type, variances []VarianceFlags, reportErrors bool, intersectionState IntersectionState) (Ternary, int) {
 	if len(sources) != len(targets) && r.relation == r.c.identityRelation {
-		return TernaryFalse
+		return TernaryFalse, -1
 	}
 	length := min(len(sources), len(targets))
 	result := TernaryTrue
@@ -4308,6 +4400,9 @@ func (r *Relater) typeArgumentsRelatedTo(sources []*Type, targets []*Type, varia
 			varianceFlags = variances[i]
 		}
 		variance := varianceFlags & VarianceFlagsVarianceMask
+		if varianceFlags&VarianceFlagsReceiver != 0 && (r.soundVFGate() || r.relation == r.c.soundReceiverRelation || r.c.sound && r.relation == r.c.strictSubtypeRelation) {
+			variance = VarianceFlagsInvariant
+		}
 		// We ignore arguments for independent type parameters (because they're never witnessed).
 		if variance != VarianceFlagsIndependent {
 			s := sources[i]
@@ -4358,19 +4453,22 @@ func (r *Relater) typeArgumentsRelatedTo(sources []*Type, targets []*Type, varia
 					// In the invariant case we first compare covariantly, and only when that
 					// succeeds do we proceed to compare contravariantly. Thus, error elaboration
 					// will typically be based on the covariant check.
+					start, chain := len(r.maybeKeys), r.errorChain
 					related = r.isRelatedToEx(s, t, RecursionFlagsBoth, reportErrors, nil /*headMessage*/, intersectionState)
 					if related != TernaryFalse {
 						related &= r.isRelatedToEx(t, s, RecursionFlagsBoth, reportErrors, nil /*headMessage*/, intersectionState)
+					} else if r.c.sound && reportErrors && len(r.maybeKeys) > start && r.errorChain != nil && r.errorChain.next == chain {
+						return TernaryFalse, i
 					}
 				}
 			}
 			if related == TernaryFalse {
-				return TernaryFalse
+				return TernaryFalse, -1
 			}
 			result &= related
 		}
 	}
-	return result
+	return result, -1
 }
 
 // A type [P in S]: X is related to a type [Q in T]: Y if T is related to S and X' is
@@ -4386,7 +4484,13 @@ func (r *Relater) mappedTypeRelatedTo(source *Type, target *Type, reportErrors b
 		if result := r.isRelatedTo(targetConstraint, sourceConstraint, RecursionFlagsBoth, reportErrors); result != TernaryFalse {
 			mapper := newSimpleTypeMapper(r.c.getTypeParameterFromMappedType(source), r.c.getTypeParameterFromMappedType(target))
 			if r.c.instantiateType(r.c.getNameTypeFromMappedType(source), mapper) == r.c.instantiateType(r.c.getNameTypeFromMappedType(target), mapper) {
-				return result & r.isRelatedTo(r.c.instantiateType(r.c.getTemplateTypeFromMappedType(source), mapper), r.c.getTemplateTypeFromMappedType(target), RecursionFlagsBoth, reportErrors)
+				from := r.c.instantiateType(r.c.getTemplateTypeFromMappedType(source), mapper)
+				to := r.c.getTemplateTypeFromMappedType(target)
+				if r.c.sound && r.relation == r.c.varianceRelation && getMappedTypeModifiers(target)&MappedTypeModifiersIncludeReadonly == 0 && r.c.getHomomorphicTypeVariable(target) == nil {
+					identical, _ := r.soundPropIdentical(from, to)
+					return result & identical
+				}
+				return result & r.isRelatedTo(from, to, RecursionFlagsBoth, reportErrors)
 			}
 		}
 	}
@@ -4618,6 +4722,12 @@ func (r *Relater) propertiesRelatedTo(source *Type, target *Type, reportErrors b
 					targetCheckType = r.c.removeMissingType(targetType, targetFlags&ElementFlagsOptional != 0)
 				}
 				related := r.isRelatedToEx(sourceType, targetCheckType, RecursionFlagsBoth, reportErrors, nil /*headMessage*/, intersectionState)
+				if related != TernaryFalse && r.soundVFGate() && !target.TargetTupleType().readonly && source.objectFlags&ObjectFlagsArrayLiteral == 0 {
+					if sourceFlags != targetFlags {
+						return TernaryFalse
+					}
+					related, _ = r.soundPropIdentical(sourceType, targetCheckType)
+				}
 				if related == TernaryFalse {
 					if reportErrors && (targetArity > 1 || sourceArity > 1) {
 						if targetHasRestElement && sourcePosition >= targetStartCount && sourcePositionFromEnd >= targetEndCount && targetStartCount != sourceArity-targetEndCount-1 {
@@ -4657,11 +4767,24 @@ func (r *Relater) propertiesRelatedTo(source *Type, target *Type, reportErrors b
 	// We only call this for union target types when we're attempting to do excess property checking - in those cases, we want to get _all possible props_
 	// from the target union, across all members
 	properties := r.c.getPropertiesOfType(target)
+	if r.soundExplaining && reportErrors && r.soundVFGate() {
+		properties = slices.Clone(properties)
+		slices.SortStableFunc(properties, func(a, b *ast.Symbol) int {
+			return int(a.Flags&ast.SymbolFlagsMethod) - int(b.Flags&ast.SymbolFlagsMethod)
+		})
+	}
 	numericNamesOnly := isTupleType(source) && isTupleType(target)
 	for _, targetProp := range excludeProperties(properties, excludedProperties) {
 		name := targetProp.Name
 		if targetProp.Flags&ast.SymbolFlagsPrototype == 0 && (!numericNamesOnly || isNumericLiteralName(name) || name == "length") && (!optionalsOnly || targetProp.Flags&ast.SymbolFlagsOptional != 0) {
 			sourceProp := r.c.getPropertyOfType(source, name)
+			if r.soundVFGate() && sourceProp == nil && targetProp.Flags&ast.SymbolFlagsOptional != 0 &&
+				(source.objectFlags&(ObjectFlagsFreshLiteral|ObjectFlagsSoundFreshReturn) == 0 || source.objectFlags&ObjectFlagsContainsSpread != 0) {
+				if reportErrors {
+					r.reportError(diagnostics.Sound_mode_Colon_the_source_may_hide_an_incompatible_property_0, r.c.symbolToString(targetProp))
+				}
+				return TernaryFalse
+			}
 			if sourceProp != nil && sourceProp != targetProp {
 				related := r.propertyRelatedTo(source, target, sourceProp, targetProp, r.c.getNonMissingTypeOfSymbol, reportErrors, intersectionState, r.relation == r.c.comparableRelation)
 				if related == TernaryFalse {
@@ -4675,6 +4798,12 @@ func (r *Relater) propertiesRelatedTo(source *Type, target *Type, reportErrors b
 }
 
 func (r *Relater) propertyRelatedTo(source *Type, target *Type, sourceProp *ast.Symbol, targetProp *ast.Symbol, getTypeOfSourceProperty func(sym *ast.Symbol) *Type, reportErrors bool, intersectionState IntersectionState, skipOptional bool) Ternary {
+	if r.soundVFGate() && sourceProp == r.c.getPropertyOfObjectType(r.c.globalObjectType, sourceProp.Name) && r.c.getApplicableIndexInfoForName(source, sourceProp.Name) != nil {
+		if reportErrors {
+			r.reportError(diagnostics.Sound_mode_Colon_cannot_prove_0, "that an index entry does not shadow '"+sourceProp.Name+"'")
+		}
+		return TernaryFalse
+	}
 	sourcePropFlags := getDeclarationModifierFlagsFromSymbol(sourceProp)
 	targetPropFlags := getDeclarationModifierFlagsFromSymbol(targetProp)
 	switch {
@@ -4708,24 +4837,38 @@ func (r *Relater) propertyRelatedTo(source *Type, target *Type, sourceProp *ast.
 	// while {a: whatever} is a subtype of {readonly a: whatever}.
 	// This ensures the subtype relationship is ordered, and preventing declaration order
 	// from deciding which type "wins" in union subtype reduction.
-	// They're still assignable to one another, since `readonly` doesn't affect assignability.
-	// This is only applied during the strictSubtypeRelation -- currently used in subtype reduction
-	if r.relation == r.c.strictSubtypeRelation && r.c.isReadonlySymbol(sourceProp) && !r.c.isReadonlySymbol(targetProp) {
+	protectedMethod := r.soundVFGate() && sourceProp.Flags&ast.SymbolFlagsMethod != 0 && targetProp.Flags&ast.SymbolFlagsMethod == 0 &&
+		(sourceProp.Name == "toString" || sourceProp.Name == "toJSON" || IsKnownSymbol(sourceProp))
+	if (r.soundVFGate() || r.relation == r.c.strictSubtypeRelation) &&
+		(r.c.isReadonlySymbol(sourceProp) || protectedMethod || r.soundVFGate() && r.c.soundProtectedBuiltin(sourceProp)) && !r.c.isReadonlySymbol(targetProp) {
+		if reportErrors && r.soundVFGate() {
+			r.reportError(diagnostics.Sound_mode_Colon_cannot_grant_write_access_to_readonly_property_0, r.c.symbolToString(targetProp))
+		}
 		return TernaryFalse
 	}
-	if r.soundPropInvariant(source, targetProp) && !r.c.soundPropUninhabitedMarker(r.c.getNonMissingTypeOfSymbol(targetProp)) {
+	if r.soundVFGate() && (sourceProp.Flags|targetProp.Flags)&ast.SymbolFlagsAccessor != 0 && !r.c.isReadonlySymbol(targetProp) {
+		from := r.c.getWriteTypeOfSymbol(targetProp)
+		to := r.c.getWriteTypeOfSymbol(sourceProp)
+		if r.compareGuarded(from, to, reportErrors, intersectionState) == TernaryFalse {
+			if reportErrors {
+				r.reportError(diagnostics.Types_of_property_0_are_incompatible, r.c.symbolToString(targetProp))
+			}
+			return TernaryFalse
+		}
+	} else if r.soundPropInvariant(source, targetProp) {
 		sourceType := getTypeOfSourceProperty(sourceProp)
 		targetType := r.c.getNonMissingTypeOfSymbol(targetProp)
-		if targetProp.Flags&ast.SymbolFlagsOptional != 0 {
-			// An optional property reads as `T | undefined` under every view, so whether a
-			// declared type carries `missing` or `undefined` cannot change any read. The only
-			// difference is permission to write an explicit `undefined`, which
-			// exactOptionalPropertyTypes governs on its own. Normalise both sides so the
-			// invariance question is about `T`.
-			sourceType = r.c.getTypeWithFacts(sourceType, TypeFactsNEUndefined)
-			targetType = r.c.getTypeWithFacts(targetType, TypeFactsNEUndefined)
+		if targetProp.Flags&ast.SymbolFlagsOptional != 0 && sourceProp.Flags&ast.SymbolFlagsOptional == 0 {
+			if reportErrors {
+				r.reportError(diagnostics.Property_0_is_optional_in_type_1_but_required_in_type_2, targetProp.Name, r.c.TypeToString(target), r.c.TypeToString(source))
+			}
+			return TernaryFalse
 		}
-		if identical, decided := r.soundPropIdentical(sourceType, targetType); decided && identical == TernaryFalse {
+		identical := TernaryTrue
+		if !r.c.soundPropUninhabitedMarker(targetType) || !r.c.soundPropUninhabitedMarker(sourceType) {
+			identical, _ = r.soundPropIdentical(sourceType, targetType)
+		}
+		if identical == TernaryFalse {
 			if reportErrors {
 				// The reason goes on first so it ends the chain: without it the reader is told
 				// the property types are incompatible but not that the rule asked for identity.
@@ -4737,12 +4880,27 @@ func (r *Relater) propertyRelatedTo(source *Type, target *Type, sourceProp *ast.
 		}
 	}
 	// If the target comes from a partial union prop, allow `undefined` in the target type
-	related := r.isPropertySymbolTypeRelated(sourceProp, targetProp, getTypeOfSourceProperty, reportErrors, intersectionState)
+	related := r.isPropertySymbolTypeRelated(source, target, sourceProp, targetProp, getTypeOfSourceProperty, reportErrors, intersectionState)
 	if related == TernaryFalse {
 		if reportErrors {
 			r.reportError(diagnostics.Types_of_property_0_are_incompatible, r.c.symbolToString(targetProp))
 		}
 		return TernaryFalse
+	}
+	if (r.soundVFGate() || r.relation == r.c.soundReceiverRelation) &&
+		IsKnownSymbol(targetProp) && targetProp.Name == r.c.getPropertyNameForKnownSymbolName("iterator") &&
+		r.c.soundSparseArray(source) && !r.c.soundSparseArray(target) {
+		method := r.c.getNonNullableTypeIfNeeded(r.c.getTypeOfSymbol(targetProp))
+		for _, sig := range r.c.getSignaturesOfType(method, SignatureKindCall) {
+			iterator := r.c.getReturnTypeOfSignature(sig)
+			yielded := r.c.getIterationTypesOfIterator(iterator, r.c.syncIterationTypesResolver, nil, nil).yieldType
+			if yielded != nil && r.isRelatedTo(r.c.undefinedType, yielded, RecursionFlagsBoth, reportErrors) == TernaryFalse {
+				if reportErrors {
+					r.reportError(diagnostics.Types_of_property_0_are_incompatible, r.c.symbolToString(targetProp))
+				}
+				return TernaryFalse
+			}
+		}
 	}
 	// When checking for comparability, be more lenient with optional properties.
 	if !skipOptional && sourceProp.Flags&ast.SymbolFlagsOptional != 0 && targetProp.Flags&ast.SymbolFlagsClassMember != 0 && targetProp.Flags&ast.SymbolFlagsOptional == 0 {
@@ -4761,7 +4919,7 @@ func (r *Relater) propertyRelatedTo(source *Type, target *Type, sourceProp *ast.
 	return related
 }
 
-func (r *Relater) isPropertySymbolTypeRelated(sourceProp *ast.Symbol, targetProp *ast.Symbol, getTypeOfSourceProperty func(sym *ast.Symbol) *Type, reportErrors bool, intersectionState IntersectionState) Ternary {
+func (r *Relater) isPropertySymbolTypeRelated(source, target *Type, sourceProp *ast.Symbol, targetProp *ast.Symbol, getTypeOfSourceProperty func(sym *ast.Symbol) *Type, reportErrors bool, intersectionState IntersectionState) Ternary {
 	targetIsOptional := r.c.strictNullChecks && targetProp.CheckFlags&ast.CheckFlagsPartial != 0
 	effectiveTarget := r.c.addOptionalityEx(r.c.getNonMissingTypeOfSymbol(targetProp), false /*isProperty*/, targetIsOptional)
 	// source could resolve to `any` and that's not related to `unknown` target under strict subtype relation
@@ -4769,7 +4927,25 @@ func (r *Relater) isPropertySymbolTypeRelated(sourceProp *ast.Symbol, targetProp
 		return TernaryTrue
 	}
 	effectiveSource := getTypeOfSourceProperty(sourceProp)
-	return r.isRelatedToEx(effectiveSource, effectiveTarget, RecursionFlagsBoth, reportErrors, nil /*headMessage*/, intersectionState)
+	if (r.soundVFGate() || r.relation == r.c.soundReceiverRelation) && r.c.soundArrayIteratorMethod(effectiveSource) &&
+		!isTupleType(target) && !r.c.soundSparseArray(target) {
+		to := r.c.getSingleCallSignature(r.c.getNonNullableTypeIfNeeded(effectiveTarget))
+		if !IsKnownSymbol(sourceProp) || to == nil || to.thisParameter != nil || r.c.soundImplicitReceiver(to) == nil {
+			effectiveSource = r.c.soundArrayIteratorSignature(effectiveSource, nil)
+		}
+	}
+	if r.soundVFGate() && r.c.soundLiteralCallbackFits(source, sourceProp, effectiveSource, effectiveTarget, false) {
+		return TernaryTrue
+	}
+	return r.compareGuarded(effectiveSource, effectiveTarget, reportErrors, intersectionState)
+}
+
+func (r *Relater) compareGuarded(source, target *Type, reportErrors bool, intersectionState IntersectionState) Ternary {
+	prev := r.guardedKeys
+	r.guardedKeys = len(r.maybeKeys)
+	result := r.isRelatedToEx(source, target, RecursionFlagsBoth, reportErrors, nil, intersectionState)
+	r.guardedKeys = prev
+	return result
 }
 
 func (r *Relater) reportUnmatchedProperty(source *Type, target *Type, unmatchedProperty *ast.Symbol, requireOptionalProperties bool) {
@@ -4922,13 +5098,24 @@ func (r *Relater) signaturesRelatedTo(source *Type, target *Type, kind Signature
 		eraseGenerics := r.relation == r.c.comparableRelation
 		result = r.signatureRelatedTo(sourceSignatures[0], targetSignatures[0], eraseGenerics, reportErrors, intersectionState)
 	default:
+		if r.soundVFGate() && kind == SignatureKindCall && len(sourceSignatures) > 1 && len(targetSignatures) == 1 {
+			t := targetSignatures[0]
+			if len(t.typeParameters) == 0 && r.c.soundFixedCall(t, 1) && r.c.getReturnTypeOfSignature(t) == r.c.voidType {
+				if domain := r.c.getTypeAtPosition(t, 0); domain.flags&TypeFlagsUnion != 0 {
+					targetSignatures = core.Map(domain.Types(), func(member *Type) *Signature {
+						param := r.c.createSymbolWithType(t.parameters[0], member)
+						return r.c.newSignature(SignatureFlagsNone, t.declaration, nil, nil, []*ast.Symbol{param}, r.c.voidType, nil, 1)
+					})
+				}
+			}
+		}
 	outer:
 		for _, t := range targetSignatures {
 			saveErrorState := r.getErrorState()
 			// Only elaborate errors from the first failure
 			shouldElaborateErrors := reportErrors
 			for _, s := range sourceSignatures {
-				related := r.signatureRelatedTo(s, t, true /*erase*/, shouldElaborateErrors, intersectionState)
+				related := r.signatureRelatedTo(s, t, !r.soundVFGate(), shouldElaborateErrors, intersectionState)
 				if related != TernaryFalse {
 					result &= related
 					r.restoreErrorState(saveErrorState)
@@ -4973,20 +5160,27 @@ func (r *Relater) constructorVisibilitiesAreCompatible(sourceSignature *Signatur
 func (r *Relater) signatureRelatedTo(source *Signature, target *Signature, erase bool, reportErrors bool, intersectionState IntersectionState) Ternary {
 	checkMode := SignatureCheckModeNone
 	switch {
+	case r.relation == r.c.soundReceiverRelation:
+		checkMode = SignatureCheckModeReceiver | SignatureCheckModeStrictVoid
+	case r.relation == r.c.soundOverrideRelation:
+		checkMode = SignatureCheckModeStrictVoid
 	case r.relation == r.c.subtypeRelation:
 		checkMode = SignatureCheckModeStrictTopSignature
 	case r.relation == r.c.strictSubtypeRelation:
 		checkMode = SignatureCheckModeStrictTopSignature | SignatureCheckModeStrictArity
+		if r.c.sound {
+			checkMode |= SignatureCheckModeReceiver | SignatureCheckModeStrictVoid
+		}
 	}
 	if erase {
 		source = r.c.getErasedSignature(source)
 		target = r.c.getErasedSignature(target)
 	}
 	isRelatedToWorker := func(source *Type, target *Type, reportErrors bool) Ternary {
-		return r.isRelatedToEx(source, target, RecursionFlagsBoth, reportErrors, nil /*headMessage*/, intersectionState)
+		return r.compareGuarded(source, target, reportErrors, intersectionState)
 	}
 	if r.soundVFGate() && len(source.typeParameters) != 0 &&
-		len(source.typeParameters) == len(target.typeParameters) && !core.Same(source.typeParameters, target.typeParameters) {
+		!core.Same(source.typeParameters, target.typeParameters) && r.c.compareTypeParametersIdentical(source.typeParameters, target.typeParameters) {
 		// Assignability of two generic signatures is existential: the source is assignable when
 		// *some* instantiation of it relates to the target with the target's own parameters held
 		// rigid. Upstream tries one candidate, the one inference produces. The positional
@@ -5039,14 +5233,28 @@ func (r *Relater) indexSignaturesRelatedTo(source *Type, target *Type, sourceIsP
 	targetHasStringIndex := core.Some(indexInfos, func(info *IndexInfo) bool { return info.keyType == r.c.stringType })
 	result := TernaryTrue
 	for _, targetInfo := range indexInfos {
+		if r.soundVFGate() && !targetInfo.isReadonly && source.objectFlags&ObjectFlagsFreshLiteral != 0 {
+			if literal := soundLiteralNodeOf(source); literal != nil && core.Some(literal.Properties(), func(p *ast.Node) bool {
+				return ast.IsAccessor(p) || ast.IsPropertyAssignment(p) && ast.IsProtoSetter(p.Name())
+			}) {
+				if reportErrors {
+					r.reportError(diagnostics.Sound_mode_Colon_cannot_prove_0, "that an index write cannot invoke an accessor")
+				}
+				return TernaryFalse
+			}
+		}
 		var related Ternary
 		switch {
-		case r.relation != r.c.strictSubtypeRelation && !sourceIsPrimitive && targetHasStringIndex && targetInfo.valueType.flags&TypeFlagsAny != 0:
+		case !r.soundVFGate() && r.relation != r.c.strictSubtypeRelation && !sourceIsPrimitive && targetHasStringIndex && targetInfo.valueType.flags&TypeFlagsAny != 0:
 			related = TernaryTrue
 		case r.c.isGenericMappedType(source) && targetHasStringIndex:
 			related = r.isRelatedTo(r.c.getTemplateTypeFromMappedType(source), targetInfo.valueType, RecursionFlagsBoth, reportErrors)
 		default:
 			related = r.typeRelatedToIndexInfo(source, targetInfo, reportErrors, intersectionState)
+		}
+		if related != TernaryFalse && r.soundVFGate() && !targetInfo.isReadonly &&
+			source.objectFlags&(ObjectFlagsFreshLiteral|ObjectFlagsSoundFreshReturn|ObjectFlagsArrayLiteral) == 0 {
+			related &= r.soundWritableIndexRelatedTo(source, target, targetInfo, reportErrors, intersectionState)
 		}
 		if related == TernaryFalse {
 			return TernaryFalse
@@ -5056,15 +5264,46 @@ func (r *Relater) indexSignaturesRelatedTo(source *Type, target *Type, sourceIsP
 	return result
 }
 
+func (r *Relater) soundWritableIndexRelatedTo(source, target *Type, index *IndexInfo, reportErrors bool, intersectionState IntersectionState) Ternary {
+	result := TernaryTrue
+	for _, prop := range r.c.getPropertiesOfType(source) {
+		if !r.c.soundIndexIncludesProperty(index.keyType, prop) || r.c.getPropertyOfTypeEx(target, prop.Name, true, false) != nil {
+			continue
+		}
+		if prop.Flags&ast.SymbolFlagsOptional != 0 && !r.c.isReadonlySymbol(prop) {
+			if identical, _ := r.soundPropIdentical(r.c.getWriteTypeOfSymbol(prop), index.valueType); identical != TernaryFalse {
+				result &= identical
+				continue
+			}
+		}
+		if reportErrors {
+			r.reportError(diagnostics.Property_0_is_incompatible_with_index_signature, r.c.symbolToString(prop))
+		}
+		return TernaryFalse
+	}
+	for _, info := range r.c.getIndexInfosOfType(source) {
+		if r.c.getIndexInfoOfType(target, info.keyType) == nil && r.c.soundIndexKeysOverlap(info.keyType, index.keyType) {
+			result &= r.indexInfoRelatedTo(source, info, index, reportErrors, intersectionState)
+			if result == TernaryFalse {
+				return result
+			}
+		}
+	}
+	return result
+}
+
 func (r *Relater) typeRelatedToIndexInfo(source *Type, targetInfo *IndexInfo, reportErrors bool, intersectionState IntersectionState) Ternary {
 	sourceInfo := r.c.getApplicableIndexInfo(source, targetInfo.keyType)
 	if sourceInfo != nil {
-		return r.indexInfoRelatedTo(sourceInfo, targetInfo, reportErrors, intersectionState)
+		if r.soundVFGate() && source.objectFlags&ObjectFlagsArrayLiteral != 0 && isTupleType(source) && targetInfo.keyType == r.c.numberType {
+			return r.compareGuarded(sourceInfo.valueType, targetInfo.valueType, reportErrors, intersectionState)
+		}
+		return r.indexInfoRelatedTo(source, sourceInfo, targetInfo, reportErrors, intersectionState)
 	}
 	// Intersection constituents are never considered to have an inferred index signature. Also, in the strict subtype relation,
 	// only fresh object literals are considered to have inferred index signatures. This ensures { [x: string]: xxx } <: {} but
 	// not vice-versa. Without this rule, those types would be mutual strict subtypes.
-	if intersectionState&IntersectionStateSource == 0 && (r.relation != r.c.strictSubtypeRelation || source.objectFlags&ObjectFlagsFreshLiteral != 0) && r.c.isObjectTypeWithInferableIndex(source) {
+	if intersectionState&IntersectionStateSource == 0 && (r.relation != r.c.strictSubtypeRelation && !r.soundVFGate() || source.objectFlags&ObjectFlagsFreshLiteral != 0) && r.c.isObjectTypeWithInferableIndex(source) {
 		return r.membersRelatedToIndexInfo(source, targetInfo, reportErrors, intersectionState)
 	}
 	if reportErrors {
@@ -5121,7 +5360,7 @@ func (r *Relater) membersRelatedToIndexInfo(source *Type, targetInfo *IndexInfo,
 	}
 	for _, info := range r.c.getIndexInfosOfType(source) {
 		if r.c.isApplicableIndexType(info.keyType, keyType) {
-			related := r.indexInfoRelatedTo(info, targetInfo, reportErrors, intersectionState)
+			related := r.indexInfoRelatedTo(source, info, targetInfo, reportErrors, intersectionState)
 			if !(related != 0) {
 				return TernaryFalse
 			}
@@ -5131,8 +5370,15 @@ func (r *Relater) membersRelatedToIndexInfo(source *Type, targetInfo *IndexInfo,
 	return result
 }
 
-func (r *Relater) indexInfoRelatedTo(sourceInfo *IndexInfo, targetInfo *IndexInfo, reportErrors bool, intersectionState IntersectionState) Ternary {
-	related := r.isRelatedToEx(sourceInfo.valueType, targetInfo.valueType, RecursionFlagsBoth, reportErrors, nil /*headMessage*/, intersectionState)
+func (r *Relater) indexInfoRelatedTo(source *Type, sourceInfo *IndexInfo, targetInfo *IndexInfo, reportErrors bool, intersectionState IntersectionState) Ternary {
+	related := r.compareGuarded(sourceInfo.valueType, targetInfo.valueType, reportErrors, intersectionState)
+	if !targetInfo.isReadonly && related != TernaryFalse && (r.soundVFGate() || r.c.sound && r.relation == r.c.varianceRelation && !r.c.isArrayType(source)) {
+		if sourceInfo.isReadonly {
+			related = TernaryFalse
+		} else {
+			related, _ = r.soundPropIdentical(sourceInfo.valueType, targetInfo.valueType)
+		}
+	}
 	if related == TernaryFalse && reportErrors {
 		if sourceInfo.keyType == targetInfo.keyType {
 			r.reportError(diagnostics.X_0_index_signatures_are_incompatible, r.c.TypeToString(sourceInfo.keyType))
@@ -5206,6 +5452,13 @@ func (r *Relater) reportErrorResults(originalSource *Type, originalTarget *Type,
 
 func (r *Relater) reportRelationError(message *diagnostics.Message, source *Type, target *Type) {
 	sourceType, targetType := r.c.getTypeNamesForErrorDisplay(source, target)
+	if r.c.sound && r.getChainMessage(0) == diagnostics.The_this_types_of_each_signature_are_incompatible {
+		from, to := r.c.getSingleCallSignature(source), r.c.getSingleCallSignature(target)
+		if from != nil && from.thisParameter != nil && to != nil && to.thisParameter == nil {
+			sourceType = r.c.TypeToString(source)
+			targetType = r.c.typeToStringEx(target, nil, TypeFormatFlagsOmitThisParameter, nil)
+		}
+	}
 	generalizedSource := source
 	generalizedSourceType := sourceType
 	// Don't generalize on 'never' - we really want the original type
