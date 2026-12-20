@@ -65,6 +65,41 @@ test("sound comparison counts every occurrence and requires complete runs", t =>
     compare(1, /INCOMPLETE current/);
     write("current", [capacity, error], { exitCode: 0 });
     compare(1, /INCOMPLETE current/);
+    write("current", [capacity, error], { wall: 3, rssMb: 300 });
+    compare(1, /TIME >2x RSS >2x/);
+    write("base", [capacity, error, other], { wall: 0.05, rssMb: 10 });
+    write("current", [capacity, error], { wall: 0.9, rssMb: 200 });
+    compare(0, /OK/);
+    writeFileSync(join(cwd, "corpus.json"), JSON.stringify({ projects: [{ id: "sample", releaseExcluded: "base times out" }] }));
+    write("base", [capacity, error, other], { timeout: true });
+    write("current", [capacity, error, error]);
+    compare(1, /FAIL/);
+    writeFileSync(join(cwd, "corpus.json"), JSON.stringify({ projects: [{ id: "sample", releaseExcluded: "base times out" }, { id: "kept" }] }));
+    for (const label of ["base", "current"]) {
+        writeFileSync(
+            join(cwd, "results", label, "kept.json"),
+            JSON.stringify({
+                project: "kept",
+                config: "tsconfig.json",
+                binarySha256: "a".repeat(64),
+                sound: true,
+                soundEnv: {},
+                runs: 3,
+                crash: false,
+                timeout: false,
+                unstable: false,
+                wall: 1,
+                rssMb: 10,
+                exitCode: 0,
+                diagnostics: [],
+                diagCount: 0,
+                grepCount: 0,
+                capacity: [],
+                capacityCount: 0,
+            }),
+        );
+    }
+    compare(0, /sample\s+EXCLUDED: base times out[\s\S]*OK/);
 });
 
 test("measurement retains a missing diagnostic in a later run", t => {

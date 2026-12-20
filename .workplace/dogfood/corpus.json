@@ -50,6 +50,7 @@
             "packages": { "dir": "packages", "config": "tsconfig.spec.json" },
             "git": { "dir": ".", "remote": "https://github.com/honojs/middleware.git", "commit": "10d755f257ff91cad73f1406302248b13f68e8ab" },
             "optIn": true,
+            "releaseExcluded": "The frozen base f734aaa31d is killed at 600 s in sound mode on every run; decision 0014.",
             "note": "The same monorepo with the packages' own tests, 45 configs. Opt-in: this is the crash and blow-up canary. Ledger 06 saw 4 stack-overflow crashes here from arrid, and spike-reach saw zod-openapi pass 300 s under the sixth relation without SOUND_INSTCAP. Name it in --projects to run it."
         },
         {
