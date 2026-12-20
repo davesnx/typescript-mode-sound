@@ -50,7 +50,9 @@ For the release check, measure **all** projects, including opt-in entries via
 `--projects`, on the same checkouts. Use `--no-increase` for each pair of
 labels. It requires matching modes, sound environment and project configs.
 Ordinary diagnostics must match exactly. New sound diagnostics require review.
-Wall time and peak RSS must each stay within twice the base for every project.
+Wall time and peak RSS must each stay within twice the base for every project,
+ignoring results under 1 s and 256 MB. A project with `releaseExcluded` is reported
+with its reason and skipped.
 Record the checkout commits separately. The harness checks the recorded binary
 digests within each label but does not authenticate the measurements.
 

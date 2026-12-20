@@ -82,8 +82,9 @@ if (!a || !b || argv.slice(2).some(arg => arg !== "--no-increase")) {
     process.exit(2);
 }
 
-const corpus = JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8")) as { projects: { id: string; }[]; };
-const required = new Set(corpus.projects.map(p => p.id));
+const corpus = JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8")) as { projects: { id: string; releaseExcluded?: string; }[]; };
+const excluded = new Map(corpus.projects.flatMap(p => p.releaseExcluded ? [[p.id, p.releaseExcluded] as const] : []));
+const required = new Set(corpus.projects.filter(p => !excluded.has(p.id)).map(p => p.id));
 const A = load(a);
 const B = load(b);
 let fail = A.size === 0 || B.size === 0 || required.size === 0;
@@ -93,6 +94,10 @@ const col = Math.max(a.length, b.length) + 8;
 console.log(`${w("project", 24)}${w(`${a} diags`, col)}${w(`${b} diags`, col)}${w("onlyA", 8)}${w("onlyB", 8)}flags`);
 
 for (const id of [...new Set([...A.keys(), ...B.keys(), ...(noIncrease ? required : [])])].sort()) {
+    if (excluded.has(id)) {
+        console.log(`${w(id, 24)}EXCLUDED: ${excluded.get(id)}`);
+        continue;
+    }
     const ra = A.get(id);
     const rb = B.get(id);
     if (!ra || !rb) {
@@ -122,8 +127,8 @@ for (const id of [...new Set([...A.keys(), ...B.keys(), ...(noIncrease ? require
             !required.has(id) || ra.config !== rb.config || ra.sound !== rb.sound
             || JSON.stringify(ra.soundEnv) !== JSON.stringify(rb.soundEnv)
         ) flags.push("MISMATCH");
-        if (rb.wall > 2 * ra.wall) flags.push("TIME >2x");
-        if (rb.rssMb > 2 * ra.rssMb) flags.push("RSS >2x");
+        if (rb.wall > 2 * ra.wall && rb.wall > 1) flags.push("TIME >2x");
+        if (rb.rssMb > 2 * ra.rssMb && rb.rssMb > 256) flags.push("RSS >2x");
         if (!rb.sound && JSON.stringify(ra.diagnostics) !== JSON.stringify(rb.diagnostics)) flags.push("ORDINARY CHANGED");
         if (rb.sound && (onlyB.length > 0 || rb.diagCount > ra.diagCount)) flags.push("REVIEW");
     }

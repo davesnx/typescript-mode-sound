@@ -4905,6 +4905,15 @@ function read(k: string) { ` + ownRead,
 			2636, "out T",
 		},
 		{
+			"07-rest-arguments",
+			`const it: Iterator<number | undefined> = [1, 2].values(); it.next();
+function put(...t: [unknown]) { t[0] = "s"; }
+const view: (...t: [number]) => void = put; const mine: [number] = [1]; view(...mine); mine[0].toFixed();`,
+			`function put(t: [unknown]) { t[0] = "s"; }
+const view: (t: [number]) => void = put; const mine: [number] = [1]; view(mine); mine[0].toFixed();`,
+			2322, "view:",
+		},
+		{
 			"07-filter-receiver",
 			filter + `const view: { readonly run: (x: string) => string } = broad; view.run("ok");`,
 			filter + `const view: Filter<string> = broad; view.annotate.call(text);`,
