@@ -67,6 +67,12 @@ func (r *EmitResolver) GetParameterEffect(param *ast.Node) string {
 	return ""
 }
 
+func (r *EmitResolver) GetSymbolRegistryKey(node *ast.Node) (string, bool) {
+	r.checkerMu.Lock()
+	defer r.checkerMu.Unlock()
+	return r.checker.symbolRegistryKey(node)
+}
+
 func (r *EmitResolver) IsGlobalPromiseReference(node *ast.Node) bool {
 	if node == nil {
 		return false

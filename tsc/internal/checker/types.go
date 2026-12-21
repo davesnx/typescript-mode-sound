@@ -926,7 +926,8 @@ func (t *LiteralType) String() string {
 
 type UniqueESSymbolType struct {
 	TypeBase
-	name string
+	name            string
+	registrySymbols []*ast.Symbol
 }
 
 // ConstrainedType (type with computed base constraint)

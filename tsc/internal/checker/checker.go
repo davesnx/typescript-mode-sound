@@ -639,6 +639,7 @@ type Checker struct {
 	templateLiteralTypes                        map[CacheHashKey]*Type
 	stringMappingTypes                          map[StringMappingKey]*Type
 	uniqueESSymbolTypes                         map[*ast.Symbol]*Type
+	registeredESSymbolTypes                     map[string]*Type
 	thisExpandoKinds                            map[*ast.Symbol]thisAssignmentDeclarationKind
 	thisExpandoLocations                        map[*ast.Symbol]*ast.Node
 	subtypeReductionCache                       map[CacheHashKey][]*Type
@@ -5199,6 +5200,22 @@ func (c *Checker) FieldInitializedAt(field *ast.Symbol, scope *ast.Node, flow *a
 		c.propertyInitializedAt(field.ValueDeclaration.Name(), c.GetTypeOfSymbol(field), scope, flow)
 }
 
+func (c *Checker) VariableInitializedAt(decl, site *ast.Node) bool {
+	t := c.GetTypeOfSymbol(c.getSymbolOfDeclaration(decl))
+	if c.isTypeAssignableTo(c.undefinedType, t) {
+		return true
+	}
+	if !ast.IsAccessExpression(site) {
+		site = ast.SkipOuterExpressions(ast.GetInvokedExpression(site), ast.OEKAll)
+	}
+	flow := getFlowNodeOfNode(site)
+	if flow == nil {
+		return false
+	}
+	actual := c.getFlowTypeOfReferenceEx(decl.Name(), t, c.getOptionalType(t, false), c.getControlFlowContainer(decl), flow)
+	return !c.containsUndefinedType(actual)
+}
+
 func (c *Checker) propertyInitializedAt(propName *ast.Node, propType *Type, scope *ast.Node, flow *ast.FlowNode) bool {
 	var reference *ast.Node
 	if ast.IsComputedPropertyName(propName) {
@@ -8573,18 +8590,12 @@ func (c *Checker) checkElementAccessExpression(node *ast.Node, exprType *Type, c
 		}) {
 		return c.unknownType
 	}
-	if c.sound && assignmentTargetKind != AssignmentKindNone && !ast.IsInJSFile(node) && !c.isErrorType(result) {
+	if c.sound && assignmentTargetKind == AssignmentKindDefinite && !ast.IsInJSFile(node) && !c.isErrorType(result) {
 		target := ast.GetAssignmentTarget(node)
 		if ast.IsBinaryExpression(target) && target.AsBinaryExpression().OperatorToken.Kind != ast.KindEqualsToken {
 			return result
 		}
-		write := c.soundIndexWriteType(node, objectType, indexType, result)
-		if assignmentTargetKind == AssignmentKindDefinite {
-			return write
-		}
-		if write != result {
-			c.checkTypeAssignableToElabVF(c.getUnaryResultType(result), write, node, nil, nil)
-		}
+		return c.soundIndexWriteType(node, objectType, indexType, result)
 	}
 	return result
 }
@@ -8795,9 +8806,11 @@ func (c *Checker) checkCallExpression(node *ast.Node, checkMode CheckMode) *Type
 			return c.createTypeReference(c.getGlobalPromiseType(), []*Type{c.getTypeArguments(returnType)[0], reason})
 		}
 	}
-	// Treat any call to the global 'Symbol' function that is part of a const variable or readonly property
-	// as a fresh unique symbol literal type.
 	if returnType.flags&TypeFlagsESSymbolLike != 0 && c.isSymbolOrSymbolForCall(node) {
+		if c.sound && !ast.IsInJSFile(node) && ast.IsPropertyAccessExpression(node.Expression()) &&
+			(len(node.Arguments()) != 1 || !ast.IsStringLiteralLike(ast.SkipParentheses(node.Arguments()[0]))) {
+			return c.esSymbolType
+		}
 		return c.getESSymbolLikeTypeForNode(ast.WalkUpParenthesizedExpressions(node.Parent))
 	}
 	if ast.IsCallExpression(node) && node.QuestionDotToken() == nil && ast.IsExpressionStatement(node.Parent) && returnType.flags&TypeFlagsVoid != 0 && c.getTypePredicateOfSignature(signature) != nil {
@@ -11575,12 +11588,7 @@ func (c *Checker) checkPrefixUnaryExpression(node *ast.Node) *Type {
 			return c.booleanType
 		}
 	case ast.KindPlusPlusToken, ast.KindMinusMinusToken:
-		ok := c.checkArithmeticOperandType(expr.Operand, c.checkNonNullType(operandType, expr.Operand), diagnostics.An_arithmetic_operand_must_be_of_type_any_number_bigint_or_an_enum_type, false)
-		if ok {
-			// run check only if former checks succeeded to avoid reporting cascading errors
-			c.checkReferenceExpression(expr.Operand, diagnostics.The_operand_of_an_increment_or_decrement_operator_must_be_a_variable_or_a_property_access, diagnostics.The_operand_of_an_increment_or_decrement_operator_may_not_be_an_optional_property_access)
-		}
-		return c.getUnaryResultType(operandType)
+		return c.checkUpdateExpression(expr.Operand, operandType)
 	}
 	return c.errorType
 }
@@ -11591,12 +11599,25 @@ func (c *Checker) checkPostfixUnaryExpression(node *ast.Node) *Type {
 	if operandType == c.silentNeverType {
 		return c.silentNeverType
 	}
-	ok := c.checkArithmeticOperandType(expr.Operand, c.checkNonNullType(operandType, expr.Operand), diagnostics.An_arithmetic_operand_must_be_of_type_any_number_bigint_or_an_enum_type, false)
-	if ok {
-		// run check only if former checks succeeded to avoid reporting cascading errors
-		c.checkReferenceExpression(expr.Operand, diagnostics.The_operand_of_an_increment_or_decrement_operator_must_be_a_variable_or_a_property_access, diagnostics.The_operand_of_an_increment_or_decrement_operator_may_not_be_an_optional_property_access)
+	return c.checkUpdateExpression(expr.Operand, operandType)
+}
+
+func (c *Checker) checkUpdateExpression(operand *ast.Node, operandType *Type) *Type {
+	ok := c.checkArithmeticOperandType(operand, c.checkNonNullType(operandType, operand), diagnostics.An_arithmetic_operand_must_be_of_type_any_number_bigint_or_an_enum_type, false) &&
+		c.checkReferenceExpression(operand, diagnostics.The_operand_of_an_increment_or_decrement_operator_must_be_a_variable_or_a_property_access, diagnostics.The_operand_of_an_increment_or_decrement_operator_may_not_be_an_optional_property_access)
+	result := c.getUnaryResultType(operandType)
+	if ok && c.sound && !ast.IsInJSFile(operand) && !c.isErrorType(operandType) {
+		target := ast.SkipOuterExpressions(operand, ast.OEKAssertions|ast.OEKParentheses)
+		write := operandType
+		if symbol := c.getResolvedSymbolOrNil(target); symbol != nil {
+			write = c.getWriteTypeOfSymbol(symbol)
+		}
+		if ast.IsElementAccessExpression(target) {
+			write = c.soundIndexWriteType(target, c.getTypeOfExpression(target.Expression()), c.getTypeOfExpression(target.AsElementAccessExpression().ArgumentExpression), write)
+		}
+		c.checkTypeAssignableToVF(result, write, target, nil)
 	}
-	return c.getUnaryResultType(operandType)
+	return result
 }
 
 func (c *Checker) getUnaryResultType(operandType *Type) *Type {
@@ -19612,8 +19633,7 @@ func (c *Checker) widenTypeForVariableLikeDeclaration(t *Type, declaration *ast.
 			c.reportErrorsFromWidening(declaration, t, WideningKindNormal)
 		}
 
-		// always widen a 'unique symbol' type if the type was created for a different declaration.
-		if t.flags&TypeFlagsUniqueESSymbol != 0 && (ast.IsBindingElement(declaration) || declaration.Type() == nil) && t.symbol != c.getSymbolOfDeclaration(declaration) {
+		if t.flags&TypeFlagsUniqueESSymbol != 0 && (ast.IsBindingElement(declaration) || declaration.Type() == nil) && c.uniqueESSymbolTypes[c.getSymbolOfDeclaration(declaration)] != t {
 			t = c.esSymbolType
 		}
 		return c.getWidenedType(t)
@@ -22699,7 +22719,7 @@ func (c *Checker) resolveUnionTypeMembers(t *Type) {
 	// The members and properties collections are empty for union types. To get all properties of a union
 	// type use getPropertiesOfType (only the language service uses this).
 	callSignatures := c.getUnionSignatures(core.Map(t.Types(), func(t *Type) []*Signature {
-		if t == c.globalFunctionType {
+		if !c.sound && t == c.globalFunctionType {
 			return []*Signature{c.unknownSignature}
 		}
 		return c.getSignaturesOfType(t, SignatureKindCall)
@@ -24672,25 +24692,63 @@ func (c *Checker) getTypeFromTypeOperatorNode(node *ast.Node) *Type {
 	return links.resolvedType
 }
 
-func (c *Checker) getESSymbolLikeTypeForNode(node *ast.Node) *Type {
-	if isValidESSymbolDeclaration(node) {
-		symbol := c.getSymbolOfNode(node)
-		if symbol != nil {
-			uniqueType := c.uniqueESSymbolTypes[symbol]
-			if uniqueType == nil {
-				var b strings.Builder
-				b.WriteString(ast.InternalSymbolNamePrefix)
-				b.WriteByte('@')
-				b.WriteString(symbol.Name)
-				b.WriteByte('@')
-				b.WriteString(strconv.FormatUint(uint64(ast.GetSymbolId(symbol)), 10))
-				uniqueType = c.newUniqueESSymbolType(symbol, b.String())
-				c.uniqueESSymbolTypes[symbol] = uniqueType
+func (c *Checker) symbolRegistryKey(node *ast.Node) (string, bool) {
+	if !c.sound || ast.IsInJSFile(node) {
+		return "", false
+	}
+	if node.Initializer() != nil {
+		init := ast.SkipParentheses(node.Initializer())
+		if c.isSymbolOrSymbolForCall(init) && ast.IsPropertyAccessExpression(init.Expression()) && len(init.Arguments()) == 1 {
+			if key := ast.SkipParentheses(init.Arguments()[0]); ast.IsStringLiteralLike(key) {
+				return key.Text(), true
 			}
-			return uniqueType
+		}
+	} else if file := ast.GetSourceFileOfNode(node); file.IsDeclarationFile && strings.HasPrefix(file.Text(), core.SoundContractHeader) {
+		trivia := strings.TrimSpace(file.Text()[node.Pos():scanner.GetTokenPosOfNode(node, file, false)])
+		if _, encoded, ok := strings.CutLast(trivia, core.SoundRegistryPrefix); ok && strings.HasSuffix(encoded, " */") {
+			key, err := strconv.Unquote(strings.TrimSuffix(encoded, " */"))
+			return key, err == nil
 		}
 	}
-	return c.esSymbolType
+	return "", false
+}
+
+func (c *Checker) getESSymbolLikeTypeForNode(node *ast.Node) *Type {
+	if !isValidESSymbolDeclaration(node) {
+		return c.esSymbolType
+	}
+	symbol := c.getSymbolOfNode(node)
+	if symbol == nil {
+		return c.esSymbolType
+	}
+	if t := c.uniqueESSymbolTypes[symbol]; t != nil {
+		return t
+	}
+	key, registered := c.symbolRegistryKey(node)
+	if registered {
+		if t := c.registeredESSymbolTypes[key]; t != nil {
+			u := t.AsUniqueESSymbolType()
+			u.registrySymbols = append(u.registrySymbols, symbol)
+			c.uniqueESSymbolTypes[symbol] = t
+			return t
+		}
+	}
+	var b strings.Builder
+	b.WriteString(ast.InternalSymbolNamePrefix)
+	b.WriteByte('@')
+	b.WriteString(symbol.Name)
+	b.WriteByte('@')
+	b.WriteString(strconv.FormatUint(uint64(ast.GetSymbolId(symbol)), 10))
+	t := c.newUniqueESSymbolType(symbol, b.String())
+	c.uniqueESSymbolTypes[symbol] = t
+	if registered {
+		if c.registeredESSymbolTypes == nil {
+			c.registeredESSymbolTypes = make(map[string]*Type)
+		}
+		t.AsUniqueESSymbolType().registrySymbols = []*ast.Symbol{symbol}
+		c.registeredESSymbolTypes[key] = t
+	}
+	return t
 }
 
 func (c *Checker) getTypeFromTypeReference(node *ast.Node) *Type {

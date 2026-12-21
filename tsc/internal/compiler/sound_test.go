@@ -1166,6 +1166,22 @@ if (saved.tag === "full") saved.value.toFixed();`
 	const parsed = `type Parsed = { [key: string]: unknown; _: string[] };
 const saved: Parsed = { _: ["first"] };
 `
+	const readFlag = `
+function read(x: Flag): string {
+  if (x === Flag.Off) return "off";
+  if (x === Flag.On) return "on";
+  return x;
+}
+read(from(2));`
+	const capturedVar = `function run(flag: boolean): string {
+  function read(): string { return text; }
+  function call(f: () => string) { return f(); }
+`
+	const resumedCall = `async function run(): Promise<string> {
+  function read(): string { return text; }
+  function call(f: () => string) { return f(); }
+  await 1;
+`
 	aliases := "  const x = xs;\n" + strings.Repeat("  { const y = x; { const x = y;\n", 130) +
 		"  return x;\n" + strings.Repeat("}}", 130) + "}"
 	for _, tc := range []struct {
@@ -1173,6 +1189,53 @@ const saved: Parsed = { _: ["first"] };
 		code                 int32
 		site                 string
 	}{
+		{
+			"04-registry-key",
+			`const a = Symbol.for("key"), b = Symbol.for("other");` + registryRead,
+			`const a = Symbol.for("key"), b = Symbol.for("key");` + registryRead,
+			2322, "return value",
+		},
+		{
+			"04-registry-dynamic",
+			`const a = Symbol("key"), b = Symbol("key");` + registryRead,
+			`function key(): string { return "key"; }
+const a = Symbol.for("key"), b = Symbol.for(key());` + registryRead,
+			2322, "return value",
+		},
+		{
+			"04-enum-membership",
+			`enum Flag { Off, On } function from(n: number): Flag { return n === 1 ? 1 : 0; }` + readFlag,
+			`enum Flag { Off, On } function from(n: number): Flag { return n; }` + readFlag,
+			2322, "return n",
+		},
+		{
+			"04-enum-constraint",
+			`enum Flag { Off, On } function check<T extends Flag>(x: T): Flag { return x; }
+function from(n: number) { return check(n === 1 ? 1 : 0); }` + readFlag,
+			`enum Flag { Off, On } function check<T extends Flag>(x: T): Flag { return x; }
+function from(n: number) { return check(n); }` + readFlag,
+			2345, "n);",
+		},
+		{
+			"04-enum-increment",
+			`enum Flag { Off, On } function from(n: number): Flag { if (n === 1) n++; return n === 1 ? 1 : 0; }` + readFlag,
+			`enum Flag { Off, On } function from(n: number): Flag { let x: Flag = Flag.On; x++; return x; }` + readFlag,
+			2322, "x++",
+		},
+		{
+			"04-enum-decrement",
+			`enum Flag { Off, On } function step(x: { flag: number }) { --x.flag; }`,
+			`enum Flag { Off, On } function step(x: { flag: Flag }) { --x.flag; }`,
+			2322, "x.flag",
+		},
+		{
+			"04-callable-object",
+			`function run(x: string | (() => number)): number { return typeof x === "function" ? x() : 0; }
+run(() => 1);`,
+			`function run(x: object | (() => number)): number { if (typeof x === "function") return x(); return 0; }
+const hidden: object = () => "oops"; run(hidden);`,
+			2349, "x()",
+		},
 		{
 			"04-bottom",
 			`function absurd(x: never): never { return x; }`,
@@ -1772,14 +1835,6 @@ copy(new Entry());`,
 			100093, "Object.assign",
 		},
 		{
-			"05-merge-symbol",
-			`const a = Symbol("n"), b = Symbol("n");
-const data = { [a]: 1 }; Object.assign({}, data, { [b]: "ok" })[a].toFixed();`,
-			`const a = Symbol.for("n"), b = Symbol.for("n");
-Object.assign({}, { [a]: 1 }, { [b]: "bad" })[a].toFixed();`,
-			100093, "Object.assign",
-		},
-		{
 			"05-merge-setter",
 			`const data = { n: 1 }; Object.assign(Object.create({ label: "ok" }), data).n.toFixed();`,
 			`const data = { ["__proto__"]: { set n(value: number) {} } };
@@ -2089,14 +2144,6 @@ const x = Object.assign(Object.create(proto), { n: "wrong" }); JSON.stringify(x)
 			`const key = Symbol(); const x = Object.assign(Object.create({ [key]: 1 }), { n: 2 }); x.n.toFixed();`,
 			`const proto = { n: 1, [Symbol.toPrimitive]() { return this.n.toFixed(); } };
 const x = Object.assign(Object.create(proto), { n: "wrong" }); String(x);`,
-			100093, "Object.assign",
-		},
-		{
-			"05-assign-create-symbols",
-			`const a = Symbol("same"), b = Symbol("same");
-const x = Object.assign(Object.create({}), { [a]: 1 }, { [b]: "ok" }); x[a].toFixed();`,
-			`const a = Symbol.for("same"), b = Symbol.for("same");
-const x = Object.assign(Object.create({}), { [a]: 1 }, { [b]: "wrong" }); x[a].toFixed();`,
 			100093, "Object.assign",
 		},
 		{
@@ -5353,6 +5400,24 @@ new Child();`,
 			100080, "run();",
 		},
 		{
+			"12-captured-var",
+			capturedVar + `var text: string = "ok"; return call(read); }`,
+			capturedVar + `const value = call(read); var text: string = "ok"; return value; }`,
+			100080, "call(read)",
+		},
+		{
+			"12-conditional-var",
+			capturedVar + `var text: string; if (flag) text = "ok"; else text = "no"; return call(read); }`,
+			capturedVar + `if (flag) var text: string = "ok"; return call(read); }`,
+			100080, "call(read)",
+		},
+		{
+			"12-resumed-call",
+			resumedCall + `var text: string = "ok"; return call(read); }`,
+			resumedCall + `const value = call(read); var text: string = "ok"; return value; }`,
+			100080, "call(read)",
+		},
+		{
 			"12-initialization",
 			`function read() { return text; }
 const text = "ready";
@@ -6161,6 +6226,22 @@ borrow().read();`,
 		code                 int32
 		read                 string
 	}{
+		{
+			"05-merge-symbol",
+			`const a = Symbol("n"), b = Symbol("n");
+const data = { [a]: 1 }; Object.assign({}, data, { [b]: "ok" })[a].toFixed();`,
+			`const a = Symbol.for("n"), b = Symbol.for("n");
+Object.assign({}, { [a]: 1 }, { [b]: "bad" })[a].toFixed();`,
+			2339, "toFixed",
+		},
+		{
+			"05-assign-create-symbols",
+			`const a = Symbol("same"), b = Symbol("same");
+const x = Object.assign(Object.create({}), { [a]: 1 }, { [b]: "ok" }); x[a].toFixed();`,
+			`const a = Symbol.for("same"), b = Symbol.for("same");
+const x = Object.assign(Object.create({}), { [a]: 1 }, { [b]: "wrong" }); x[a].toFixed();`,
+			2339, "toFixed",
+		},
 		{
 			"05-merge-getter",
 			`const n = 1; const data = { n };
@@ -7067,6 +7148,14 @@ const k = "other"; let x: number; ({ [k]: x } = view); export const n = view.oth
 	}
 }
 
+const registryRead = `
+function read(pair: readonly [typeof a, string] | readonly [typeof b, number]): string {
+  const [key, value] = pair;
+  if (key === a) return value;
+  return "miss";
+}
+export const result: string = read([b, 42] as const);`
+
 func TestSoundSeparateCompilation(t *testing.T) {
 	t.Parallel()
 	const cycleInput = `import { text } from "./lib.js"; export type T = string; `
@@ -7126,6 +7215,35 @@ func TestSoundSeparateCompilation(t *testing.T) {
 		}
 		checkSoundRejections(t, soundFiles(client, core.TSTrue), expected...)
 	}
+	t.Run("registry-key", func(t *testing.T) {
+		t.Parallel()
+		const input = `import { a } from "./lib.js"; const b = Symbol.for("*/");` + registryRead
+		checkClient(t, `export const a = Symbol.for("other");`, input)
+		checkClient(t, `export const /* @sound registry "*\x2f" */ a = Symbol("*/");`, input)
+		checkClient(t, `export const a = Symbol.for("*/");`, input, soundRejection{"/input.ts", 2322, "return value"})
+		checkClient(t, `export const a: (unique symbol) = Symbol.for("*/");`, input, soundRejection{"/input.ts", 2322, "return value"})
+	})
+	t.Run("registry-local-name", func(t *testing.T) {
+		t.Parallel()
+		p := soundProject(map[string]string{
+			"/other.ts": `export const a = Symbol.for("key");`,
+			"/lib.ts":   `export const k = Symbol.for("key"); export const box = { [k]: 1 }; export const pair = [k] as const;`,
+		}, []string{"/other.ts", "/lib.ts"}, &core.CompilerOptions{
+			Target: core.ScriptTargetES2022, Sound: core.TSTrue, Declaration: core.TSTrue, SingleThreaded: core.TSTrue,
+		})
+		checkSoundRejections(t, p)
+		client := map[string]string{"/input.ts": `import { box, pair } from "./lib.js"; export const n: number = box[pair[0]];`}
+		result := p.Emit(t.Context(), compiler.EmitOptions{WriteFile: func(name, text string, _ *compiler.WriteFileData) error {
+			if name == "/lib.d.ts" || name == "/lib.js" {
+				client[name] = text
+			}
+			return nil
+		}})
+		if result.EmitSkipped || len(result.Diagnostics) != 0 {
+			t.Fatal(result)
+		}
+		checkSoundRejections(t, soundFiles(client, core.TSTrue))
+	})
 	t.Run("tagged-callback", func(t *testing.T) {
 		t.Parallel()
 		const tag = `export function run(parts: TemplateStringsArray, f: () => string) `

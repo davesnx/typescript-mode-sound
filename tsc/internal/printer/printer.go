@@ -20,6 +20,7 @@ package printer
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -54,6 +55,7 @@ type PrinterOptions struct {
 
 type PrintHandlers struct {
 	ParameterEffect          func(param *ast.Node) string
+	SymbolRegistryKey        func(node *ast.Node) (string, bool)
 	IsGlobalPromiseReference func(node *ast.Node) bool
 	// A hook used by the Printer when generating unique names to avoid collisions with
 	// globally defined names that exist outside of the current source file.
@@ -648,6 +650,9 @@ func (p *Printer) writeCommentRange(comment ast.CommentRange) {
 }
 
 func (p *Printer) writeCommentRangeWorker(text string, lineMap []core.TextPos, kind ast.Kind, loc core.TextRange) {
+	if p.SymbolRegistryKey != nil && strings.Contains(text[loc.Pos():loc.End()], core.SoundRegistryPrefix) {
+		return
+	}
 	if kind == ast.KindMultiLineCommentTrivia {
 		indentSize := GetDefaultIndentSize()
 		firstLine := scanner.ComputeLineOfPosition(lineMap, loc.Pos())
@@ -1712,6 +1717,7 @@ func (p *Printer) emitPropertySignature(node *ast.PropertySignatureDeclaration) 
 
 func (p *Printer) emitPropertyDeclaration(node *ast.PropertyDeclaration) {
 	state := p.enterNode(node.AsNode())
+	p.emitSymbolRegistryKey(node.AsNode())
 	p.emitModifierList(node.AsNode(), node.Modifiers(), true /*allowDecorators*/)
 	p.emitPropertyName(node.Name())
 	p.emitTokenNode(node.PostfixToken)
@@ -3765,8 +3771,25 @@ func (p *Printer) emitNotEmittedTypeElement(node *ast.NotEmittedTypeElement) {
 // Declarations
 //
 
+func (p *Printer) emitSymbolRegistryKey(node *ast.Node) {
+	if p.SymbolRegistryKey == nil || node.Type() == nil {
+		return
+	}
+	t := ast.SkipTypeParentheses(node.Type())
+	if !ast.IsTypeOperatorNode(t) || t.AsTypeOperatorNode().Operator != ast.KindUniqueKeyword {
+		return
+	}
+	if original := p.emitContext.ParseNode(node); original != nil && original.Kind == node.Kind {
+		if key, ok := p.SymbolRegistryKey(original); ok {
+			p.writeComment(core.SoundRegistryPrefix + strings.ReplaceAll(strconv.QuoteToASCII(key), "/", `\x2f`) + " */")
+			p.writeSpace()
+		}
+	}
+}
+
 func (p *Printer) emitVariableDeclaration(node *ast.VariableDeclaration) {
 	state := p.enterNode(node.AsNode())
+	p.emitSymbolRegistryKey(node.AsNode())
 	p.emitBindingName(node.Name())
 	p.emitPunctuationNode(node.ExclamationToken)
 	p.emitTypeAnnotation(node.Type)

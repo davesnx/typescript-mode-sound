@@ -110,6 +110,7 @@ type EmitResolver interface {
 	IsLateBound(node *ast.Node) bool
 	IsOptionalParameter(node *ast.Node) bool
 	GetParameterEffect(param *ast.Node) string
+	GetSymbolRegistryKey(node *ast.Node) (string, bool)
 	IsGlobalPromiseReference(node *ast.Node) bool
 	IsThisPropertyAssignmentDeclarationRedundant(node *ast.Node) bool
 

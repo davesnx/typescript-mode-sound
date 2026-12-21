@@ -1,6 +1,65 @@
 # Working toward full soundness
 
-Start with a program the compiler accepts and a runtime observation that contradicts its type. Keep that program and a safe version that differs in one detail. A change that rejects both can hide a regression just as easily as a change that accepts both.
+## The claim to prove
+
+**Value safety:** In every execution of an accepted program under the assumptions below, each value that checked code observes has its type at that point of use. This is a proof target. An empty assumption report and successful replay alone cannot establish it.
+
+### Accepted programs
+
+For the first proof, take a `.ts` entry module and its transitive dependencies. Require a complete `--sound --target es2022 --module es2022` build with no skipped checks, suppressed errors or error diagnostics. Emitting JavaScript after an error does not count as acceptance. At runtime, each import of a checked module must load the unchanged JavaScript emitted for that module, including when loaded through `import()`.
+
+The claim covers project `.ts` implementations. It excludes `.tsx`, `.mts`, `.cts` and JavaScript inputs, even with `checkJs`. A `.d.ts` describes an interface.
+
+- **Closed program:** Check every runtime dependency from project source in the same build. Require an empty `Program.SoundAssumptions()` report. Only the default libraries and runtime behavior below remain trusted.
+- **Program with external dependencies:** Name each external implementation and its contract, including the possible targets of imports the compiler cannot resolve statically. The claim covers the checked code only if every external implementation meets its contract.
+
+### Values and failures
+
+Start with inputs and a heap that satisfy their types. Every write must preserve the types promised through all live references. Reads, arguments, receivers, returns and promise fulfillments must satisfy their checked types, including any narrowing the checker still relies on. This holds for every finite prefix of an execution, including during module initialization, on reentrant calls, after `await` and during cleanup. Any value satisfies `unknown`. No value satisfies `never`.
+
+An evaluation may take another step, suspend, finish with a value, throw or reject. It may run forever or stay pending. A thrown exception, including a `TypeError`, is allowed by this claim. A `string` read that produces `42` already violates it, even if the next operation throws or a handler recovers. A value observed in a typed `catch` must also match its type.
+
+The error sets in `throws E` and `Promise<T, E>`, timely handling and resource disposal require separate proofs. For example, a read that returns `"closed"` instead of `"ok"` after disposal can violate a lifetime rule while still returning a `string`.
+
+### Trusted behavior
+
+Assume a conforming JavaScript runtime with sufficient stack and memory and intact built-ins. Exclude interference from shared memory, dynamically evaluated code and unmodeled changes to prototypes. Account for the following sources of trust. They can overlap.
+
+| Source | What the proof relies on | How to test the assumption |
+| --- | --- | --- |
+| Default `lib.*.d.ts` files | Each built-in or host API used obeys its declared contract, including any restrictions on mutation and callback timing that the checker relies on. `SoundAssumptions()` skips these files. | Check `const x = Object.assign({}, { n: 1 })`. Read `x.n` with the standard implementation, then with a host replacement that returns `{ n: "bad" }`. |
+| Each `/* @sound assume <specifier> */` import | The loaded implementation honors the imported contract. The marker lets the checker use an unverified declaration. It leaves the external dependency in the report. | For `read(): string`, swap only the provider's return from `"ok"` to `42`. Remove the marker and check that assigning this call to `string` fails. |
+| Ambient declarations | The host supplies the declared values and behavior, including globals with no import. | Bind `declare function read(): string` to the same two implementations. The client type-checks with either host. |
+| Every boundary [reported by `Program.SoundAssumptions()`](tsc/internal/compiler/sound.go) | Review skipped or non-project files, unresolved or external imports and dynamic imports with unknown targets. For each runtime edge, the loaded code must honor the contract used at that site. | Compare `import("./local.js")` resolving to checked `local.ts` with `import(name)`. The latter reports an unknown target. |
+
+The report inventories the compiler's program. It can include a declaration file used only for types and cannot see everything the host loads. For each external call, account for writes through retained aliases and when callbacks can run, as well as the returned value. To reduce trust, check the producer or validate the exact value consumed and isolate shared mutable state. Reading a result as `unknown` alone leaves retained aliases intact.
+
+## Regression cases
+
+This module used to pass `--sound --target es2022 --module es2022` with an empty assumption report. Both `EmitChecked` and `ReplaySoundEmit` succeeded, yet `result` was the number `42`.
+
+```ts
+const a = Symbol.for("key");
+const b = Symbol.for("key");
+function read(pair: readonly [typeof a, string] | readonly [typeof b, number]): string {
+    const [key, value] = pair;
+    if (key === a) return value;
+    return "miss";
+}
+export const result: string = read([b, 42] as const);
+```
+
+The [library declaration](tsc/internal/bundled/libs/lib.es2015.symbol.d.ts) correctly describes the registry. Both calls return the same symbol, so `key === a` can hold for either tuple. The [checker](tsc/internal/checker/checker.go) now reports TS2322 at `return value` because `value` can be a `number`.
+
+Change the second key to `"other"` or use `Symbol("key")` for both calls. Each control passes and returns `"miss"`. The checker shares an identity for equal string literals in `Symbol.for` calls and uses `symbol` for dynamic keys, which may collide. Sound declarations preserve literal registry keys across package boundaries.
+
+The [compiler tests](tsc/internal/compiler/sound_test.go) also pair each of these rejected programs with an accepted control.
+
+| Rejected program | Why it fails | Safe control |
+| --- | --- | --- |
+| Invoke a callback that returns `text` as `string` before `var text: string = "ok"` runs in the enclosing function. | The hoisted binding can still hold `undefined` at the call (TS100080). | Initialize before the call or assign on both branches of an `if`. |
+| Return a `number` parameter as `enum Flag { Off, On }` or increment a `Flag` past `On`. | `2` can escape a supposedly exhaustive check of both members. The checker rejects the return or the write (TS2322). | Do arithmetic on a `number`, then convert the result to one of the two members explicitly. |
+| Pass a function returning `"oops"` through `object` to a parameter of type `object \| (() => number)`. Call it after `typeof x === "function"`. | The `object` alternative can hold a function with an unknown signature (TS2349). | Preserve the signature. For `string \| (() => number)`, only the second alternative can be a function. |
 
 ## Checking a package
 
@@ -23,6 +82,8 @@ Build with `--sound --declaration`. The compiler writes `/* @sound contract */` 
 When changing a check, rebuild dependencies from source before their consumers. To test [module validation](tsc/internal/compiler/sound.go), replace just the JavaScript in a warm build. Verify that the consumer rejects the mismatch and recovers when you restore the original file.
 
 ## Where the runtime can disagree
+
+Keep a failing program and a safe version that differs in one detail. A change that rejects both can hide a regression just as easily as a change that accepts both.
 
 | Question | Counterexample to try | Safe control |
 | --- | --- | --- |
@@ -51,8 +112,8 @@ node --experimental-strip-types --test tools/scripts/sound-gates.test.mts
 
 ## What remains unproved
 
-Ordinary `--sound` checking can rely on external declarations. `Program.SoundAssumptions` identifies boundaries such as ambient implementations and unresolved runtime behavior. The separate Go API [`EmitChecked` and `ReplaySoundEmit`](tsc/internal/compiler/soundemit.go) checks a restricted set of ES2022 modules. It rejects unsupported transformations and outstanding assumptions. Replay can catch a changed operation in the output. An incorrect source judgment can still survive replay, as the early callback example did.
+The separate Go API [`EmitChecked` and `ReplaySoundEmit`](tsc/internal/compiler/soundemit.go) checks a restricted set of ES2022 modules. It requires an empty assumption report, accepts only supported operations and restricts imports to sibling modules such as `./parts.js` backed by `parts.ts`. Replay checks the emitted operations and the recorded refinement steps again. As the [registry regression](#regression-cases) illustrates, both checks can share a mistaken source judgment.
 
 External Rocq models checked 37 statements about selected rules, their composition and concrete emission examples. Those models live outside the repository. The repository cannot independently replay them, and no theorem connects every Go checker path to the model or the full JavaScript runtime.
 
-Full soundness remains open. The next proof needs a precise account of accepted programs, allowed failures and trusted runtime behavior. In particular, establish how aliasing, callback receivers, suspension and resource lifetimes interact across modules. Keep compatibility and performance results separate from that proof. Passing examples cannot establish it, and a single accepted counterexample invalidates the corresponding guarantee.
+The next proof must show that each accepted operation preserves the types of live values across modules, including through aliases, callbacks and suspension. Keep compatibility and performance results separate from that proof. Passing examples cannot establish it, and a single accepted counterexample invalidates the corresponding guarantee.

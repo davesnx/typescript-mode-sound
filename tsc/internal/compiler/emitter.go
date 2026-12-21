@@ -271,6 +271,7 @@ func (e *emitter) emitDeclarationFile(sourceFile *ast.SourceFile, declarationFil
 	printHandlers := printer.PrintHandlers{}
 	if options.Sound.IsTrue() {
 		printHandlers.ParameterEffect = e.host.GetEmitResolver().GetParameterEffect
+		printHandlers.SymbolRegistryKey = e.host.GetEmitResolver().GetSymbolRegistryKey
 		printHandlers.IsGlobalPromiseReference = e.host.GetEmitResolver().IsGlobalPromiseReference
 	}
 	if spanMap := contentMappedSource.SpanMap(); emitDeclarationMap && spanMap != nil {
