@@ -1,0 +1,162 @@
+# Making existing code sound
+
+`--sound` reports code that `--strict` accepts but that can fail at runtime. On existing projects most reports are not compiler mistakes. They point at code that relies on an assumption the types never checked.
+
+This guide covers the causes in the order that clears the most reports for the least work. The counts come from 14 open-source projects (Effect, Hono, Zod, class-validator, commander and others). Sound mode added 39,477 reports to them; the causes below explain about 80%.
+
+| Cause | Reports | Fix applies |
+| --- | --- | --- |
+| [Dependencies without a sound contract](#dependencies-without-a-sound-contract) | 4,834 | once per import |
+| [`any`](#any) | 7,060 | once per boundary |
+| [Type assertions](#type-assertions) | 4,031 | once per boundary |
+| [Index reads](#index-reads) | 9,089 | at each read |
+| [Sparse arrays](#sparse-arrays) | 1,780 | at each iteration |
+| [Callbacks that receive extra arguments](#callbacks-that-receive-extra-arguments) | 1,341 | at each callback |
+
+To see your own mix, count the reports by code:
+
+```sh
+tsc -p . --noEmit --sound --pretty false | grep -o 'error TS[0-9]*' | sort | uniq -c | sort -rn
+```
+
+## Dependencies without a sound contract
+
+```ts
+import * as semver from "semver";
+semver.valid("1.2.3"); // TS18046: 'semver' is of type 'unknown'.
+```
+
+A `.d.ts` file describes a package but does not prove it. Sound mode reads a value imported from an unchecked declaration as `unknown`, unless you call it directly. It also refuses to pass an object to unchecked code (TS100093, "cannot prove isolation of this argument from unverified code"), because that code could keep or change it.
+
+**Fix:** If the dependency is built with `--sound --declaration`, its `.d.ts` starts with `/* @sound contract */` and needs nothing more. Otherwise, state that you trust it, right before the import:
+
+```ts
+/* @sound assume semver */
+import * as semver from "semver";
+semver.valid("1.2.3");
+```
+
+The comment names the module specifier exactly as written, without quotes. It applies to that import only. Each one is a trust boundary: review the package before adding it.
+
+## `any`
+
+```ts
+function size(x: any): number {
+  return x.length; // TS18046: 'x' is of type 'unknown'.
+}
+```
+
+`any` switches off checking for every value it touches. Sound mode reads `any`, in annotations and in expressions such as `JSON.parse(text)` or `value as any`, as `unknown`.
+
+**Fix:** Write `unknown` and check the value before use:
+
+```ts
+function size(x: unknown): number {
+  return typeof x === "string" ? x.length : 0;
+}
+```
+
+## Type assertions
+
+```ts
+interface Config { port: number }
+function load(text: string): Config {
+  return JSON.parse(text) as Config; // TS100085
+}
+```
+
+`load('{"port":"80"}').port + 1` is `"801"`. Sound mode accepts an assertion only when the value already has the target type.
+
+**Fix:** Check each field and build the value from what you checked:
+
+```ts
+interface Config { port: number }
+function load(text: string): Config {
+  const value: unknown = JSON.parse(text);
+  if (typeof value === "object" && value !== null && "port" in value && typeof value.port === "number") {
+    return { port: value.port };
+  }
+  throw new Error("invalid config");
+}
+```
+
+A type predicate such as `(x: unknown): x is Config` reports TS100091 here: TypeScript's narrowing does not prove that `x` is a `Config`. Prefer a function that returns the checked value.
+
+## Index reads
+
+```ts
+function first(xs: readonly string[]): string {
+  return xs[0]; // TS2322: Type 'string | undefined' is not assignable to type 'string'.
+}
+```
+
+`first([]).toUpperCase()` throws a `TypeError`. Sound mode always applies `noUncheckedIndexedAccess`: an index read may return `undefined`.
+
+**Fix:** Handle the missing case where it happens:
+
+```ts
+function first(xs: readonly string[]): string {
+  const x = xs[0];
+  if (x === undefined) throw new Error("empty list");
+  return x;
+}
+```
+
+Use `xs[0] ?? fallback` when a default makes sense.
+
+## Sparse arrays
+
+```ts
+function total(xs: readonly number[]): number {
+  let n = 0;
+  for (const x of xs) n += x; // TS18048: 'x' is possibly 'undefined'.
+  return n;
+}
+```
+
+An array can have holes: `total([1, , 3])` returns `NaN`. `for...of` and spreads visit holes as `undefined`. For the same reason, sound mode rejects a `T[]` where an `Iterable<T>` is expected.
+
+**Fix:** Use a method that skips holes, or check each element:
+
+```ts
+function total(xs: readonly number[]): number {
+  return xs.reduce((n, x) => n + x, 0);
+}
+```
+
+`forEach`, `map`, `filter` and `reduce` skip holes. A function declaration can also require a dense argument:
+
+```ts
+function total(/* @sound requires dense */ xs: readonly number[]): number {
+  let n = 0;
+  for (const x of xs) n += x;
+  return n;
+}
+const values = Object.freeze([1, 2, 3]);
+total(values);
+```
+
+The parameter must be a `readonly` array. Callers must pass a `const` bound to a frozen array literal without holes or spreads, or a parameter with the same requirement. A copy such as `Object.freeze([...xs])` does not count.
+
+## Callbacks that receive extra arguments
+
+```ts
+const nums = ["1", "2", "3"].map(parseInt); // TS2345
+```
+
+`map` passes the index as a second argument, and `parseInt` reads it as the radix: the result is `[1, NaN, NaN]`. Sound mode accepts a function with optional parameters as a callback only when it can see that the function ignores the extra arguments.
+
+**Fix:** Pass exactly the arguments you mean:
+
+```ts
+const nums = ["1", "2", "3"].map((s) => parseInt(s));
+```
+
+The same rule rejects a callback whose required parameter the caller may omit: `(value, args: T | undefined) => …` where `(value, args?: T) => …` is expected. Mark the parameter optional, `args?: T`.
+
+## Known gaps
+
+- A `Generator` is not accepted as an `Iterable`. The lib declares `Generator.throw(e)` with a required parameter and `Iterator.throw?(e?)` with an optional one, and the callback rule above rejects the difference.
+- `import { f } from "pkg"; f()` passes without `/* @sound assume */`, but `import * as pkg from "pkg"; pkg.f()` does not, although both call the same unchecked code.
+
+Report a case that the compiler rejects although it cannot fail at runtime as described in [Report an issue](../README.md#report-an-issue).
