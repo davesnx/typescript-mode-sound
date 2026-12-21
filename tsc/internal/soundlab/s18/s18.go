@@ -38,9 +38,10 @@ func Analyze(c *lab.Context) {
 		}
 		if (ast.IsVariableDeclaration(n) || ast.IsBindingElement(n)) && n.Name() != nil && ast.IsIdentifier(n.Name()) {
 			root := ast.GetRootDeclaration(n)
-			if ast.IsVariableDeclaration(root) && root.Initializer() != nil && root.Parent.Flags&ast.NodeFlagsBlockScoped != 0 {
+			if ast.IsVariableDeclaration(root) && ast.IsVariableDeclarationList(root.Parent) && root.Flags&ast.NodeFlagsAmbient == 0 &&
+				(root.Initializer() != nil || root.Parent.Flags&ast.NodeFlagsBlockScoped == 0) {
 				if sym := c.Checker.GetSymbolAtLocation(n.Name()); sym != nil {
-					bindings[sym] = root
+					bindings[sym] = n
 				}
 			}
 		}
@@ -68,12 +69,16 @@ func Analyze(c *lab.Context) {
 				return
 			}
 			if ast.IsIdentifier(ref) {
+				id := ref
 				if ast.IsShorthandPropertyAssignment(ref.Parent) && ref.Parent.Name() == ref {
 					ref = bindings[c.Checker.GetShorthandAssignmentValueSymbol(ref.Parent)]
 				} else {
 					ref = bindings[c.Checker.GetSymbolAtLocation(ref)]
 				}
 				if ref == nil || executionScope(ref) == owner {
+					return
+				}
+				if ast.GetRootDeclaration(ref).Parent.Flags&ast.NodeFlagsBlockScoped == 0 && ast.IsWriteOnlyAccess(id) {
 					return
 				}
 			}
@@ -132,9 +137,16 @@ func Analyze(c *lab.Context) {
 						expanded[root] = true
 					}
 					for _, ref := range immediateReferences(root) {
-						if ast.IsVariableDeclaration(ref) {
-							if site := sites[executionScope(ref)]; site != nil && ref.End() > site.Pos() {
-								return true
+						if ast.IsVariableDeclaration(ref) || ast.IsBindingElement(ref) {
+							if site := sites[executionScope(ref)]; site != nil {
+								decl := ast.GetRootDeclaration(ref)
+								if decl.Parent.Flags&ast.NodeFlagsBlockScoped == 0 {
+									if !c.Checker.VariableInitializedAt(ref, site) {
+										return true
+									}
+								} else if decl.End() > site.Pos() {
+									return true
+								}
 							}
 							continue
 						}
@@ -444,7 +456,7 @@ func checkModuleInitialization(c *lab.Context, bindings map[*ast.Symbol]*ast.Nod
 			if decl == nil {
 				return
 			}
-			receiver = decl.Initializer()
+			receiver = ast.GetRootDeclaration(decl).Initializer()
 		}
 	}
 	keyName := func(node *ast.Node) string {

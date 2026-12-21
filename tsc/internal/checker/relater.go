@@ -263,14 +263,16 @@ func (c *Checker) isSimpleTypeRelatedTo(source *Type, target *Type, relation *Re
 		if s&TypeFlagsAny != 0 {
 			return true
 		}
-		// Type number is assignable to any computed numeric enum type or any numeric enum literal type, and
-		// a numeric literal type is assignable any computed numeric enum type or any numeric enum literal type
-		// with a matching value. These rules exist such that enums can be used for bit-flag purposes.
-		if s&TypeFlagsNumber != 0 && (t&TypeFlagsEnum != 0 || t&TypeFlagsNumberLiteral != 0 && t&TypeFlagsEnumLiteral != 0) {
-			return true
-		}
-		if s&TypeFlagsNumberLiteral != 0 && s&TypeFlagsEnumLiteral == 0 && (t&TypeFlagsEnum != 0 || t&TypeFlagsNumberLiteral != 0 && t&TypeFlagsEnumLiteral != 0 && source.AsLiteralType().value == target.AsLiteralType().value) {
-			return true
+		if t&TypeFlagsEnum != 0 || t&TypeFlagsNumberLiteral != 0 && t&TypeFlagsEnumLiteral != 0 {
+			if s&TypeFlagsNumber != 0 {
+				return !c.sound || relation == c.comparableRelation
+			}
+			if s&TypeFlagsNumberLiteral != 0 && s&TypeFlagsEnumLiteral == 0 {
+				if t&TypeFlagsEnum != 0 {
+					return !c.sound || relation == c.comparableRelation
+				}
+				return source.AsLiteralType().value == target.AsLiteralType().value
+			}
 		}
 		// Anything is assignable to a union containing undefined, null, and {}
 		if c.isUnknownLikeUnionType(target) {

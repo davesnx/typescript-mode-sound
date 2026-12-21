@@ -581,6 +581,19 @@ func (b *NodeBuilderImpl) getResolvedTypeWithoutAbstractConstructSignatures(t *S
 	return typeCopy
 }
 
+func (b *NodeBuilderImpl) symbolForTypeReference(t *Type) *ast.Symbol {
+	if t.flags&TypeFlagsUniqueESSymbol != 0 && b.ctx.enclosingDeclaration != nil {
+		if symbols := t.AsUniqueESSymbolType().registrySymbols; len(symbols) > 1 {
+			for _, symbol := range symbols {
+				if b.ch.IsSymbolAccessibleByFlags(symbol, b.ctx.enclosingDeclaration, ast.SymbolFlagsValue) {
+					return symbol
+				}
+			}
+		}
+	}
+	return t.symbol
+}
+
 func (b *NodeBuilderImpl) symbolToNode(symbol *ast.Symbol, meaning ast.SymbolFlags) *ast.Node {
 	if b.ctx.internalFlags&nodebuilder.InternalFlagsWriteComputedProps != 0 {
 		if symbol.ValueDeclaration != nil {
@@ -593,8 +606,9 @@ func (b *NodeBuilderImpl) symbolToNode(symbol *ast.Symbol, meaning ast.SymbolFla
 			nameType := b.ch.valueSymbolLinks.Get(symbol).nameType
 			if nameType != nil && nameType.flags&(TypeFlagsEnumLiteral|TypeFlagsUniqueESSymbol) != 0 {
 				oldEnclosing := b.ctx.enclosingDeclaration
-				b.ctx.enclosingDeclaration = nameType.symbol.ValueDeclaration
-				result := b.f.NewComputedPropertyName(b.symbolToExpressionWorker(nameType.symbol, meaning))
+				key := b.symbolForTypeReference(nameType)
+				b.ctx.enclosingDeclaration = key.ValueDeclaration
+				result := b.f.NewComputedPropertyName(b.symbolToExpressionWorker(key, meaning))
 				b.ctx.enclosingDeclaration = oldEnclosing
 				return result
 			}
@@ -956,7 +970,7 @@ func (b *NodeBuilderImpl) getNameOfSymbolFromNameType(symbol *ast.Symbol) string
 			return name
 		}
 		if nameType.flags&TypeFlagsUniqueESSymbol != 0 {
-			text := b.getNameOfSymbolAsWritten(nameType.AsUniqueESSymbolType().symbol)
+			text := b.getNameOfSymbolAsWritten(b.symbolForTypeReference(nameType))
 			return fmt.Sprintf("[%s]", text)
 		}
 	}
@@ -2306,7 +2320,7 @@ func (b *NodeBuilderImpl) serializeTypeForDeclaration(declaration *ast.Declarati
 	}
 
 	restoreFlags := b.saveRestoreFlags()
-	if t.flags&TypeFlagsUniqueESSymbol != 0 && t.symbol == symbol && (b.ctx.enclosingDeclaration == nil || core.Some(symbol.Declarations, func(d *ast.Declaration) bool {
+	if t.flags&TypeFlagsUniqueESSymbol != 0 && b.ch.uniqueESSymbolTypes[symbol] == t && (b.ctx.enclosingDeclaration == nil || core.Some(symbol.Declarations, func(d *ast.Declaration) bool {
 		return ast.GetSourceFileOfNode(d) == b.ctx.enclosingFile
 	})) {
 		b.ctx.flags |= nodebuilder.FlagsAllowUniqueESSymbolType
@@ -2584,7 +2598,7 @@ func (b *NodeBuilderImpl) getPropertyNameNodeForSymbolFromNameType(symbol *ast.S
 	if nameType.flags&TypeFlagsUniqueESSymbol != 0 {
 		// The reference was tracked in the destination scope by trackComputedName.
 		// Reconstructing its spelling in the source scope must not paint that scope's declarations visible.
-		return b.f.NewComputedPropertyName(b.symbolToExpressionWorker(nameType.AsUniqueESSymbolType().symbol, ast.SymbolFlagsValue))
+		return b.f.NewComputedPropertyName(b.symbolToExpressionWorker(b.symbolForTypeReference(nameType), ast.SymbolFlagsValue))
 	}
 	return nil
 }
@@ -3427,9 +3441,10 @@ func (b *NodeBuilderImpl) typeToTypeNode(t *Type) *ast.TypeNode {
 	}
 	if t.flags&TypeFlagsUniqueESSymbol != 0 {
 		if b.ctx.flags&nodebuilder.FlagsAllowUniqueESSymbolType == 0 {
-			if b.ch.IsValueSymbolAccessible(t.symbol, b.ctx.enclosingDeclaration) {
+			symbol := b.symbolForTypeReference(t)
+			if b.ch.IsValueSymbolAccessible(symbol, b.ctx.enclosingDeclaration) {
 				b.ctx.approximateLength += 6
-				return b.symbolToTypeNode(t.symbol, ast.SymbolFlagsValue, nil)
+				return b.symbolToTypeNode(symbol, ast.SymbolFlagsValue, nil)
 			}
 			b.ctx.tracker.ReportInaccessibleUniqueSymbolError()
 		}
