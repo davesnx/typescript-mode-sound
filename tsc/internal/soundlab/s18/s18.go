@@ -88,7 +88,7 @@ func Analyze(c *lab.Context) {
 		return refs
 	}
 	checkCalls := func(scope *ast.Node) {
-		walkImmediate(scope, func(n *ast.Node) {
+		walkScope(scope, false, func(n *ast.Node) {
 			if !isInvocation(n) {
 				return
 			}
@@ -1338,13 +1338,17 @@ func callbackArgs(c *effects.Calls, callee *ast.Node, actual []*ast.Node, args m
 }
 
 func walkImmediate(root *ast.Node, visit func(*ast.Node)) {
+	walkScope(root, true, visit)
+}
+
+func walkScope(root *ast.Node, stopAtAwait bool, visit func(*ast.Node)) {
 	var walk ast.Visitor
 	walk = func(n *ast.Node) bool {
 		if ast.IsTypeNode(n) || n != root && ast.IsFunctionLike(n) {
 			return false
 		}
 		visit(n)
-		return n.ForEachChild(walk) || ast.IsAwaitExpression(n)
+		return n.ForEachChild(walk) || stopAtAwait && ast.IsAwaitExpression(n)
 	}
 	walk(root)
 }

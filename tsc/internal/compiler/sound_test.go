@@ -1177,6 +1177,11 @@ read(from(2));`
   function read(): string { return text; }
   function call(f: () => string) { return f(); }
 `
+	const resumedCall = `async function run(): Promise<string> {
+  function read(): string { return text; }
+  function call(f: () => string) { return f(); }
+  await 1;
+`
 	aliases := "  const x = xs;\n" + strings.Repeat("  { const y = x; { const x = y;\n", 130) +
 		"  return x;\n" + strings.Repeat("}}", 130) + "}"
 	for _, tc := range []struct {
@@ -5404,6 +5409,12 @@ new Child();`,
 			"12-conditional-var",
 			capturedVar + `var text: string; if (flag) text = "ok"; else text = "no"; return call(read); }`,
 			capturedVar + `if (flag) var text: string = "ok"; return call(read); }`,
+			100080, "call(read)",
+		},
+		{
+			"12-resumed-call",
+			resumedCall + `var text: string = "ok"; return call(read); }`,
+			resumedCall + `const value = call(read); var text: string = "ok"; return value; }`,
 			100080, "call(read)",
 		},
 		{

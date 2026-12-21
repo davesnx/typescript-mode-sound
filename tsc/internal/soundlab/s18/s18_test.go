@@ -253,6 +253,16 @@ const eventual = 42;
 `)
 }
 
+func TestCallsAcrossAwait(t *testing.T) {
+	t.Parallel()
+	labtest.Check(t, s18.Analyze, `function read() { return text; }
+async function immediate() { return await read(); }
+async function deferred() { await 1; return read(); }
+immediate();
+deferred();
+const text = "ready";`, "bug:4")
+}
+
 func TestDefaultParameters(t *testing.T) {
 	t.Parallel()
 	labtest.Check(t, s18.Analyze, `const ready: string = resolve("ok");
