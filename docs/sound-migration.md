@@ -154,6 +154,25 @@ const nums = ["1", "2", "3"].map((s) => parseInt(s));
 
 The same rule rejects a callback whose required parameter the caller may omit: `(value, args: T | undefined) => …` where `(value, args?: T) => …` is expected. Mark the parameter optional, `args?: T`.
 
+## Calls through `Function`
+
+```ts
+export function run(handler: unknown, req: { url: string }) {
+  if (typeof handler === "function") handler(req); // TS100093
+}
+```
+
+`typeof x === "function"` narrows `x` to `Function`, which has no parameter types. The function could store `req` or write a different type into it, and nothing checks that. Sound mode accepts a call through `Function` only when every argument is a primitive, which the callee cannot change.
+
+**Fix:** Give the value a function type, or pass only primitives:
+
+```ts
+type Handler = (req: { readonly url: string }) => void;
+export function run(handler: Handler, req: { url: string }) {
+  handler(req);
+}
+```
+
 ## Known gaps
 
 - A `Generator` is not accepted as an `Iterable`. The lib declares `Generator.throw(e)` with a required parameter and `Iterator.throw?(e?)` with an optional one, and the callback rule above rejects the difference.

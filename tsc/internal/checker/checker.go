@@ -8791,13 +8791,7 @@ func (c *Checker) checkCallExpression(node *ast.Node, checkMode CheckMode) *Type
 		}
 	}
 	if c.foreignCall(node) {
-		for _, arg := range node.Arguments() {
-			if ast.IsSpreadElement(arg) || someType(c.getTypeOfExpression(arg), func(t *Type) bool {
-				return t.flags&(TypeFlagsPrimitive|TypeFlagsNever) == 0
-			}) {
-				c.error(arg, diagnostics.Sound_mode_Colon_cannot_prove_0, "isolation of this argument from unverified code")
-			}
-		}
+		c.checkSoundIsolatedArguments(node.Arguments(), "isolation of this argument from unverified code")
 		return c.unknownType
 	}
 	if c.isSoundPromiseCall(node) && signature.declaration != nil && c.GetPromiseRejectionType(returnType) == c.unknownType &&
@@ -8822,6 +8816,32 @@ func (c *Checker) checkCallExpression(node *ast.Node, checkMode CheckMode) *Type
 		}
 	}
 	return returnType
+}
+
+func (c *Checker) checkSoundIsolatedArguments(args []*ast.Node, what string) {
+	for _, arg := range args {
+		if ast.IsSpreadElement(arg) || someType(c.getTypeOfExpression(arg), func(t *Type) bool {
+			return t.flags&(TypeFlagsPrimitive|TypeFlagsNever) == 0
+		}) {
+			c.error(arg, diagnostics.Sound_mode_Colon_cannot_prove_0, what)
+		}
+	}
+}
+
+func (c *Checker) resolveSoundUntypedCall(node *ast.Node) *Signature {
+	signature := c.resolveUntypedCall(node)
+	if c.sound && !ast.IsInJSFile(node) {
+		var args []*ast.Node
+		if !ast.IsTaggedTemplateExpression(node) {
+			args = node.Arguments()
+		} else if template := node.AsTaggedTemplateExpression().Template; ast.IsTemplateExpression(template) {
+			for _, span := range template.AsTemplateExpression().TemplateSpans.Nodes {
+				args = append(args, span.Expression())
+			}
+		}
+		c.checkSoundIsolatedArguments(args, "that a function without a signature accepts this argument")
+	}
+	return signature
 }
 
 func (c *Checker) checkDeprecatedSignature(sig *Signature, node *ast.Node) {
@@ -8995,7 +9015,7 @@ func (c *Checker) resolveCallExpression(node *ast.Node, candidatesOutArray *[]*S
 		if !c.isErrorType(funcType) && node.TypeArguments() != nil {
 			c.error(node, diagnostics.Untyped_function_calls_may_not_accept_type_arguments)
 		}
-		return c.resolveUntypedCall(node)
+		return c.resolveSoundUntypedCall(node)
 	}
 	// If FuncExpr's apparent type(section 3.8.1) is a function type, the call is a typed function call.
 	// TypeScript employs overload resolution in typed function calls in order to support functions
@@ -9200,7 +9220,7 @@ func (c *Checker) resolveTaggedTemplateExpression(node *ast.Node, candidatesOutA
 	callSignatures := c.getSignaturesOfType(apparentType, SignatureKindCall)
 	numConstructSignatures := len(c.getSignaturesOfType(apparentType, SignatureKindConstruct))
 	if c.isUntypedFunctionCall(tagType, apparentType, len(callSignatures), numConstructSignatures) {
-		return c.resolveUntypedCall(node)
+		return c.resolveSoundUntypedCall(node)
 	}
 	if len(callSignatures) == 0 {
 		if ast.IsArrayLiteralExpression(node.Parent) {

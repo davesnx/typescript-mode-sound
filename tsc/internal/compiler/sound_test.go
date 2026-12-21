@@ -7834,6 +7834,12 @@ export const label = 42; export function retain(box) { box.n = false; }`,
 		checkSoundRejection(t, project(`const x: string = read();`), 2322, "x: string")
 		checkSoundRejection(t, project(`const x: string = label;`), 2322, "x: string")
 		checkSoundRejection(t, project(`const box = {n: 42}; retain(box);`), 100093, "box);")
+		if ds := soundProgramDiagnostics(t, project(`const f: unknown = retain; if (typeof f === "function") { f(1, "a"); f`+"`n${1}`"+`; }`)); len(ds) != 0 {
+			t.Fatal(ds)
+		}
+		checkSoundRejection(t, project(`const box = {n: 42}; const f: unknown = retain; if (typeof f === "function") f(box);`), 100093, "box);")
+		checkSoundRejection(t, project(`const box = {n: 42}; const f: unknown = (b: {n: number | string}) => { b.n = "x"; };
+if (typeof f === "function") f`+"`n${box}`"+`;`), 100093, "box}")
 		checkSoundRejection(t, project(`async function f() { const x: string = (await import("pkg")).label; }`), 2571, `(await import`)
 		checkSoundRejection(t, project(`async function f(name: string) { const x: string = await import(name); }`), 2322, "x: string")
 		checkSoundRejection(t, project(`import * as pkg from "pkg"; const x: string = pkg.label;`), 18046, "pkg.label")

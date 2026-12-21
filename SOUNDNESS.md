@@ -60,6 +60,7 @@ The [compiler tests](tsc/internal/compiler/sound_test.go) also pair each of thes
 | Invoke a callback that returns `text` as `string` before `var text: string = "ok"` runs in the enclosing function. | The hoisted binding can still hold `undefined` at the call (TS100080). | Initialize before the call or assign on both branches of an `if`. |
 | Return a `number` parameter as `enum Flag { Off, On }` or increment a `Flag` past `On`. | `2` can escape a supposedly exhaustive check of both members. The checker rejects the return or the write (TS2322). | Do arithmetic on a `number`, then convert the result to one of the two members explicitly. |
 | Pass a function returning `"oops"` through `object` to a parameter of type `object \| (() => number)`. Call it after `typeof x === "function"`. | The `object` alternative can hold a function with an unknown signature (TS2349). | Preserve the signature. For `string \| (() => number)`, only the second alternative can be a function. |
+| Narrow an `unknown` value with `typeof f === "function"` and pass it `{ n: 1 }`. | `Function` has no parameter types, so the callee can write a string into `n` (TS100093). | Give `f` a function type, or pass only primitives. |
 
 ## Checking a package
 
