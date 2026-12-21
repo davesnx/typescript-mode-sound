@@ -1,9 +1,8 @@
 main.ts(10,7): error TS2322: Type 'OwnBox<Dog>' is not assignable to type 'OwnBox<Animal>'.
-  Types of property 'read' are incompatible.
-    Type '(this: OwnBox<Dog>) => Dog' is not assignable to type '(this: OwnBox<Animal>) => Animal'.
-      The 'this' types of each signature are incompatible.
-        Type 'OwnBox<Animal>' is not assignable to type 'OwnBox<Dog>'.
-          Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+  Types of property 'write' are incompatible.
+    Type '(this: void, value: Dog) => void' is not assignable to type '(this: void, value: Animal) => void'.
+      Types of parameters 'value' and 'value' are incompatible.
+        Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
 
 
 ==== lib.d.ts (0 errors) ====
@@ -31,10 +30,9 @@ main.ts(10,7): error TS2322: Type 'OwnBox<Dog>' is not assignable to type 'OwnBo
     const ownWide: OwnBox<Animal> = ownDog;
           ~~~~~~~
 !!! error TS2322: Type 'OwnBox<Dog>' is not assignable to type 'OwnBox<Animal>'.
-!!! error TS2322:   Types of property 'read' are incompatible.
-!!! error TS2322:     Type '(this: OwnBox<Dog>) => Dog' is not assignable to type '(this: OwnBox<Animal>) => Animal'.
-!!! error TS2322:       The 'this' types of each signature are incompatible.
-!!! error TS2322:         Type 'OwnBox<Animal>' is not assignable to type 'OwnBox<Dog>'.
-!!! error TS2322:           Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! error TS2322:   Types of property 'write' are incompatible.
+!!! error TS2322:     Type '(this: void, value: Dog) => void' is not assignable to type '(this: void, value: Animal) => void'.
+!!! error TS2322:       Types of parameters 'value' and 'value' are incompatible.
+!!! error TS2322:         Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
 !!! related TS2728 lib.d.ts:--:--: 'bark' is declared here.
     

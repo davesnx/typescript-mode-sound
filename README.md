@@ -182,6 +182,18 @@ printer.print(42);
 
 [Related TypeScript discussion: #57783](https://github.com/microsoft/TypeScript/issues/57783)
 
+### Methods called on another object
+
+```ts
+interface Greeter { name: string; greet(): string }
+const greeter: Greeter = { name: "Ada", greet() { return this.name.toUpperCase(); } };
+greeter.greet.call({}); // TS100093
+```
+
+**Why:** `greet` reads `this.name`. The empty object has no `name`. The same applies when you store the method on another object or copy it with a spread.
+
+**Fix:** Call `greeter.greet()`. If a method should run on other objects, declare its receiver: `greet(this: { name: string }): string`.
+
 ### Overload return types
 
 ```ts

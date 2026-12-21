@@ -83,123 +83,122 @@ const animalCell: Cell<Animal> = dogCell;
 >Animal : Symbol(Animal, Decl(soundVarianceWritableProperty.ts, 0, 0))
 >dogCell : Symbol(dogCell, Decl(soundVarianceWritableProperty.ts, 33, 13))
 
-// The argument is contravariant. The implicit receiver also lets the implementation
-// call this.take with an Animal, which a different Sink<Dog> may reject.
+// The argument is contravariant, and the method keeps its receiver, so the widening is safe.
 interface Sink<T> {
 >Sink : Symbol(Sink, Decl(soundVarianceWritableProperty.ts, 34, 41))
->T : Symbol(T, Decl(soundVarianceWritableProperty.ts, 38, 15))
+>T : Symbol(T, Decl(soundVarianceWritableProperty.ts, 37, 15))
 
     take(value: T): void;
->take : Symbol(Sink.take, Decl(soundVarianceWritableProperty.ts, 38, 19))
->value : Symbol(value, Decl(soundVarianceWritableProperty.ts, 39, 9))
->T : Symbol(T, Decl(soundVarianceWritableProperty.ts, 38, 15))
+>take : Symbol(Sink.take, Decl(soundVarianceWritableProperty.ts, 37, 19))
+>value : Symbol(value, Decl(soundVarianceWritableProperty.ts, 38, 9))
+>T : Symbol(T, Decl(soundVarianceWritableProperty.ts, 37, 15))
 }
 declare const animalSink: Sink<Animal>;
->animalSink : Symbol(animalSink, Decl(soundVarianceWritableProperty.ts, 41, 13))
+>animalSink : Symbol(animalSink, Decl(soundVarianceWritableProperty.ts, 40, 13))
 >Sink : Symbol(Sink, Decl(soundVarianceWritableProperty.ts, 34, 41))
 >Animal : Symbol(Animal, Decl(soundVarianceWritableProperty.ts, 0, 0))
 
 const dogSink: Sink<Dog> = animalSink;
->dogSink : Symbol(dogSink, Decl(soundVarianceWritableProperty.ts, 42, 5))
+>dogSink : Symbol(dogSink, Decl(soundVarianceWritableProperty.ts, 41, 5))
 >Sink : Symbol(Sink, Decl(soundVarianceWritableProperty.ts, 34, 41))
 >Dog : Symbol(Dog, Decl(soundVarianceWritableProperty.ts, 8, 1))
->animalSink : Symbol(animalSink, Decl(soundVarianceWritableProperty.ts, 41, 13))
+>animalSink : Symbol(animalSink, Decl(soundVarianceWritableProperty.ts, 40, 13))
 
 // A phantom variance marker is exempt, the same exemption the structural rule makes. The
 // property is writable, but the type argument it carries cannot be observed: calling it needs
 // an argument of type `never`, and nothing produces one. Without this, every library that
 // declares variance with a marker property becomes invariant in every parameter.
 type Covariant<A> = (_: never) => A;
->Covariant : Symbol(Covariant, Decl(soundVarianceWritableProperty.ts, 42, 38))
->A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 48, 15))
->_ : Symbol(_, Decl(soundVarianceWritableProperty.ts, 48, 21))
->A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 48, 15))
+>Covariant : Symbol(Covariant, Decl(soundVarianceWritableProperty.ts, 41, 38))
+>A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 47, 15))
+>_ : Symbol(_, Decl(soundVarianceWritableProperty.ts, 47, 21))
+>A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 47, 15))
 
 interface Marked<A> {
->Marked : Symbol(Marked, Decl(soundVarianceWritableProperty.ts, 48, 36))
->A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 49, 17))
+>Marked : Symbol(Marked, Decl(soundVarianceWritableProperty.ts, 47, 36))
+>A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 48, 17))
 
     _A: Covariant<A>;
->_A : Symbol(Marked._A, Decl(soundVarianceWritableProperty.ts, 49, 21))
->Covariant : Symbol(Covariant, Decl(soundVarianceWritableProperty.ts, 42, 38))
->A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 49, 17))
+>_A : Symbol(Marked._A, Decl(soundVarianceWritableProperty.ts, 48, 21))
+>Covariant : Symbol(Covariant, Decl(soundVarianceWritableProperty.ts, 41, 38))
+>A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 48, 17))
 
     label: string;
->label : Symbol(Marked.label, Decl(soundVarianceWritableProperty.ts, 50, 21))
+>label : Symbol(Marked.label, Decl(soundVarianceWritableProperty.ts, 49, 21))
 }
 declare const dogMarked: Marked<Dog>;
->dogMarked : Symbol(dogMarked, Decl(soundVarianceWritableProperty.ts, 53, 13))
->Marked : Symbol(Marked, Decl(soundVarianceWritableProperty.ts, 48, 36))
+>dogMarked : Symbol(dogMarked, Decl(soundVarianceWritableProperty.ts, 52, 13))
+>Marked : Symbol(Marked, Decl(soundVarianceWritableProperty.ts, 47, 36))
 >Dog : Symbol(Dog, Decl(soundVarianceWritableProperty.ts, 8, 1))
 
 const animalMarked: Marked<Animal> = dogMarked;
->animalMarked : Symbol(animalMarked, Decl(soundVarianceWritableProperty.ts, 54, 5))
->Marked : Symbol(Marked, Decl(soundVarianceWritableProperty.ts, 48, 36))
+>animalMarked : Symbol(animalMarked, Decl(soundVarianceWritableProperty.ts, 53, 5))
+>Marked : Symbol(Marked, Decl(soundVarianceWritableProperty.ts, 47, 36))
 >Animal : Symbol(Animal, Decl(soundVarianceWritableProperty.ts, 0, 0))
->dogMarked : Symbol(dogMarked, Decl(soundVarianceWritableProperty.ts, 53, 13))
+>dogMarked : Symbol(dogMarked, Decl(soundVarianceWritableProperty.ts, 52, 13))
 
 // The exemption reaches the marker itself, not a type that merely holds one: `holder` is a
 // writable property whose type has a property of its own, so the type argument is observable
 // through it and the occurrence is invariant. This is what the structural rule already does.
 interface MarkerHolder<A> {
->MarkerHolder : Symbol(MarkerHolder, Decl(soundVarianceWritableProperty.ts, 54, 47))
->A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 59, 23))
+>MarkerHolder : Symbol(MarkerHolder, Decl(soundVarianceWritableProperty.ts, 53, 47))
+>A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 58, 23))
 
     holder: Marked<A>;
->holder : Symbol(MarkerHolder.holder, Decl(soundVarianceWritableProperty.ts, 59, 27))
->Marked : Symbol(Marked, Decl(soundVarianceWritableProperty.ts, 48, 36))
->A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 59, 23))
+>holder : Symbol(MarkerHolder.holder, Decl(soundVarianceWritableProperty.ts, 58, 27))
+>Marked : Symbol(Marked, Decl(soundVarianceWritableProperty.ts, 47, 36))
+>A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 58, 23))
 }
 declare const dogHolder: MarkerHolder<Dog>;
->dogHolder : Symbol(dogHolder, Decl(soundVarianceWritableProperty.ts, 62, 13))
->MarkerHolder : Symbol(MarkerHolder, Decl(soundVarianceWritableProperty.ts, 54, 47))
+>dogHolder : Symbol(dogHolder, Decl(soundVarianceWritableProperty.ts, 61, 13))
+>MarkerHolder : Symbol(MarkerHolder, Decl(soundVarianceWritableProperty.ts, 53, 47))
 >Dog : Symbol(Dog, Decl(soundVarianceWritableProperty.ts, 8, 1))
 
 const animalHolder: MarkerHolder<Animal> = dogHolder;
->animalHolder : Symbol(animalHolder, Decl(soundVarianceWritableProperty.ts, 63, 5))
->MarkerHolder : Symbol(MarkerHolder, Decl(soundVarianceWritableProperty.ts, 54, 47))
+>animalHolder : Symbol(animalHolder, Decl(soundVarianceWritableProperty.ts, 62, 5))
+>MarkerHolder : Symbol(MarkerHolder, Decl(soundVarianceWritableProperty.ts, 53, 47))
 >Animal : Symbol(Animal, Decl(soundVarianceWritableProperty.ts, 0, 0))
->dogHolder : Symbol(dogHolder, Decl(soundVarianceWritableProperty.ts, 62, 13))
+>dogHolder : Symbol(dogHolder, Decl(soundVarianceWritableProperty.ts, 61, 13))
 
 // Holding the marker type through a readonly property keeps it covariant, which is the shape
 // a library writes.
 interface ReadonlyMarkerHolder<A> {
->ReadonlyMarkerHolder : Symbol(ReadonlyMarkerHolder, Decl(soundVarianceWritableProperty.ts, 63, 53))
->A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 67, 31))
+>ReadonlyMarkerHolder : Symbol(ReadonlyMarkerHolder, Decl(soundVarianceWritableProperty.ts, 62, 53))
+>A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 66, 31))
 
     readonly holder: Marked<A>;
->holder : Symbol(ReadonlyMarkerHolder.holder, Decl(soundVarianceWritableProperty.ts, 67, 35))
->Marked : Symbol(Marked, Decl(soundVarianceWritableProperty.ts, 48, 36))
->A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 67, 31))
+>holder : Symbol(ReadonlyMarkerHolder.holder, Decl(soundVarianceWritableProperty.ts, 66, 35))
+>Marked : Symbol(Marked, Decl(soundVarianceWritableProperty.ts, 47, 36))
+>A : Symbol(A, Decl(soundVarianceWritableProperty.ts, 66, 31))
 }
 declare const roDogHolder: ReadonlyMarkerHolder<Dog>;
->roDogHolder : Symbol(roDogHolder, Decl(soundVarianceWritableProperty.ts, 70, 13))
->ReadonlyMarkerHolder : Symbol(ReadonlyMarkerHolder, Decl(soundVarianceWritableProperty.ts, 63, 53))
+>roDogHolder : Symbol(roDogHolder, Decl(soundVarianceWritableProperty.ts, 69, 13))
+>ReadonlyMarkerHolder : Symbol(ReadonlyMarkerHolder, Decl(soundVarianceWritableProperty.ts, 62, 53))
 >Dog : Symbol(Dog, Decl(soundVarianceWritableProperty.ts, 8, 1))
 
 const roAnimalHolder: ReadonlyMarkerHolder<Animal> = roDogHolder;
->roAnimalHolder : Symbol(roAnimalHolder, Decl(soundVarianceWritableProperty.ts, 71, 5))
->ReadonlyMarkerHolder : Symbol(ReadonlyMarkerHolder, Decl(soundVarianceWritableProperty.ts, 63, 53))
+>roAnimalHolder : Symbol(roAnimalHolder, Decl(soundVarianceWritableProperty.ts, 70, 5))
+>ReadonlyMarkerHolder : Symbol(ReadonlyMarkerHolder, Decl(soundVarianceWritableProperty.ts, 62, 53))
 >Animal : Symbol(Animal, Decl(soundVarianceWritableProperty.ts, 0, 0))
->roDogHolder : Symbol(roDogHolder, Decl(soundVarianceWritableProperty.ts, 70, 13))
+>roDogHolder : Symbol(roDogHolder, Decl(soundVarianceWritableProperty.ts, 69, 13))
 
 // An `out` annotation wins over the members, and the existing annotation check is what reports
 // that the members contradict it.
 interface Declared<out T> {
->Declared : Symbol(Declared, Decl(soundVarianceWritableProperty.ts, 71, 65))
->T : Symbol(T, Decl(soundVarianceWritableProperty.ts, 75, 19))
+>Declared : Symbol(Declared, Decl(soundVarianceWritableProperty.ts, 70, 65))
+>T : Symbol(T, Decl(soundVarianceWritableProperty.ts, 74, 19))
 
     value: T;
->value : Symbol(Declared.value, Decl(soundVarianceWritableProperty.ts, 75, 27))
->T : Symbol(T, Decl(soundVarianceWritableProperty.ts, 75, 19))
+>value : Symbol(Declared.value, Decl(soundVarianceWritableProperty.ts, 74, 27))
+>T : Symbol(T, Decl(soundVarianceWritableProperty.ts, 74, 19))
 }
 
 export { animalBox, roAnimalBox, animalCell, dogSink, animalMarked, animalHolder, roAnimalHolder };
->animalBox : Symbol(animalBox, Decl(soundVarianceWritableProperty.ts, 79, 8))
->roAnimalBox : Symbol(roAnimalBox, Decl(soundVarianceWritableProperty.ts, 79, 19))
->animalCell : Symbol(animalCell, Decl(soundVarianceWritableProperty.ts, 79, 32))
->dogSink : Symbol(dogSink, Decl(soundVarianceWritableProperty.ts, 79, 44))
->animalMarked : Symbol(animalMarked, Decl(soundVarianceWritableProperty.ts, 79, 53))
->animalHolder : Symbol(animalHolder, Decl(soundVarianceWritableProperty.ts, 79, 67))
->roAnimalHolder : Symbol(roAnimalHolder, Decl(soundVarianceWritableProperty.ts, 79, 81))
+>animalBox : Symbol(animalBox, Decl(soundVarianceWritableProperty.ts, 78, 8))
+>roAnimalBox : Symbol(roAnimalBox, Decl(soundVarianceWritableProperty.ts, 78, 19))
+>animalCell : Symbol(animalCell, Decl(soundVarianceWritableProperty.ts, 78, 32))
+>dogSink : Symbol(dogSink, Decl(soundVarianceWritableProperty.ts, 78, 44))
+>animalMarked : Symbol(animalMarked, Decl(soundVarianceWritableProperty.ts, 78, 53))
+>animalHolder : Symbol(animalHolder, Decl(soundVarianceWritableProperty.ts, 78, 67))
+>roAnimalHolder : Symbol(roAnimalHolder, Decl(soundVarianceWritableProperty.ts, 78, 81))
 

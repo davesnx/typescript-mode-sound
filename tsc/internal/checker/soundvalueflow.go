@@ -352,6 +352,9 @@ func (c *Checker) checkSoundImplicitReceiver(node *ast.Node, sig *Signature) {
 	if arg != nil {
 		member = c.getResolvedSymbolOrNil(arg.Parent)
 	}
+	if soundOwnsMethod(member, sig) {
+		return
+	}
 	if member != nil && sig.composite != nil && sig.composite.isUnion && actual.flags&TypeFlagsUnion != 0 {
 		if core.Every(actual.AsUnionType().types, func(part *Type) bool {
 			method := c.getTypeOfPropertyOfType(part, member.Name)
@@ -369,6 +372,116 @@ func (c *Checker) checkSoundImplicitReceiver(node *ast.Node, sig *Signature) {
 		}
 	}
 	c.checkSoundMethodReceiver(actual, receiver, member, sig, core.OrElse(arg, node))
+}
+
+func soundDeclaresMethod(symbol *ast.Symbol) bool {
+	return symbol != nil && core.Some(symbol.Declarations, func(d *ast.Node) bool {
+		return ast.IsMethodSignatureDeclaration(d) || ast.IsMethodDeclaration(d)
+	})
+}
+
+func (c *Checker) soundBindsReceiver(sig *Signature) bool {
+	if sig.thisParameter != nil {
+		return false
+	}
+	if sig.composite != nil {
+		return core.Every(sig.composite.signatures, c.soundBindsReceiver)
+	}
+	return sig.declaration != nil && ast.IsMethodSignatureDeclaration(sig.declaration) && c.soundErasesReceiver(sig)
+}
+
+func (c *Checker) soundErasesReceiver(sig *Signature) bool {
+	if sig.thisParameter != nil {
+		return false
+	}
+	if sig.composite != nil {
+		return core.Every(sig.composite.signatures, c.soundErasesReceiver)
+	}
+	return sig.declaration != nil && soundSourceOrContract(sig.declaration) && c.soundImplicitReceiver(sig) != nil
+}
+
+func soundOwnsMethod(member *ast.Symbol, sig *Signature) bool {
+	if member == nil {
+		return false
+	}
+	if sig.composite != nil {
+		return core.Every(sig.composite.signatures, func(s *Signature) bool { return soundOwnsMethod(member, s) })
+	}
+	return sig.declaration != nil && ast.IsMethodSignatureDeclaration(sig.declaration) && soundSourceOrContract(sig.declaration) &&
+		slices.Contains(member.Declarations, sig.declaration)
+}
+
+func (c *Checker) soundOwnsReceiver(object *Type, method *Type, related func(source, target *Type) bool) bool {
+	return everyType(method, func(t *Type) bool {
+		return core.Every(c.getSignaturesOfType(t, SignatureKindCall), func(sig *Signature) bool {
+			receiver := c.soundImplicitReceiver(sig)
+			return receiver == nil || sig.declaration != nil && ast.IsMethodSignatureDeclaration(sig.declaration) ||
+				object == receiver || c.isTypeDerivedFrom(object, receiver) || related(object, receiver)
+		})
+	})
+}
+
+func (c *Checker) soundSameReceiver(node *ast.Node, t *Type) *Type {
+	if !c.sound {
+		return t
+	}
+	parent := node.Parent
+	var site, receiver *ast.Node
+	switch {
+	case ast.IsPropertyAccessExpression(parent) && parent.Expression() == node && ast.IsCallExpression(parent.Parent) &&
+		parent.Parent.Expression() == parent && slices.Contains([]string{"call", "apply", "bind"}, parent.Name().Text()):
+		site = parent.Parent
+		if args := site.Arguments(); len(args) != 0 {
+			receiver = args[0]
+		}
+	case ast.IsCallExpression(parent) && len(parent.Arguments()) >= 2 && parent.Arguments()[0] == node:
+		if callee := c.getTypeOfExpression(parent.Expression()).symbol; callee != nil && c.soundReflectApply(callee.ValueDeclaration) {
+			site, receiver = parent, parent.Arguments()[1]
+		}
+	}
+	if site == nil || !someType(t, func(t *Type) bool {
+		return core.Some(c.getSignaturesOfType(t, SignatureKindCall), c.soundBindsReceiver)
+	}) {
+		return t
+	}
+	if receiver != nil && ast.IsAccessExpression(node) && c.isMatchingReference(node.Expression(), receiver) {
+		return c.soundWithReceiver(t, c.getTypeOfExpression(node.Expression()))
+	}
+	c.error(core.OrElse(receiver, site), diagnostics.Sound_mode_Colon_cannot_prove_0, "that the method runs on the object it was read from")
+	return c.soundWithReceiver(t, c.anyType)
+}
+
+func (c *Checker) soundWithoutReceiver(t *Type) *Type {
+	return c.soundWithReceiver(t, c.voidType)
+}
+
+func (c *Checker) soundWithReceiver(t *Type, receiver *Type) *Type {
+	return c.mapType(t, func(t *Type) *Type {
+		if t.flags&TypeFlagsObject == 0 {
+			return t
+		}
+		if erased, ok := c.soundReceiverless[t]; ok && receiver == c.voidType {
+			return erased
+		}
+		erased := t
+		resolved := c.resolveStructuredTypeMembers(t)
+		sigs := resolved.CallSignatures()
+		if len(resolved.properties) == 0 && len(resolved.indexInfos) == 0 && len(resolved.ConstructSignatures()) == 0 &&
+			core.Some(sigs, c.soundErasesReceiver) {
+			erased = c.newAnonymousType(nil, nil, core.Map(sigs, func(s *Signature) *Signature {
+				if !c.soundErasesReceiver(s) {
+					return s
+				}
+				clone := c.cloneSignature(s)
+				clone.thisParameter = c.newParameter("this", receiver)
+				return clone
+			}), nil, nil)
+		}
+		if receiver == c.voidType {
+			c.soundReceiverless[t] = erased
+		}
+		return erased
+	})
 }
 
 func (c *Checker) checkSoundMethodReceiver(actual, receiver *Type, member *ast.Symbol, sig *Signature, site *ast.Node) {
@@ -1851,48 +1964,6 @@ func (c *Checker) soundPrimitiveOverload(arg *ast.Node, selected *Signature, rem
 				return sig
 			}
 		}
-	}
-	return selected
-}
-
-func (c *Checker) soundContextualFactory(call *ast.Node, args []*ast.Node, selected *Signature) *Signature {
-	sig := selected.target
-	if !soundSourceOrContract(sig.declaration) || ast.IsInJSFile(sig.declaration) || sig.declaration.Type() == nil ||
-		!c.soundFixedCall(sig, 1) || c.getInferenceContext(call) != nil {
-		return selected
-	}
-	result := c.getReturnTypeOfSignature(sig)
-	if result.objectFlags&ObjectFlagsReference == 0 {
-		return selected
-	}
-	expected := c.getContextualType(call, ContextFlagsSkipBindingPatterns)
-	if expected == nil || expected.objectFlags&ObjectFlagsReference == 0 || expected.Target() != result.Target() {
-		return selected
-	}
-	tp := sig.typeParameters[0]
-	slot := slices.Index(c.getTypeArguments(result), tp)
-	if slot < 0 || c.getConstraintOfTypeParameter(tp) != nil {
-		return selected
-	}
-	variances := c.getVariances(result.Target())
-	if slot >= len(variances) || variances[slot]&VarianceFlagsReceiver == 0 {
-		return selected
-	}
-	param := c.getTypeAtPosition(sig, 0)
-	if param != tp {
-		thunk := c.getSingleCallSignature(param)
-		if thunk == nil || thunk.declaration == nil || len(thunk.typeParameters) != 0 || !c.soundFixedCall(thunk, 0) || c.getReturnTypeOfSignature(thunk) != tp {
-			return selected
-		}
-	}
-	want := c.getTypeArguments(expected)[slot]
-	got := c.instantiateType(tp, selected.mapper)
-	if got == want || (got.flags|want.flags)&TypeFlagsAny != 0 || !c.isTypeRelatedTo(got, want, c.soundValueFlowRelation) {
-		return selected
-	}
-	contextual := c.getSignatureInstantiationWithoutFillingInTypeArguments(sig, []*Type{want})
-	if c.getReturnTypeOfSignature(contextual) == expected && c.isSignatureApplicable(call, args, contextual, c.soundValueFlowRelation, CheckModeNormal, false, nil) {
-		return contextual
 	}
 	return selected
 }

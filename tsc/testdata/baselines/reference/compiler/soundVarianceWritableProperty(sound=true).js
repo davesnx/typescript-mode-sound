@@ -37,8 +37,7 @@ class Cell<T> {
 declare const dogCell: Cell<Dog>;
 const animalCell: Cell<Animal> = dogCell;
 
-// The argument is contravariant. The implicit receiver also lets the implementation
-// call this.take with an Animal, which a different Sink<Dog> may reject.
+// The argument is contravariant, and the method keeps its receiver, so the widening is safe.
 interface Sink<T> {
     take(value: T): void;
 }

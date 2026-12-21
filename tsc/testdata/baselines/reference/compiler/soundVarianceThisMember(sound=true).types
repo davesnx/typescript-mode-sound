@@ -15,7 +15,7 @@ export interface C1<T> {
 >u : C1Unify<this> | undefined
 
   read(): T
->read : (this: C1<T>) => T
+>read : (this: never) => T
 }
 declare let sub: C1<string>
 >sub : C1<string>

@@ -26,10 +26,10 @@ interface LibBox<T> {
 === main.ts ===
 interface OwnBox<T> {
     read(): T;
->read : (this: OwnBox<T>) => T
+>read : (this: never) => T
 
     write(value: T): void;
->write : (this: OwnBox<T>, value: T) => void
+>write : (this: never, value: T) => void
 >value : T
 }
 

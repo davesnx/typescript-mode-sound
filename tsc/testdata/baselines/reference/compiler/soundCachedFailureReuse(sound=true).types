@@ -18,7 +18,7 @@ class Dog extends Animal {
 
 interface Inv<T> {
     produce(): T;
->produce : (this: Inv<T>) => T
+>produce : (this: never) => T
 
     consume: (value: T) => void;
 >consume : (value: T) => void

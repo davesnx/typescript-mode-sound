@@ -634,7 +634,7 @@ declare function consume<X>(x: Key<X>): void;
 					d = d.MessageChain()[0]
 				}
 			}
-			if !slices.Equal(messages[0], messages[1]) || !strings.Contains(messages[0][len(messages[0])-1], "this: Ref<number>") {
+			if !slices.Equal(messages[0], messages[1]) || !strings.Contains(messages[0][len(messages[0])-1], "this: never") {
 				t.Fatalf("first: %v\nsecond: %v", messages[0], messages[1])
 			}
 		})
@@ -649,7 +649,7 @@ const one = Object.defineProperty(Object.assign(Object.create(proto), { toString
 	const entry = `Object.assign(Object.create({}), { n: 1 })`
 	const printable = `interface Printable { toJSON(): unknown; toString(): string }
 function format(x: unknown) { return typeof x; }
-const base: Printable = { toJSON() { return {}; }, toString() { return format(this.toJSON()); } };
+const base = { toJSON(): unknown { return {}; }, toString(): string { return format(this.toJSON()); } };
 `
 	const printableEntry = printable + `const proto = { ...base, toJSON(this: { readonly name: string; readonly path?: string }) {
   return { name: this.name, path: this.path };
@@ -745,9 +745,10 @@ const source: Job<Dog> = { [Symbol.iterator]: () => cursor };
 `
 	const consumeJob = yielding + `function run<T extends Job<Animal>>(f: () => Generator<T, void, never>) {
   const step = f().next();
-  if (!step.done) step.value[Symbol.iterator].call(other);
+  if (!step.done) step.value[Symbol.iterator]();
 }
 `
+	consumeJobMove := strings.Replace(consumeJob, "step.value[Symbol.iterator]()", "step.value[Symbol.iterator].call(other)", 1)
 	const success = jobs + `interface Success<A> { readonly _tag: "Success"; readonly value: A }
 const exit: Success<Job<Dog>> = { _tag: "Success", value: dogs };
 `
@@ -757,8 +758,9 @@ function consume(it: Steps<Dog>) {
   if (!state.done && state.value._tag === "Success") it.next(state.value.value);
 }
 function* precise(): Steps<Dog> { const job = yield exit; job[Symbol.iterator](); }
-function* wide(): Steps<Animal> { const job = yield exit; job[Symbol.iterator].call(other); }
+function* wide(): Steps<Animal> { const job = yield exit; job[Symbol.iterator](); }
 `
+	resumeMove := strings.Replace(resume, "Steps<Animal> { const job = yield exit; job[Symbol.iterator](); }", "Steps<Animal> { const job = yield exit; job[Symbol.iterator].call(other); }", 1)
 	const asyncResume = success + `type Steps<A> = AsyncGenerator<Success<Job<Dog>>, void, Job<A>>;
 export async function consume() {
   const it = run();
@@ -821,10 +823,12 @@ const scoped: Job<Scope> = {
   [Symbol.iterator]() { return { next: () => ({ done: false, value: this }) }; }
 };
 `
-	const scopeTest = scopeJobs + `function test(body: () => Job<Scope>) { body()[Symbol.iterator].call(scoped); }
+	const scopeTest = scopeJobs + `function test(body: () => Job<Scope>) { body()[Symbol.iterator](); }
 `
+	scopeTestMove := strings.Replace(scopeTest, "body()[Symbol.iterator]();", "body()[Symbol.iterator].call(scoped);", 1)
 	const scopeInvoke = scopeJobs + `function invoke<R extends Scope = Scope>(body: () => Job<R>, receiver: Job<NoInfer<R>>) {
-  body()[Symbol.iterator].call(receiver);
+  body()[Symbol.iterator]();
+  return receiver;
 }
 `
 	const scopeRegistry = scopeJobs + `interface Registry<out R> { readonly register: (event: string) => Job<R> }
@@ -870,9 +874,10 @@ function run<A>(job: Job<A>) {
 `
 	const cleanup = poolJob + removal
 	const release = mapPool + removal + `function release(cleanup: (a: void, ok: boolean) => Job<unknown, Scope>) {
-  cleanup(undefined, true)[Symbol.iterator].call(other).next();
+  cleanup(undefined, true)[Symbol.iterator]().next();
 }
 `
+	releaseMove := strings.Replace(release, "[Symbol.iterator]().next();", "[Symbol.iterator].call(other).next();", 1)
 	const observeVoid = finish + `function use(fn: () => void) { finish(fn()); }
 `
 	const sparseEvents = `const events: readonly string[] = new Array<string>(1);
@@ -2596,9 +2601,9 @@ JSON.stringify(Object.assign(Object.create(proto), { id: "bad" }));`,
 		{
 			"05-copy-annotation",
 			printable + `const proto = { name: "test", ...base }; proto.name.toUpperCase();`,
-			`interface Printable { toJSON(): unknown; toString(): string }
-const methods = { toJSON() { return {}; }, toString() { return "x"; }, name: 42 };
-const base: Printable = { ...methods };
+			`interface Tagged { readonly tag: string }
+const fields = { tag: "t", name: 42 };
+const base: Tagged = { ...fields };
 const proto = { name: "test", ...base }; proto.name.toUpperCase();`,
 			100093, "...base",
 		},
@@ -3612,27 +3617,30 @@ run((s: string) => s.length);`,
 		},
 		{
 			"06-receiver-producer",
-			animals + `interface Dogs { produce(this: void): Dog }
-interface Animals { produce(this: void): Animal }
-const dogs: Dogs = { produce: () => new Dog() };
-const wide: Animals = dogs; const f = wide.produce; f();`,
+			animals + `interface Dogs { produce(): Dog }
+interface Animals { produce(): Animal }
+const dogs: Dogs = { produce(): Dog { if (this !== dogs) this.produce().bark(); return new Dog(); } };
+const wide: Animals = dogs; wide.produce();`,
 			animals + `interface Dogs { produce(): Dog }
 interface Animals { produce(): Animal }
 const dogs: Dogs = { produce(): Dog { if (this !== dogs) this.produce().bark(); return new Dog(); } };
 const wide: Animals = dogs; wide.produce.call({ produce: () => new Animal() });`,
-			2322, "wide:",
+			100093,
+			"{ produce: () => new Animal() })",
 		},
 		{
 			"06-receiver-factory",
-			factory + `const wide: Factory<Animal> = { produce: dogs.produce.bind(dogs) }; wide.produce.call(other);`,
+			factory + `const wide: Factory<Animal> = dogs; wide.produce();`,
 			factory + `const wide: Factory<Animal> = dogs; wide.produce.call(other);`,
-			2322, "wide:",
+			100093,
+			"other)",
 		},
 		{
 			"06-iterator-union",
-			jobs + `function read(x: Job<Animal> | Job<Dog>) { return x[Symbol.iterator]().next(); } read(dogs); read(other);`,
+			jobs + `function read(x: Job<Animal> | Job<Dog>) { return x[Symbol.iterator](); } read(dogs);`,
 			jobs + `function read(x: Job<Animal> | Job<Dog>) { return x[Symbol.iterator].call(other); } read(dogs);`,
-			2684, "x[Symbol.iterator].call",
+			100093,
+			"other)",
 		},
 		{
 			"06-iterator-key",
@@ -3642,44 +3650,49 @@ const wide: Animals = dogs; wide.produce.call({ produce: () => new Animal() });`
 		},
 		{
 			"06-iterator-factory",
-			makeJob + `const wide: Job<Animal> = make(new Dog()); wide[Symbol.iterator].call(other);`,
+			makeJob + `const wide: Job<Animal> = dogs; wide[Symbol.iterator]();`,
 			makeJob + `const wide: Job<Animal> = dogs; wide[Symbol.iterator].call(other);`,
-			2322, "wide:",
+			100093,
+			"other)",
 		},
 		{
 			"06-iterator-thunk",
-			makeJob + `const wide: Job<Animal> = lazy(() => new Dog()); wide[Symbol.iterator].call(other);`,
+			makeJob + `const wide: Job<Job<Animal>> = lazy(() => dogs);
+const step = wide[Symbol.iterator]().next(); if (step.done) step.value[Symbol.iterator]();`,
 			makeJob + `const wide: Job<Job<Animal>> = lazy(() => dogs);
 const step = wide[Symbol.iterator]().next(); if (step.done) step.value[Symbol.iterator].call(other);`,
-			2322, "wide:",
+			100093,
+			"other)",
 		},
 		{
 			"06-iterator-cursor",
-			jobCursor + `const wide: Job<Animal> = { [Symbol.iterator]: () => ({ next: () => {
-  const step = cursor.next(); return { done: true, value: step.done ? step.value : new Dog() };
-} }) }; wide[Symbol.iterator]().next.call(other[Symbol.iterator]());`,
+			jobCursor + `const wide: Job<Animal> = { [Symbol.iterator]: source[Symbol.iterator].bind(source) };
+wide[Symbol.iterator]().next();`,
 			jobCursor + `const wide: Job<Animal> = { [Symbol.iterator]: source[Symbol.iterator].bind(source) };
 wide[Symbol.iterator]().next.call(other[Symbol.iterator]());`,
-			2418, "[Symbol.iterator]: source",
+			100093,
+			"other[Symbol.iterator]())",
 		},
 		{
 			"06-iterator-item",
-			yielding + `const wide: Job<Animal> = { [Symbol.iterator]: () => ({ next: () => ({ done: false, value: other }) }) };
-const step = wide[Symbol.iterator]().next(); if (!step.done) step.value[Symbol.iterator].call(other);`,
+			yielding + `const wide: Job<Animal> = { [Symbol.iterator]: () => source[Symbol.iterator]() };
+const step = wide[Symbol.iterator]().next(); if (!step.done) step.value[Symbol.iterator]();`,
 			yielding + `const wide: Job<Animal> = { [Symbol.iterator]: () => source[Symbol.iterator]() };
 const step = wide[Symbol.iterator]().next(); if (!step.done) step.value[Symbol.iterator].call(other);`,
-			2322, "source[Symbol.iterator]()",
+			100093,
+			"other)",
 		},
 		{
 			"06-iterator-generator",
-			consumeJob + `run(function*() { yield other; });`,
 			consumeJob + `run(function*() { yield* source; });`,
-			2344, "run(function*",
+			consumeJobMove + `run(function*() { yield* source; });`,
+			100093,
+			"other)",
 		},
 		{
 			"06-yield-trace",
-			yielding + `function trace<A>(job: Job<A>) { job[Symbol.iterator](); }
-function run<A>(f: () => Generator<Job<A>, void, never>) {
+			yielding + `function trace(job: Job<Animal>) { job[Symbol.iterator](); }
+function run<T extends Job<Animal>>(f: () => Generator<T, void, never>) {
   const step = f().next(); if (!step.done) trace(step.value);
 }
 run(function*() { yield* source; });`,
@@ -3688,11 +3701,12 @@ function run<T extends Job<Animal>>(f: () => Generator<T, void, never>) {
   const step = f().next(); if (!step.done) trace(step.value);
 }
 run(function*() { yield* source; });`,
-			2344, "run(function*",
+			100093,
+			"other)",
 		},
 		{
 			"06-yield-deferred",
-			yielding + `function wrap<A>(f: () => Generator<Job<A>, void, never>) {
+			yielding + `function wrap<T extends Job<Animal>>(f: () => Generator<T, void, never>) {
   return () => { const step = f().next(); if (!step.done) step.value[Symbol.iterator](); };
 }
 wrap(function*() { yield* source; })();`,
@@ -3700,76 +3714,83 @@ wrap(function*() { yield* source; })();`,
   return () => { const step = f().next(); if (!step.done) step.value[Symbol.iterator].call(other); };
 }
 wrap(function*() { yield* source; })();`,
-			2344, "wrap(function*",
+			100093,
+			"other)",
 		},
 		{
 			"06-exit-trace",
-			success + `function run<A>(f: () => Generator<Success<A>, void, A>) {
-  const it = f(); const state = it.next();
-  if (!state.done) it.next(state.value.value);
+			success + `function run<T extends Success<Job<Animal>>>(f: () => Generator<T, void, never>) {
+  const state = f().next();
+  if (!state.done) state.value.value[Symbol.iterator]();
 }
-run(function*(): Generator<Success<Job<Dog>>, void, Job<Dog>> { const job = yield exit; job[Symbol.iterator](); });`,
+run(function*() { yield exit; });`,
 			success + `function run<T extends Success<Job<Animal>>>(f: () => Generator<T, void, never>) {
   const state = f().next();
   if (!state.done) state.value.value[Symbol.iterator].call(other);
 }
 run(function*() { yield exit; });`,
-			2344, "run(function*",
+			100093,
+			"other)",
 		},
 		{
 			"06-exit-resume",
-			resume + `function* run(): Steps<Dog> { yield* precise(); } consume(run());`,
 			resume + `function* run(): Steps<Dog> { yield* wide(); } consume(run());`,
-			2766, "wide();",
+			resumeMove + `function* run(): Steps<Dog> { yield* wide(); } consume(run());`,
+			100093,
+			"other)",
 		},
 		{
 			"06-exit-branch",
-			resume + `function* run(flag: boolean): Steps<Dog> { yield* (flag ? precise() : []); } consume(run(true));`,
 			resume + `function* run(flag: boolean): Steps<Dog> { yield* (flag ? wide() : []); } consume(run(true));`,
-			2766, "(flag ?",
+			resumeMove + `function* run(flag: boolean): Steps<Dog> { yield* (flag ? wide() : []); } consume(run(true));`,
+			100093,
+			"other)",
 		},
 		{
 			"06-exit-cursor",
 			resume + `function* idle(): Generator<never, void, unknown> {}
 function* run(flag: boolean): Steps<Dog> {
-  yield* { [Symbol.iterator]() { return flag ? precise() : idle(); } };
+  yield* { [Symbol.iterator]() { return flag ? wide() : idle(); } };
 } consume(run(true));`,
-			resume + `function* idle(): Generator<never, void, unknown> {}
+			resumeMove + `function* idle(): Generator<never, void, unknown> {}
 function* run(flag: boolean): Steps<Dog> {
   yield* { [Symbol.iterator]() { return flag ? wide() : idle(); } };
 } consume(run(true));`,
-			2766, "{ [Symbol.iterator]() { return flag",
+			100093,
+			"other)",
 		},
 		{
 			"06-exit-async",
-			asyncResume + `async function* step(): Steps<Dog> { const job = yield exit; job[Symbol.iterator](); }
+			asyncResume + `async function* step(): Steps<Animal> { const job = yield exit; job[Symbol.iterator](); }
 async function* run(): Steps<Dog> { yield* step(); }`,
 			asyncResume + `async function* step(): Steps<Animal> { const job = yield exit; job[Symbol.iterator].call(other); }
 async function* run(): Steps<Dog> { yield* step(); }`,
-			2766, "step();",
+			100093,
+			"other)",
 		},
 		{
 			"06-exit-inferred",
-			resume + `function* run(flag: boolean) { yield* (flag ? precise() : []); } consume(run(true));`,
 			resume + `function* run(flag: boolean) { yield* (flag ? wide() : precise()); } consume(run(true));`,
-			2345, "run(true)",
+			resumeMove + `function* run(flag: boolean) { yield* (flag ? wide() : precise()); } consume(run(true));`,
+			100093,
+			"other)",
 		},
 		{
 			"06-exit-cursors",
-			resume + `function* empty(): Steps<Dog> {}
-function* run(flag: boolean): Steps<Dog> {
-  yield* { [Symbol.iterator]() { return flag ? precise() : empty(); } };
-} consume(run(true));`,
 			resume + `function* run(flag: boolean): Steps<Dog> {
   yield* { [Symbol.iterator]() { return flag ? wide() : precise(); } };
 } consume(run(true));`,
-			2766, "{ [Symbol.iterator]() { return flag",
+			resumeMove + `function* run(flag: boolean): Steps<Dog> {
+  yield* { [Symbol.iterator]() { return flag ? wide() : precise(); } };
+} consume(run(true));`,
+			100093,
+			"other)",
 		},
 		{
 			"06-exit-optional",
-			asyncResume + `async function* step(): Steps<Dog> { const job = yield exit; job[Symbol.iterator](); }
+			asyncResume + `async function* step(): Steps<Animal> { const job = yield exit; job[Symbol.iterator](); }
 function* idle() {}
-const xs: { [Symbol.asyncIterator]?: () => Steps<Dog>; [Symbol.iterator]: typeof idle } =
+const xs: { [Symbol.asyncIterator]?: () => Steps<Animal>; [Symbol.iterator]: typeof idle } =
   { [Symbol.asyncIterator]: step, [Symbol.iterator]: idle };
 async function* run(): Steps<Dog> { yield* xs; }`,
 			asyncResume + `async function* step(): Steps<Animal> { const job = yield exit; job[Symbol.iterator].call(other); }
@@ -3777,7 +3798,8 @@ function* idle() {}
 const xs: { [Symbol.asyncIterator]?: () => Steps<Animal>; [Symbol.iterator]: typeof idle } =
   { [Symbol.asyncIterator]: step, [Symbol.iterator]: idle };
 async function* run(): Steps<Dog> { yield* xs; }`,
-			2766, "xs;",
+			100093,
+			"other)",
 		},
 		{
 			"06-precise-direct",
@@ -3814,17 +3836,22 @@ if (!step.done) { const end = it.next(); if (end.done) end.value.toFixed(); }`,
 			jobs + single + `const it = succeed(dogs)[Symbol.iterator]();
 run(it, job => { job.value[Symbol.iterator](); });`,
 			jobs + single + `const it = succeed(dogs)[Symbol.iterator]();
-run(it, (job: Success<Job<Animal>>) => { job.value[Symbol.iterator].call(other); });`,
-			2345, "(job: Success<Job<Animal>>)",
+run(it, (job: Success<Job<Animal>>) => { job.value[Symbol.iterator](); });`,
+			2345,
+			"(job: Success<Job<Animal>>)",
 		},
 		{
 			"06-precise-literal",
-			numeric + `const s = it.next(); if (!s.done && s.value.value === 1) it.next(s.value.value);`,
+			jobs + `function send(...args: [] | [Job<Animal>]) {
+  if (args.length) args[0][Symbol.iterator]();
+}
+send(dogs);`,
 			jobs + `function send(...args: [] | [Job<Animal>]) {
   if (args.length) args[0][Symbol.iterator].call(other);
 }
 send(dogs);`,
-			2345, "dogs);",
+			100093,
+			"other)",
 		},
 		{
 			"06-precise-void",
@@ -3915,7 +3942,8 @@ const it = both(); it.next(); it.next(resume); it.next(resume);`,
   yield* perform(succeed(20)); const job = yield* perform(succeed(dogs)); job[Symbol.iterator].call(other);
 }
 const it = both(); it.next(); it.next(resume); it.next(resume);`,
-			2345, "other);",
+			100093,
+			"other)",
 		},
 		{
 			"06-sequence-inferred",
@@ -3961,23 +3989,19 @@ export async function consume() { const it = both(); await it.next(); await it.n
 		},
 		{
 			"06-scope-callback",
-			scopeTest + `function lift(body: () => Job): Job<Scope> {
-  return { [Symbol.iterator]() {
-    body()[Symbol.iterator]().next();
-    return { next: () => ({ done: false, value: this }) };
-  } };
-}
-test(() => lift(() => pure));`,
 			scopeTest + `test(() => pure);`,
-			2375, "pure);",
+			scopeTestMove + `test(() => pure);`,
+			100093,
+			"scoped); }",
 		},
 		{
 			"06-scope-constraint",
-			scopeJobs + `function test<R extends Scope>(body: () => Job<R>) { body()[Symbol.iterator]().next(); }
-test(() => pure); test(() => scoped);`,
+			scopeJobs + `function test<J extends Job<Scope>>(body: () => J) { body()[Symbol.iterator](); }
+test(() => pure);`,
 			scopeJobs + `function test<J extends Job<Scope>>(body: () => J) { body()[Symbol.iterator].call(scoped); }
 test(() => pure);`,
-			2344, "test(() => pure)",
+			100093,
+			"scoped); }",
 		},
 		{
 			"06-scope-default",
@@ -3987,59 +4011,66 @@ test(() => pure);`,
 		},
 		{
 			"06-scope-saved",
-			scopeJobs + `const method = pure[Symbol.iterator]; method.call(pure);`,
+			scopeJobs + `pure[Symbol.iterator].call(pure);`,
 			scopeJobs + `const method = pure[Symbol.iterator]; method.call(scoped);`,
-			2379, "scoped);",
+			100093,
+			"scoped);",
 		},
 		{
 			"06-scope-method",
-			scopeJobs + `const method: Job<Scope>[typeof Symbol.iterator] = scoped[Symbol.iterator]; method.call(scoped);`,
-			scopeJobs + `const method: Job<Scope>[typeof Symbol.iterator] = pure[Symbol.iterator]; method.call(scoped);`,
-			2322, "method: Job<Scope>",
+			scopeJobs + `const method: Job<Scope>[typeof Symbol.iterator] = scoped[Symbol.iterator];`,
+			scopeJobs + `const method: Job<Scope>[typeof Symbol.iterator] = pure[Symbol.iterator];`,
+			2322,
+			"method: Job<Scope>",
 		},
 		{
 			"06-scope-copy",
-			scopeJobs + `const copy: Job<Scope> = { service: { close() {} }, [Symbol.iterator]: scoped[Symbol.iterator] };
+			scopeJobs + `const copy: Job<Scope> = { service: { close() {} }, [Symbol.iterator]: () => scoped[Symbol.iterator]() };
 copy[Symbol.iterator]();`,
 			scopeJobs + `const copy: Job<Scope> = { service: { close() {} }, [Symbol.iterator]: pure[Symbol.iterator] };
 copy[Symbol.iterator]();`,
-			2418, "[Symbol.iterator]: pure",
+			2418,
+			"[Symbol.iterator]: pure",
 		},
 		{
 			"06-registry-context",
-			registryOf + `const { register } = of({ register: event => scoped });
-register("write")[Symbol.iterator].call(scoped);`,
+			registryOf + `const { register } = of({ register: event => pure });
+register("write")[Symbol.iterator]();`,
 			registryOf + `const { register } = of({ register: event => pure });
 register("write")[Symbol.iterator].call(scoped);`,
-			2375, "pure });",
+			100093,
+			"scoped);",
 		},
 		{
 			"06-registry-generic",
-			scopeRegistry + `const impl: Registry<Scope> = { register: event => scoped };
+			scopeRegistry + `const impl: Registry<never> = { register: event => pure };
 const registry: Registry<Scope> = impl;
-registry.register("write")[Symbol.iterator].call(scoped);`,
+registry.register("write")[Symbol.iterator]();`,
 			scopeRegistry + `const impl: Registry<never> = { register: event => pure };
 const registry: Registry<Scope> = impl;
 registry.register("write")[Symbol.iterator].call(scoped);`,
-			2322, "registry: Registry<Scope>",
+			100093,
+			"scoped);",
 		},
 		{
 			"06-registry-indexed",
-			scopeRegistry + `const impl = { register: (event: string) => scoped };
+			scopeRegistry + `const impl = { register: (event: string) => pure };
 const register: Registry<Scope>["register"] = impl.register;
-register("write")[Symbol.iterator].call(scoped);`,
+register("write")[Symbol.iterator]();`,
 			scopeRegistry + `const impl = { register: (event: string) => pure };
 const register: Registry<Scope>["register"] = impl.register;
 register("write")[Symbol.iterator].call(scoped);`,
-			2322, `register: Registry<Scope>["register"]`,
+			100093,
+			"scoped);",
 		},
 		{
 			"06-registry-spread",
-			scopeJobs + `const register = (event: string) => ({ ...scoped, service: { close() {} } });
+			scopeJobs + `const register = (event: string) => scoped;
 register("write")[Symbol.iterator]();`,
 			scopeJobs + `const register = (event: string) => ({ ...pure, service: { close() {} } });
 register("write")[Symbol.iterator]();`,
-			2684, `register("write")`,
+			100093,
+			"...pure",
 		},
 		{
 			"06-registry-narrow",
@@ -4051,7 +4082,7 @@ run(register("write"));`,
 		},
 		{
 			"06-pool-constraint",
-			poolJob + `function gen<A, R, B>(body: () => Generator<Job<A, R>, B, never>) {
+			poolJob + `function gen<J extends Job<unknown, Scope>, B>(body: () => Generator<J, B, never>) {
   const step = body().next();
   if (!step.done) step.value[Symbol.iterator]().next();
 }
@@ -4061,22 +4092,26 @@ gen(function*() { return (yield* acquire).state.open; });`,
   if (!step.done) step.value[Symbol.iterator].call(other).next();
 }
 gen(function*() { return (yield* acquire).state.open; });`,
-			2344, "gen(function*()",
+			100093,
+			"other)",
 		},
 		{
 			"06-pool-transfer",
-			poolJob + `const it: Generator<Job<Pool, Scope>, Pool, unknown> = (function*() { return yield* acquire; })();
-const step = it.next(); if (!step.done) step.value[Symbol.iterator].call(acquire).next();`,
+			poolJob + `const it: Generator<Job<unknown, Scope>, Pool, unknown> = (function*() { return yield* acquire; })();
+const step = it.next(); if (!step.done) step.value[Symbol.iterator]().next();`,
 			poolJob + `const it: Generator<Job<unknown, Scope>, Pool, unknown> = (function*() { return yield* acquire; })();
 const step = it.next(); if (!step.done) step.value[Symbol.iterator].call(other).next();`,
-			2322, "it: Generator<Job<unknown",
+			100093,
+			"other)",
 		},
 		{
 			"06-pool-trace",
-			watchPool + `watch(acquire, job => { job[Symbol.iterator].call(acquire).next(); });`,
+			watchPool + `function observe(job: Job<unknown, Scope>) { job[Symbol.iterator]().next(); }
+watch(acquire, observe);`,
 			watchPool + `function observe(job: Job<unknown, Scope>) { job[Symbol.iterator].call(other).next(); }
 watch(acquire, observe);`,
-			2345, "observe);",
+			100093,
+			"other)",
 		},
 		{
 			"06-pool-map",
@@ -4087,39 +4122,44 @@ if (result.service !== scope || !result.value) throw Error("closed");`,
 		},
 		{
 			"06-cleanup-map",
-			release + `release(() => { return map(remove, (): unknown => undefined); });`,
 			release + `release(() => { return remove; });`,
-			2345, "() => { return remove;",
+			releaseMove + `release(() => { return remove; });`,
+			100093,
+			"other)",
 		},
 		{
 			"06-cleanup-constraint",
-			cleanup + `function release<A>(f: (a: void, ok: boolean) => Job<A, Scope>) { f(undefined, true)[Symbol.iterator]().next(); }
+			cleanup + `function release<A extends Job<unknown, Scope>>(f: (a: void, ok: boolean) => A) { f(undefined, true)[Symbol.iterator]().next(); }
 release(() => remove);`,
 			cleanup + `function release<A extends Job<unknown, Scope>>(f: (a: void, ok: boolean) => A) { f(undefined, true)[Symbol.iterator].call(other).next(); }
 release(() => remove);`,
-			2344, "release(() => remove)",
+			100093,
+			"other)",
 		},
 		{
 			"06-cleanup-saved",
-			cleanup + `const iter = remove[Symbol.iterator]; iter.call(remove).next();`,
+			cleanup + `remove[Symbol.iterator].call(remove).next();`,
 			cleanup + `const iter = remove[Symbol.iterator]; iter.call(other).next();`,
-			2379, "other).next()",
+			100093,
+			"other).next()",
 		},
 		{
 			"06-cleanup-return",
-			cleanup + `const saved: () => Job<void, Scope> = () => remove;
-saved()[Symbol.iterator].call(remove).next();`,
+			cleanup + `const saved: () => Job<unknown, Scope> = () => remove;
+saved()[Symbol.iterator]().next();`,
 			cleanup + `const saved: () => Job<unknown, Scope> = () => remove;
 saved()[Symbol.iterator].call(other).next();`,
-			2375, "remove;",
+			100093,
+			"other)",
 		},
 		{
 			"06-cleanup-observer",
-			cleanup + `function observe<A>(job: Job<A, Scope>) { job[Symbol.iterator]().next(); }
+			cleanup + `function observe(job: Job<unknown, Scope>) { job[Symbol.iterator]().next(); }
 observe(remove);`,
 			cleanup + `function observe(job: Job<unknown, Scope>) { job[Symbol.iterator].call(other).next(); }
 observe(remove);`,
-			2379, "remove);",
+			100093,
+			"other)",
 		},
 		{
 			"06-void-value",
@@ -4381,9 +4421,10 @@ const seq = it[Symbol.iterator]?.(); if (seq) for (const s of seq) s.toUpperCase
 		},
 		{
 			"07-iterable-structural-origin",
-			structuralView + `const f = it[Symbol.iterator]; if (f) for (const s of f.call(it)) s?.toUpperCase();`,
+			structuralView + `for (const s of it[Symbol.iterator]?.call(it) ?? []) s?.toUpperCase();`,
 			structuralView + `const f = it[Symbol.iterator]; if (f) for (const s of f.call(other)) s?.toUpperCase();`,
-			100093, "other))",
+			100093,
+			"other))",
 		},
 		{
 			"07-iterable-field",
@@ -4457,30 +4498,36 @@ function* g() { yield* obj; } const gen = g(); gen.next(); gen.throw(undefined);
 		},
 		{
 			"06-iterator-never",
-			fallible + `const wide: Task<string> = failed; wide[Symbol.iterator].call(failed);`,
+			fallible + `const wide: Task<string> = empty; wide[Symbol.iterator]();`,
 			fallible + `const wide: Task<string> = empty; wide[Symbol.iterator].call(failed);`,
-			2375, "wide:",
+			100093,
+			"failed);",
 		},
 		{
 			"06-receiver-nested",
 			factory + `interface Box<T> { readonly value: Factory<T> }
-const wide: Box<Animal> = { value: { produce: () => dogs.produce() } }; wide.value.produce.call(other);`,
+const narrow: Box<Dog> = { value: dogs };
+const wide: Box<Animal> = narrow; wide.value.produce();`,
 			factory + `interface Box<T> { readonly value: Factory<T> }
 const narrow: Box<Dog> = { value: dogs };
 const wide: Box<Animal> = narrow; wide.value.produce.call(other);`,
-			2322, "wide:",
+			100093,
+			"other)",
 		},
 		{
 			"06-receiver-sink",
-			animals + `interface Sink<T> { take(this: void, value: T): void }
-const all: Sink<Animal> = { take(a: Animal) {} };
-const dogs: Sink<Dog> = all; const f = dogs.take; f(new Dog());`,
+			animals + `interface Sink<T> { take(value: T): void }
+const all: Sink<Animal> = { take(a: Animal) { if (this !== all) this.take(new Animal()); } };
+const dogs: Sink<Dog> = all;
+const other: Sink<Dog> = { take(d: Dog) { d.bark(); } };
+dogs.take(new Dog());`,
 			animals + `interface Sink<T> { take(value: T): void }
 const all: Sink<Animal> = { take(a: Animal) { if (this !== all) this.take(new Animal()); } };
 const dogs: Sink<Dog> = all;
 const other: Sink<Dog> = { take(d: Dog) { d.bark(); } };
 dogs.take.call(other, new Dog());`,
-			2322, "dogs:",
+			100093,
+			"other, new Dog())",
 		},
 		{
 			"06-receiver-method",
@@ -4915,9 +4962,10 @@ const view: (t: [number]) => void = put; const mine: [number] = [1]; view(mine);
 		},
 		{
 			"07-filter-receiver",
-			filter + `const view: { readonly run: (x: string) => string } = broad; view.run("ok");`,
+			filter + `const view: Filter<string> = broad; view.annotate();`,
 			filter + `const view: Filter<string> = broad; view.annotate.call(text);`,
-			2322, "view:",
+			100093,
+			"text);",
 		},
 		{
 			"07-filter-combine",
@@ -4996,11 +5044,12 @@ const view: Queue<unknown> = queue; view.poll()[0] = 42; items[0]?.toUpperCase()
 			"06-parser-alias",
 			`interface Tree { parse(): string }
 function read(t: Tree, x: string) { return x; }
-class Leaf { parse() { const self = this; return read(self, "ok"); } }`,
-			`interface Tree { parse(): string }
-function read(t: Tree, x: string) { return x; }
 class Leaf { private more = "ok"; parse() { const self = this; return read(self, this.more); } }`,
-			2345, "self,",
+			`interface Tree { parse(): string }
+function read(t: Tree, x: string) { return t.parse.call({ parse: () => x }); }
+class Leaf { private more = "ok"; parse() { const self = this; return read(self, this.more); } }`,
+			100093,
+			"{ parse: () => x })",
 		},
 		{
 			"06-parser-argument",
@@ -6183,14 +6232,13 @@ const other: Leaf = { tag: "leaf", parse: () => "ok" };
 new Leaf().parse.call(other).toUpperCase();`
 		t.Run("accept", func(t *testing.T) {
 			t.Parallel()
-			checkSoundRejections(t, soundProgram(leaf+`parse() { return read(this, "ok"); }`+call, core.TSTrue))
+			checkSoundRejections(t, soundProgram(leaf+`private more = "ok"; parse() { return read(this, this.more.toUpperCase()); }`+strings.Replace(call, ".parse.call(other)", ".parse()", 1), core.TSTrue))
 		})
 		t.Run("reject", func(t *testing.T) {
 			t.Parallel()
 			code := leaf + `private more = "ok"; parse() { return read(this, this.more.toUpperCase()); }` + call
 			checkSoundRejections(t, soundProgram(code, core.TSTrue),
-				soundRejection{"/input.ts", 2322, "Leaf: new"},
-				soundRejection{"/input.ts", 2345, "this,"})
+				soundRejection{"/input.ts", 100093, "other)"})
 		})
 	})
 	t.Run("06-void-static", func(t *testing.T) {
@@ -6263,7 +6311,6 @@ class Sub extends Handle { get state() { saved = this; return this.open; } read(
 function use() { using h = new Sub(); return h.read(); }`
 			checkSoundRejections(t, soundProgram(invalid, core.TSTrue),
 				soundRejection{"/input.ts", 100092, "h.read()"},
-				soundRejection{"/input.ts", 2322, "saved = this"},
 			)
 		})
 	})
@@ -7545,7 +7592,7 @@ const proto = { ...lib.base, toJSON(this: { readonly name: string }) { return { 
 const child = Object.assign(Object.create(proto), { name: "x" });
 String(child); Number(child);`,
 				"/lib.ts": `const inspect = Symbol.for("inspect");
-interface Printable { toJSON(): unknown; toString(): string; [inspect](): unknown }
+interface Printable { toJSON(this: Printable): unknown; toString(this: Printable): string; [inspect](this: Printable): unknown }
 function format(x: unknown) { return typeof x; }
 const methods = { valueOf(this: { name: number }) { return this.name.toFixed(); },
   toJSON() { return {}; }, [inspect]() { return this.toJSON(); }, toString() { return format(this.toJSON()); } };

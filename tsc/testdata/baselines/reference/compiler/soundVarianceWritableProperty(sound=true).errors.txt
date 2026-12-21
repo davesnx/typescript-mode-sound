@@ -4,14 +4,12 @@ soundVarianceWritableProperty.ts(21,7): error TS2322: Type 'Box<Dog>' is not ass
 soundVarianceWritableProperty.ts(35,7): error TS2322: Type 'Cell<Dog>' is not assignable to type 'Cell<Animal>'.
   Types of property 'value' are incompatible.
     Sound mode: property 'value' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
-soundVarianceWritableProperty.ts(43,7): error TS2322: Type 'Sink<Animal>' is not assignable to type 'Sink<Dog>'.
-  Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
-soundVarianceWritableProperty.ts(64,7): error TS2322: Type 'MarkerHolder<Dog>' is not assignable to type 'MarkerHolder<Animal>'.
+soundVarianceWritableProperty.ts(63,7): error TS2322: Type 'MarkerHolder<Dog>' is not assignable to type 'MarkerHolder<Animal>'.
   Types of property 'holder' are incompatible.
     Sound mode: property 'holder' is writable, so its type 'Marked<Dog>' must be identical to 'Marked<Animal>'; a wider or narrower type would let a write through one alias be read through the other.
 
 
-==== soundVarianceWritableProperty.ts (4 errors) ====
+==== soundVarianceWritableProperty.ts (3 errors) ====
     // Two references to the same generic are decided by its variance table, never by the
     // structural property comparison, so the table has to say what the property rule says: a
     // writable data property is read and written through the same declared type, which makes the
@@ -56,17 +54,12 @@ soundVarianceWritableProperty.ts(64,7): error TS2322: Type 'MarkerHolder<Dog>' i
 !!! error TS2322:   Types of property 'value' are incompatible.
 !!! error TS2322:     Sound mode: property 'value' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
     
-    // The argument is contravariant. The implicit receiver also lets the implementation
-    // call this.take with an Animal, which a different Sink<Dog> may reject.
+    // The argument is contravariant, and the method keeps its receiver, so the widening is safe.
     interface Sink<T> {
         take(value: T): void;
     }
     declare const animalSink: Sink<Animal>;
     const dogSink: Sink<Dog> = animalSink;
-          ~~~~~~~
-!!! error TS2322: Type 'Sink<Animal>' is not assignable to type 'Sink<Dog>'.
-!!! error TS2322:   Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
-!!! related TS2728 soundVarianceWritableProperty.ts:11:5: 'bark' is declared here.
     
     // A phantom variance marker is exempt, the same exemption the structural rule makes. The
     // property is writable, but the type argument it carries cannot be observed: calling it needs

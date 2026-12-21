@@ -1,91 +1,90 @@
 //// [tests/cases/compiler/soundPropertyReadonly.ts] ////
 
 === soundPropertyReadonly.ts ===
-// Readonly properties and getters remain covariant. A caller can rebind a method
-// to another MethodAnimal. An implementation that uses this.produce() as a Dog
-// would then receive an Animal.
+// Readonly properties, getters and methods remain covariant. A method keeps its
+// receiver, so it cannot be rebound to another MethodAnimal.
 
 class Animal {
 >Animal : Symbol(Animal, Decl(soundPropertyReadonly.ts, 0, 0))
 
     private brand: void = undefined;
->brand : Symbol(Animal.brand, Decl(soundPropertyReadonly.ts, 4, 14))
+>brand : Symbol(Animal.brand, Decl(soundPropertyReadonly.ts, 3, 14))
 >undefined : Symbol(undefined)
 }
 class Dog extends Animal {
->Dog : Symbol(Dog, Decl(soundPropertyReadonly.ts, 6, 1))
+>Dog : Symbol(Dog, Decl(soundPropertyReadonly.ts, 5, 1))
 >Animal : Symbol(Animal, Decl(soundPropertyReadonly.ts, 0, 0))
 
     bark(): void {}
->bark : Symbol(Dog.bark, Decl(soundPropertyReadonly.ts, 7, 26))
+>bark : Symbol(Dog.bark, Decl(soundPropertyReadonly.ts, 6, 26))
 }
 
 interface ReadonlyDog {
->ReadonlyDog : Symbol(ReadonlyDog, Decl(soundPropertyReadonly.ts, 9, 1))
+>ReadonlyDog : Symbol(ReadonlyDog, Decl(soundPropertyReadonly.ts, 8, 1))
 
     readonly pet: Dog;
->pet : Symbol(ReadonlyDog.pet, Decl(soundPropertyReadonly.ts, 11, 23))
->Dog : Symbol(Dog, Decl(soundPropertyReadonly.ts, 6, 1))
+>pet : Symbol(ReadonlyDog.pet, Decl(soundPropertyReadonly.ts, 10, 23))
+>Dog : Symbol(Dog, Decl(soundPropertyReadonly.ts, 5, 1))
 }
 interface ReadonlyAnimal {
->ReadonlyAnimal : Symbol(ReadonlyAnimal, Decl(soundPropertyReadonly.ts, 13, 1))
+>ReadonlyAnimal : Symbol(ReadonlyAnimal, Decl(soundPropertyReadonly.ts, 12, 1))
 
     readonly pet: Animal;
->pet : Symbol(ReadonlyAnimal.pet, Decl(soundPropertyReadonly.ts, 14, 26))
+>pet : Symbol(ReadonlyAnimal.pet, Decl(soundPropertyReadonly.ts, 13, 26))
 >Animal : Symbol(Animal, Decl(soundPropertyReadonly.ts, 0, 0))
 }
 declare const readonlyDog: ReadonlyDog;
->readonlyDog : Symbol(readonlyDog, Decl(soundPropertyReadonly.ts, 17, 13))
->ReadonlyDog : Symbol(ReadonlyDog, Decl(soundPropertyReadonly.ts, 9, 1))
+>readonlyDog : Symbol(readonlyDog, Decl(soundPropertyReadonly.ts, 16, 13))
+>ReadonlyDog : Symbol(ReadonlyDog, Decl(soundPropertyReadonly.ts, 8, 1))
 
 const readonlyWide: ReadonlyAnimal = readonlyDog;
->readonlyWide : Symbol(readonlyWide, Decl(soundPropertyReadonly.ts, 18, 5))
->ReadonlyAnimal : Symbol(ReadonlyAnimal, Decl(soundPropertyReadonly.ts, 13, 1))
->readonlyDog : Symbol(readonlyDog, Decl(soundPropertyReadonly.ts, 17, 13))
+>readonlyWide : Symbol(readonlyWide, Decl(soundPropertyReadonly.ts, 17, 5))
+>ReadonlyAnimal : Symbol(ReadonlyAnimal, Decl(soundPropertyReadonly.ts, 12, 1))
+>readonlyDog : Symbol(readonlyDog, Decl(soundPropertyReadonly.ts, 16, 13))
 
 interface GetsDog {
->GetsDog : Symbol(GetsDog, Decl(soundPropertyReadonly.ts, 18, 49))
+>GetsDog : Symbol(GetsDog, Decl(soundPropertyReadonly.ts, 17, 49))
 
     get pet(): Dog;
->pet : Symbol(GetsDog.pet, Decl(soundPropertyReadonly.ts, 20, 19))
->Dog : Symbol(Dog, Decl(soundPropertyReadonly.ts, 6, 1))
+>pet : Symbol(GetsDog.pet, Decl(soundPropertyReadonly.ts, 19, 19))
+>Dog : Symbol(Dog, Decl(soundPropertyReadonly.ts, 5, 1))
 }
 interface GetsAnimal {
->GetsAnimal : Symbol(GetsAnimal, Decl(soundPropertyReadonly.ts, 22, 1))
+>GetsAnimal : Symbol(GetsAnimal, Decl(soundPropertyReadonly.ts, 21, 1))
 
     get pet(): Animal;
->pet : Symbol(GetsAnimal.pet, Decl(soundPropertyReadonly.ts, 23, 22))
+>pet : Symbol(GetsAnimal.pet, Decl(soundPropertyReadonly.ts, 22, 22))
 >Animal : Symbol(Animal, Decl(soundPropertyReadonly.ts, 0, 0))
 }
 declare const getsDog: GetsDog;
->getsDog : Symbol(getsDog, Decl(soundPropertyReadonly.ts, 26, 13))
->GetsDog : Symbol(GetsDog, Decl(soundPropertyReadonly.ts, 18, 49))
+>getsDog : Symbol(getsDog, Decl(soundPropertyReadonly.ts, 25, 13))
+>GetsDog : Symbol(GetsDog, Decl(soundPropertyReadonly.ts, 17, 49))
 
 const getsWide: GetsAnimal = getsDog;
->getsWide : Symbol(getsWide, Decl(soundPropertyReadonly.ts, 27, 5))
->GetsAnimal : Symbol(GetsAnimal, Decl(soundPropertyReadonly.ts, 22, 1))
->getsDog : Symbol(getsDog, Decl(soundPropertyReadonly.ts, 26, 13))
+>getsWide : Symbol(getsWide, Decl(soundPropertyReadonly.ts, 26, 5))
+>GetsAnimal : Symbol(GetsAnimal, Decl(soundPropertyReadonly.ts, 21, 1))
+>getsDog : Symbol(getsDog, Decl(soundPropertyReadonly.ts, 25, 13))
 
 interface MethodDog {
->MethodDog : Symbol(MethodDog, Decl(soundPropertyReadonly.ts, 27, 37))
+>MethodDog : Symbol(MethodDog, Decl(soundPropertyReadonly.ts, 26, 37))
 
     produce(): Dog;
->produce : Symbol(MethodDog.produce, Decl(soundPropertyReadonly.ts, 29, 21))
->Dog : Symbol(Dog, Decl(soundPropertyReadonly.ts, 6, 1))
+>produce : Symbol(MethodDog.produce, Decl(soundPropertyReadonly.ts, 28, 21))
+>Dog : Symbol(Dog, Decl(soundPropertyReadonly.ts, 5, 1))
 }
 interface MethodAnimal {
->MethodAnimal : Symbol(MethodAnimal, Decl(soundPropertyReadonly.ts, 31, 1))
+>MethodAnimal : Symbol(MethodAnimal, Decl(soundPropertyReadonly.ts, 30, 1))
 
     produce(): Animal;
->produce : Symbol(MethodAnimal.produce, Decl(soundPropertyReadonly.ts, 32, 24))
+>produce : Symbol(MethodAnimal.produce, Decl(soundPropertyReadonly.ts, 31, 24))
 >Animal : Symbol(Animal, Decl(soundPropertyReadonly.ts, 0, 0))
 }
 declare const methodDog: MethodDog;
->methodDog : Symbol(methodDog, Decl(soundPropertyReadonly.ts, 35, 13))
->MethodDog : Symbol(MethodDog, Decl(soundPropertyReadonly.ts, 27, 37))
+>methodDog : Symbol(methodDog, Decl(soundPropertyReadonly.ts, 34, 13))
+>MethodDog : Symbol(MethodDog, Decl(soundPropertyReadonly.ts, 26, 37))
 
 const methodWide: MethodAnimal = methodDog;
->methodWide : Symbol(methodWide, Decl(soundPropertyReadonly.ts, 36, 5))
->MethodAnimal : Symbol(MethodAnimal, Decl(soundPropertyReadonly.ts, 31, 1))
->methodDog : Symbol(methodDog, Decl(soundPropertyReadonly.ts, 35, 13))
+>methodWide : Symbol(methodWide, Decl(soundPropertyReadonly.ts, 35, 5))
+>MethodAnimal : Symbol(MethodAnimal, Decl(soundPropertyReadonly.ts, 30, 1))
+>methodDog : Symbol(methodDog, Decl(soundPropertyReadonly.ts, 34, 13))
 

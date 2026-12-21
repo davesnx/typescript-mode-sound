@@ -846,6 +846,7 @@ type Checker struct {
 	identityRelation                            *Relation
 	soundValueFlowRelation                      *Relation
 	soundReceiverRelation                       *Relation
+	soundReceiverless                           map[*Type]*Type
 	soundOverrideRelation                       *Relation
 	enumRelation                                map[EnumRelationKey]RelationComparisonResult
 	getGlobalESSymbolType                       func() *Type
@@ -1104,6 +1105,7 @@ func NewChecker(program Program, tracer *Tracer) (*Checker, *sync.Mutex) {
 	c.identityRelation = &Relation{}
 	c.soundValueFlowRelation = &Relation{}
 	c.soundReceiverRelation = &Relation{}
+	c.soundReceiverless = make(map[*Type]*Type)
 	c.soundOverrideRelation = &Relation{}
 	c.enumRelation = make(map[EnumRelationKey]RelationComparisonResult)
 	c.moduleImportAttributesTypes = make(map[*ast.Symbol]*Type)
@@ -8095,7 +8097,7 @@ func getUniqueTypeParameterName(typeParameters []*Type, baseName string) string 
 func (c *Checker) checkExpressionWorker(node *ast.Node, checkMode CheckMode) *Type {
 	switch node.Kind {
 	case ast.KindIdentifier:
-		return c.checkIdentifier(node, checkMode)
+		return c.soundSameReceiver(node, c.checkIdentifier(node, checkMode))
 	case ast.KindPrivateIdentifier:
 		return c.checkPrivateIdentifierExpression(node)
 	case ast.KindThisKeyword:
@@ -8128,11 +8130,11 @@ func (c *Checker) checkExpressionWorker(node *ast.Node, checkMode CheckMode) *Ty
 	case ast.KindObjectLiteralExpression:
 		return c.checkObjectLiteral(node, checkMode)
 	case ast.KindPropertyAccessExpression:
-		return c.checkPropertyAccessExpression(node, checkMode, false /*writeOnly*/)
+		return c.soundSameReceiver(node, c.checkPropertyAccessExpression(node, checkMode, false /*writeOnly*/))
 	case ast.KindQualifiedName:
 		return c.checkQualifiedName(node, checkMode)
 	case ast.KindElementAccessExpression:
-		return c.checkIndexedAccess(node, checkMode)
+		return c.soundSameReceiver(node, c.checkIndexedAccess(node, checkMode))
 	case ast.KindCallExpression:
 		if ast.IsImportCall(node) {
 			return c.checkImportCallExpression(node)
@@ -9564,11 +9566,6 @@ func (c *Checker) chooseOverload(s *CallState, relation *Relation) *Signature {
 				s.candidatesForArgumentError = append(s.candidatesForArgumentError, checkCandidate)
 				continue
 			}
-		}
-		if c.sound && inferenceContext != nil && len(s.candidates) == 1 && len(candidate.typeParameters) == 1 &&
-			checkCandidate.target == candidate && len(inferenceContext.inferredTypeParameters) == 0 && !s.recursiveResolution &&
-			len(s.args) == 1 && ast.IsCallExpression(s.node) && !c.vfSiteIsInferredTier(s.node) {
-			checkCandidate = c.soundContextualFactory(s.node, s.args, checkCandidate)
 		}
 		s.candidates[candidateIndex] = checkCandidate
 		if c.sound && inferenceContext != nil && candidateIndex+1 < len(s.candidates) && len(s.args) == 1 && ast.IsCallExpression(s.node) && !c.vfSiteIsInferredTier(s.node) {
@@ -14206,6 +14203,7 @@ func (c *Checker) checkReferenceExpression(expr *ast.Node, invalidReferenceMessa
 }
 
 func (c *Checker) checkObjectLiteral(node *ast.Node, checkMode CheckMode) *Type {
+	var soundSpreads []*ast.Node
 	// Expando object literals have empty properties but filled exports
 	if len(node.Properties()) == 0 && node.Symbol() != nil && len(node.Symbol().Exports) != 0 {
 		result := c.newAnonymousType(node.Symbol(), node.Symbol().Exports, nil, nil, nil)
@@ -14359,6 +14357,7 @@ func (c *Checker) checkObjectLiteral(node *ast.Node, checkMode CheckMode) *Type 
 				}
 				if c.sound && !ast.IsInJSFile(memberDecl) {
 					c.checkSoundSpreadConflicts(spread, mergedType, memberDecl)
+					soundSpreads = append(soundSpreads, memberDecl)
 				}
 				offset = len(propertiesArray)
 				if c.isErrorType(spread) {
@@ -14427,6 +14426,7 @@ func (c *Checker) checkObjectLiteral(node *ast.Node, checkMode CheckMode) *Type 
 			hasComputedStringProperty = false
 			hasComputedNumberProperty = false
 		}
+		c.checkSoundSpreadMethods(spread, soundSpreads)
 		// remap the raw emptyObjectType fed in at the top into a fresh empty object literal type, unique to this use site
 		return c.mapType(spread, func(t *Type) *Type {
 			if t == c.emptyObjectType {
@@ -14469,6 +14469,23 @@ func (c *Checker) checkSpreadPropOverrides(t *Type, props ast.SymbolTable, sprea
 			if left := props[right.Name]; left != nil {
 				diagnostic := c.error(left.ValueDeclaration, diagnostics.X_0_is_specified_more_than_once_so_this_usage_will_be_overwritten, left.Name)
 				diagnostic.AddRelatedInfo(NewDiagnosticForNode(spread, diagnostics.This_spread_always_overwrites_this_property))
+			}
+		}
+	}
+}
+
+func (c *Checker) checkSoundSpreadMethods(result *Type, spreads []*ast.Node) {
+	for _, prop := range c.getPropertiesOfType(result) {
+		if !core.Some(prop.Declarations, ast.IsMethodSignatureDeclaration) {
+			continue
+		}
+		if method := c.getTypeOfSymbol(prop); c.soundWithoutReceiver(method) == method {
+			continue
+		}
+		for _, spread := range slices.Backward(spreads) {
+			if c.getPropertyOfType(c.getTypeOfExpression(spread.Expression()), prop.Name) != nil {
+				c.error(spread, diagnostics.Sound_mode_Colon_cannot_prove_0, "that the copied method '"+c.symbolToString(prop)+"' keeps its receiver")
+				return
 			}
 		}
 	}

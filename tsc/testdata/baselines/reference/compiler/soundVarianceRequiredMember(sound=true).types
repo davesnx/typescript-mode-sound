@@ -11,7 +11,7 @@ export interface C4<T> {
 >tag : "c4"
 
   read(): T
->read : (this: C4<T>) => T
+>read : (this: never) => T
 
   u: C4Unify<C4<T>>
 >u : C4Unify<C4<T>>

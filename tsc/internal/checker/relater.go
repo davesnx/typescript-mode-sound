@@ -1670,6 +1670,9 @@ func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature,
 	sourceThisType := c.getThisTypeOfSignature(source)
 	if checkReceiver && sourceThisType == nil {
 		sourceThisType = c.soundImplicitReceiver(source)
+		if sourceThisType != nil && target.thisParameter != nil && c.soundBindsReceiver(source) {
+			sourceThisType = c.neverType
+		}
 	}
 	if sourceThisType != nil && sourceThisType != c.voidType {
 		targetThisType := c.getThisTypeOfSignature(target)
@@ -4415,9 +4418,6 @@ func (r *Relater) typeArgumentsRelatedTo(sources []*Type, targets []*Type, varia
 			varianceFlags = variances[i]
 		}
 		variance := varianceFlags & VarianceFlagsVarianceMask
-		if varianceFlags&VarianceFlagsReceiver != 0 && (r.soundVFGate() || r.relation == r.c.soundReceiverRelation || r.c.sound && r.relation == r.c.strictSubtypeRelation) {
-			variance = VarianceFlagsInvariant
-		}
 		// We ignore arguments for independent type parameters (because they're never witnessed).
 		if variance != VarianceFlagsIndependent {
 			s := sources[i]
@@ -4947,6 +4947,17 @@ func (r *Relater) isPropertySymbolTypeRelated(source, target *Type, sourceProp *
 		to := r.c.getSingleCallSignature(r.c.getNonNullableTypeIfNeeded(effectiveTarget))
 		if !IsKnownSymbol(sourceProp) || to == nil || to.thisParameter != nil || r.c.soundImplicitReceiver(to) == nil {
 			effectiveSource = r.c.soundArrayIteratorSignature(effectiveSource, nil)
+		}
+	}
+	if (r.soundVFGate() || r.relation == r.c.soundReceiverRelation) && soundDeclaresMethod(targetProp) {
+		if erased := r.c.soundWithoutReceiver(effectiveTarget); erased != effectiveTarget {
+			effectiveTarget = erased
+			if soundDeclaresMethod(sourceProp) && r.c.soundOwnsReceiver(source, effectiveSource, func(s, t *Type) bool {
+				id, _ := getRelationKey(s, t, IntersectionStateNone, false, false)
+				return r.maybeKeysSet.Has(id) || r.isRelatedTo(s, t, RecursionFlagsBoth, false) != TernaryFalse
+			}) {
+				effectiveSource = r.c.soundWithoutReceiver(effectiveSource)
+			}
 		}
 	}
 	if r.soundVFGate() && r.c.soundLiteralCallbackFits(source, sourceProp, effectiveSource, effectiveTarget, false) {

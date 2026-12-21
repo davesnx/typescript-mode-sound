@@ -93,15 +93,10 @@ type synvarWalker struct {
 	shadow         map[string]int
 	co             []bool
 	contra         []bool
-	receiver       []bool
-	inReceiver     bool
 	unmeas         []bool // an occurrence whose direction cannot be read
 }
 
 func (w *synvarWalker) record(i int, p synPolarity) {
-	if w.inReceiver && p != synSkip {
-		w.receiver[i] = true
-	}
 	switch p {
 	case synCo:
 		w.co[i] = true
@@ -224,7 +219,6 @@ func (c *Checker) getSyntacticVariances(symbol *ast.Symbol, typeParameters []*Ty
 		shadow:         map[string]int{},
 		co:             make([]bool, len(typeParameters)),
 		contra:         make([]bool, len(typeParameters)),
-		receiver:       make([]bool, len(typeParameters)),
 		unmeas:         make([]bool, len(typeParameters)),
 	}
 	for i, tp := range typeParameters {
@@ -233,12 +227,6 @@ func (c *Checker) getSyntacticVariances(symbol *ast.Symbol, typeParameters []*Ty
 		}
 	}
 	c.synvarStack = append(c.synvarStack, VarianceStackEntry{symbol, typeParameters})
-	for _, d := range symbol.Declarations {
-		if !ast.IsTypeAliasDeclaration(d) && soundHasReceiverMethod(d.Members()) {
-			w.inReceiver = true
-			break
-		}
-	}
 	for _, d := range symbol.Declarations {
 		w.walkDeclaration(d)
 	}
@@ -279,11 +267,6 @@ func (c *Checker) getSyntacticVariances(symbol *ast.Symbol, typeParameters []*Ty
 			result[i] = VarianceFlagsIndependent
 		}
 		result[i] = synvarApplyUnmeasurable(result[i], w.unmeas[i])
-	}
-	for i, receiver := range w.receiver {
-		if receiver {
-			result[i] |= VarianceFlagsReceiver
-		}
 	}
 	return result
 }
@@ -327,16 +310,6 @@ func (w *synvarWalker) walkDeclaration(d *ast.Node) {
 		}
 		w.walkMembers(d.Members(), synCo)
 	}
-}
-
-func soundHasReceiverMethod(members []*ast.Node) bool {
-	for _, m := range members {
-		if (ast.IsMethodSignatureDeclaration(m) || ast.IsMethodDeclaration(m)) && !ast.IsStatic(m) &&
-			!ast.IsInJSFile(m) && ast.GetThisParameter(m) == nil && soundUsesReceiver(m) {
-			return true
-		}
-	}
-	return false
 }
 
 func (w *synvarWalker) walkMembers(members []*ast.Node, p synPolarity) {
@@ -514,10 +487,7 @@ func (w *synvarWalker) walkType(n *ast.Node, p synPolarity) {
 	case ast.KindFunctionType, ast.KindConstructorType:
 		w.walkSignatureLike(n, p)
 	case ast.KindTypeLiteral:
-		outer := w.inReceiver
-		w.inReceiver = outer || soundHasReceiverMethod(n.AsTypeLiteralNode().Members.Nodes)
 		w.walkMembers(n.AsTypeLiteralNode().Members.Nodes, p)
-		w.inReceiver = outer
 	case ast.KindIndexedAccessType:
 		// T[K] is covariant in T for a fixed K; the index itself is a classification
 		// position.
@@ -576,13 +546,10 @@ func (w *synvarWalker) walkReferenceArguments(n *ast.Node, p synPolarity) {
 	variances := w.referencedVariances(n)
 	for i, a := range args {
 		ap := synInv
-		outer := w.inReceiver
 		if i < len(variances) {
 			ap = synCompose(p, variances[i])
-			w.inReceiver = outer || variances[i]&VarianceFlagsReceiver != 0
 		}
 		w.walkType(a, ap)
-		w.inReceiver = outer
 	}
 }
 

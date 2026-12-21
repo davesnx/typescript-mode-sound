@@ -1,9 +1,8 @@
 //// [tests/cases/compiler/soundPropertyReadonly.ts] ////
 
 === soundPropertyReadonly.ts ===
-// Readonly properties and getters remain covariant. A caller can rebind a method
-// to another MethodAnimal. An implementation that uses this.produce() as a Dog
-// would then receive an Animal.
+// Readonly properties, getters and methods remain covariant. A method keeps its
+// receiver, so it cannot be rebound to another MethodAnimal.
 
 class Animal {
 >Animal : Animal

@@ -96,7 +96,7 @@ func TestSoundPrototypeDependency(t *testing.T) {
 	t.Parallel()
 	const root = "/home/src/workspaces/project/"
 	const path = root + "lib.ts"
-	const source = `interface Base { toJSON(): unknown }
+	const source = `interface Base { toJSON(this: void): unknown }
 const methods = { name: 42, toJSON() { return {}; } };
 export const base: Base = `
 	const safe = source + `{ toJSON() { return {}; } };`
