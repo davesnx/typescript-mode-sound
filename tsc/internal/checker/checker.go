@@ -11790,6 +11790,9 @@ func (c *Checker) checkIdentifier(node *ast.Node, checkMode CheckMode) *Type {
 		!(ast.IsCallExpression(node.Parent) && node.Parent.Expression() == node) {
 		return c.unknownType
 	}
+	if c.uncheckedGlobal(node, localOrExportSymbol) {
+		return c.unknownType
+	}
 	if c.sound && !ast.IsInJSFile(node) && soundConstrained(targetSymbol.ValueDeclaration) && !(ast.IsCallExpression(node.Parent) && node.Parent.Expression() == node) {
 		c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "preservation of function preconditions outside a direct call")
 	}
@@ -12387,6 +12390,8 @@ func (c *Checker) checkPropertyAccessExpressionOrQualifiedName(node *ast.Node, l
 			propType = c.autoType
 		case writeOnly || ast.IsWriteOnlyAccess(node):
 			propType = c.getWriteTypeOfSymbol(prop)
+		case c.uncheckedGlobal(node, prop):
+			propType = c.unknownType
 		default:
 			propType = c.getTypeOfSymbol(prop)
 		}

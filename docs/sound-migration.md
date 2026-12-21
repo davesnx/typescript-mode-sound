@@ -38,6 +38,16 @@ semver.valid("1.2.3");
 
 The comment names the module specifier exactly as written, without quotes. It applies to that import only. Each one is a trust boundary: review the package before adding it.
 
+The same holds for globals that an unchecked declaration file adds, such as `process`, `Buffer` and `require` from `@types/node`: sound mode reads them as `unknown` (TS18046). A comment cannot assume a global. Import the value from its module instead, and assume that import:
+
+```ts
+/* @sound assume node:process */
+import process from "node:process";
+const home = process.env.HOME;
+```
+
+Globals declared in the default lib, such as `console` with `lib.dom`, need nothing.
+
 ## `any`
 
 ```ts
@@ -175,6 +185,7 @@ export function run(handler: Handler, req: { url: string }) {
 
 ## Known gaps
 
+- A global that the default lib declares stays trusted with every declaration merged into it, including overloads an unchecked package adds, such as `setTimeout` from `@types/node` with `lib.dom`.
 - `import { f } from "pkg"; f()` passes without `/* @sound assume */`, but `import * as pkg from "pkg"; pkg.f()` does not, although both call the same unchecked code.
 
 Report a case that the compiler rejects although it cannot fail at runtime as described in [Report an issue](../README.md#report-an-issue).

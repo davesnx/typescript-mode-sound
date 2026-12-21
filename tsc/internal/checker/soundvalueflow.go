@@ -1878,12 +1878,23 @@ func (c *Checker) soundIgnoringRest(sig *Signature) *Type {
 }
 
 func (c *Checker) unverifiedModule(target *ast.Symbol) bool {
-	if target == nil || target.ValueDeclaration == nil {
+	return target == nil || c.unverifiedDeclaration(target.ValueDeclaration)
+}
+
+func (c *Checker) unverifiedDeclaration(decl *ast.Node) bool {
+	if decl == nil {
 		return true
 	}
-	file := ast.GetSourceFileOfNode(target.ValueDeclaration)
-	return file == nil || ast.IsInJSFile(target.ValueDeclaration) || file.IsDeclarationFile &&
+	file := ast.GetSourceFileOfNode(decl)
+	return file == nil || ast.IsInJSFile(decl) || file.IsDeclarationFile &&
 		!strings.HasPrefix(file.Text(), core.SoundContractHeader) && !c.program.IsSourceFileDefaultLibrary(file.Path())
+}
+
+func (c *Checker) uncheckedGlobal(node *ast.Node, sym *ast.Symbol) bool {
+	return c.sound && !ast.IsInJSFile(node) && !ast.GetSourceFileOfNode(node).IsDeclarationFile && sym != nil &&
+		sym.ValueDeclaration != nil && c.globals[sym.Name] == sym && !slices.ContainsFunc(sym.Declarations, func(d *ast.Node) bool {
+		return !c.unverifiedDeclaration(d)
+	})
 }
 
 func (c *Checker) unverifiedImport(node *ast.Node, local, target *ast.Symbol) bool {

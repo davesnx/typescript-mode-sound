@@ -1,6 +1,7 @@
 //// [tests/cases/compiler/soundArrayDtsBoundary.ts] ////
 
 === lib.d.ts ===
+/* @sound contract */
 declare class Animal {
 >Animal : Animal
 
@@ -12,7 +13,7 @@ declare class Dog extends Animal {
 >Animal : Animal
 
     bark(): void;
->bark : () => void
+>bark : (this: Dog) => void
 }
 declare function libTake(animals: Animal[]): void;
 >libTake : (animals: Animal[]) => void
@@ -29,7 +30,7 @@ declare class DogCage extends Cage {
 >Cage : Cage
 
     bark(): void;
->bark : () => void
+>bark : (this: DogCage) => void
 }
 interface Kennel {
     pets: Cage[];

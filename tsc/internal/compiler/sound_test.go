@@ -7824,6 +7824,24 @@ describe("test", () => expect(1).toBe(1));`, core.TSTrue), 2307, `"./missing.js"
 			t.Fatal(result)
 		}
 	})
+	t.Run("global", func(t *testing.T) {
+		t.Parallel()
+		project := func(text string) *compiler.Program {
+			return soundFiles(map[string]string{
+				"/input.ts": "/// <reference types=\"magic\" />\n" + text,
+				"/node_modules/@types/magic/index.d.ts": `declare global { var magic: { go(): number }; }
+declare module "magic" { export const magic: { go(): number }; }
+export {};`,
+			}, core.TSTrue)
+		}
+		if ds := soundProgramDiagnostics(t, project(`export {};
+/* @sound assume magic */
+import { magic } from "magic"; magic.go().toFixed(1);`)); len(ds) != 0 {
+			t.Fatal(ds)
+		}
+		checkSoundRejection(t, project(`magic.go().toFixed(1); export {};`), 18046, "magic.go")
+		checkSoundRejection(t, project(`globalThis.magic.go().toFixed(1); export {};`), 18046, "globalThis.magic")
+	})
 	t.Run("foreign", func(t *testing.T) {
 		t.Parallel()
 		project := func(text string) *compiler.Program {

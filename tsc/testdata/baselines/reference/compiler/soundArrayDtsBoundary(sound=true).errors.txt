@@ -5,6 +5,7 @@ main.ts(23,9): error TS2345: Argument of type 'DogCrate[]' is not assignable to 
 
 
 ==== lib.d.ts (0 errors) ====
+    /* @sound contract */
     declare class Animal {
         private brand: void;
     }

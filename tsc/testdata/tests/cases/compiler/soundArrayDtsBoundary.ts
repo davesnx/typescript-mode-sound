@@ -1,6 +1,7 @@
 // @sound: true,false
 
 // @filename: lib.d.ts
+/* @sound contract */
 declare class Animal {
     private brand: void;
 }
