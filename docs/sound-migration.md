@@ -175,7 +175,6 @@ export function run(handler: Handler, req: { url: string }) {
 
 ## Known gaps
 
-- A `Generator` is not accepted as an `Iterable`. The lib declares `Generator.throw(e)` with a required parameter and `Iterator.throw?(e?)` with an optional one, and the callback rule above rejects the difference.
 - `import { f } from "pkg"; f()` passes without `/* @sound assume */`, but `import * as pkg from "pkg"; pkg.f()` does not, although both call the same unchecked code.
 
 Report a case that the compiler rejects although it cannot fail at runtime as described in [Report an issue](../README.md#report-an-issue).

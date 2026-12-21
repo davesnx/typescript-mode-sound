@@ -1616,7 +1616,17 @@ func (c *Checker) compareSignaturesRelated(source *Signature, target *Signature,
 			sourceHasMoreParameters = c.getMinArgumentCount(source) > targetCount
 		}
 	}
-	if freshSourceReturn && c.getMinArgumentCount(source) > c.getMinArgumentCount(target) {
+	if freshSourceReturn && c.soundLibSignaturePair(source, target) {
+		for i := range c.getParameterCount(target) {
+			if c.getTypeAtPosition(target, i).flags&TypeFlagsAny != 0 && !c.soundAcceptsUndefinedAt(source, i) {
+				if reportErrors {
+					errorReporter(diagnostics.Sound_mode_Colon_cannot_prove_0, "that this parameter accepts the undefined a consumer sends")
+				}
+				return TernaryFalse
+			}
+		}
+	}
+	if freshSourceReturn && c.getMinArgumentCount(source) > c.getMinArgumentCount(target) && !c.soundGeneratorOmittable(source, target) {
 		sourceHasMoreParameters = true
 		targetCount = c.getMinArgumentCount(target)
 	}
@@ -5344,6 +5354,49 @@ func (r *Relater) typeRelatedToIndexInfo(source *Type, targetInfo *IndexInfo, re
 //   - an object literal, object type literal, enum type, or a value module and has no call or construct signatures, or
 //   - a JS expando object literal or a rest type, or
 //   - a reverse mapped type with a source for which one of the above is true.
+func (c *Checker) soundLibSignaturePair(source *Signature, target *Signature) bool {
+	return c.soundLibDeclaration(source.declaration) && c.soundLibDeclaration(target.declaration)
+}
+
+func (c *Checker) soundLibDeclaration(decl *ast.Node) bool {
+	return decl != nil && c.program.IsSourceFileDefaultLibrary(ast.GetSourceFileOfNode(decl).Path())
+}
+
+func (c *Checker) soundGeneratorOmittable(source *Signature, target *Signature) bool {
+	decl := source.declaration
+	if !c.soundLibDeclaration(decl) || !ast.IsMethodSignatureDeclaration(decl) || !ast.IsInterfaceDeclaration(decl.Parent) ||
+		!ast.IsIdentifier(decl.Name()) {
+		return false
+	}
+	if owner := decl.Parent.Name().Text(); owner != "Generator" && owner != "AsyncGenerator" {
+		return false
+	}
+	if name := decl.Name().Text(); name != "next" && name != "return" && name != "throw" {
+		return false
+	}
+	for i := c.getMinArgumentCount(target); i < c.getMinArgumentCount(source); i++ {
+		if !c.soundAcceptsUndefinedAt(source, i) {
+			return false
+		}
+	}
+	return true
+}
+
+func (c *Checker) soundAcceptsUndefinedAt(sig *Signature, pos int) bool {
+	if signatureHasRestParameter(sig) && pos >= len(sig.parameters)-1 {
+		rest := c.getTypeOfParameter(sig.parameters[len(sig.parameters)-1])
+		index := pos - (len(sig.parameters) - 1)
+		return everyType(rest, func(t *Type) bool {
+			if !isTupleType(t) {
+				return true
+			}
+			elements := c.getElementTypes(t)
+			return index >= len(elements) || c.isTypeAssignableTo(c.undefinedType, elements[index])
+		}) && c.isTypeAssignableTo(c.undefinedType, c.getTypeAtPosition(sig, pos))
+	}
+	return pos >= len(sig.parameters) || c.isTypeAssignableTo(c.undefinedType, c.getTypeAtPosition(sig, pos))
+}
+
 func (c *Checker) isObjectTypeWithInferableIndex(t *Type) bool {
 	if t.flags&TypeFlagsIntersection != 0 {
 		return core.Every(t.Types(), c.isObjectTypeWithInferableIndex)

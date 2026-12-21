@@ -4406,6 +4406,14 @@ new Set(words());`,
 			2345, "words());",
 		},
 		{
+			"07-iterable-generator",
+			`function* nums() { yield 1; } function sum(xs: Iterable<number>) { let s = 0; for (const x of xs) s += x; return s; }
+sum(nums()); export const a: AsyncIterable<number> = (async function* () { yield 1; })();`,
+			`function* g(): Generator<number, string> { yield 1; return "d"; }
+export const it: Iterator<number, string> = g();`,
+			2322, "it: Iterator",
+		},
+		{
 			"07-iterable-async",
 			sparseEvents + `export async function consume() { async function* read() { yield* events; } for await (const s of read()) s?.toUpperCase(); }`,
 			sparseEvents + `export async function consume() { async function* read() { yield* events; } for await (const s of read()) s.toUpperCase(); }`,
