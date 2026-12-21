@@ -183,6 +183,30 @@ export function run(handler: Handler, req: { url: string }) {
 }
 ```
 
+## Live imports across calls
+
+An import of `export let state` reads the current value each time. Suppose `state` is either `{ kind: "on"; value: string }` or `{ kind: "off" }`. A call to `reset()` can replace it with the second variant.
+
+```ts
+import { state, reset } from "./state.js";
+if (state.kind === "on") {
+  reset();
+  state.value.length; // TS2339
+}
+```
+
+**Fix:** If you need the original string, save it before the call. The same pattern works across `await` and `yield`.
+
+```ts
+if (state.kind === "on") {
+  const value = state.value;
+  reset();
+  value.length;
+}
+```
+
+If you need the current value, check `state.kind` again after the call. Saving just the old `kind` tells you nothing about the new `state`. Saving an object in a `const` keeps the reference stable, but other code can still change its properties.
+
 ## Known gaps
 
 - A global that the default lib declares stays trusted with every declaration merged into it, including overloads an unchecked package adds, such as `setTimeout` from `@types/node` with `lib.dom`.

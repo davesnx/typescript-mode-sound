@@ -1744,7 +1744,7 @@ func (b *Binder) bindChildren(node *ast.Node) {
 	}
 	if b.currentFlow != nil && b.currentFlow != b.unreachableFlow && b.file.ParseOptions().Sound {
 		switch node.Kind {
-		case ast.KindAwaitExpression, ast.KindYieldExpression, ast.KindNewExpression:
+		case ast.KindAwaitExpression, ast.KindYieldExpression, ast.KindNewExpression, ast.KindTaggedTemplateExpression:
 			b.bindSoundEffect(node)
 		case ast.KindCallExpression:
 			if node.Expression().Kind != ast.KindSuperKeyword && !(ast.IsExpressionStatement(node.Parent) && ast.IsDottedName(node.Expression())) {

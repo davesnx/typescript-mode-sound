@@ -7223,6 +7223,70 @@ func TestSoundSeparateCompilation(t *testing.T) {
 		}
 		checkSoundRejections(t, soundFiles(client, core.TSTrue), expected...)
 	}
+	t.Run("live-binding", func(t *testing.T) {
+		t.Parallel()
+		const lib = `export let state: { kind: "on"; value: string } | { kind: "off" } = { kind: "on", value: "x" };
+export function reset() { state = { kind: "off" }; }`
+		const input = `import { state, reset } from "./lib.js";
+function getOn(): "on" { reset(); return "on"; }
+function isOn(s: typeof state) { reset(); return s.kind === "on"; }
+`
+		checkClient(t, lib, input+`function read(flag: boolean) {
+  const kind = state.kind;
+  let n = 0;
+  if (flag) n = 1;
+  if (kind === "on") return state.value.length + n;
+}
+if (state.kind === "on") {
+  const v = state.value;
+  reset();
+  v.length;
+  if (state.kind === "on") state.value.length;
+}
+const { kind } = state;
+if (kind === "on") state.value.length;
+const copy = state;
+if (isOn(copy)) copy.value.length;
+let local = state;
+function refresh() { local = state; }
+if (isOn(local)) local.value.length;
+class View {
+  current = state;
+  read(): typeof this.current { return this.current; }
+}
+switch (state.kind) { case "off": break; default: state.value.length; }
+if (getOn() === state.kind) state.value.length;`)
+		missing := soundRejection{"/input.ts", 2339, "value.length"}
+		checkClient(t, lib, input+`if (state.kind === "on") { reset(); state.value.length; }`, missing)
+		checkClient(t, lib, input+`const { kind } = state; reset(); if (kind === "on") state.value.length;`, missing)
+		checkClient(t, lib, input+`if (state.kind === getOn()) state.value.length;`, missing)
+		checkClient(t, lib, input+`switch (state.kind) { case getOn(): state.value.length; break; default: break; }`, missing)
+		checkClient(t, lib, input+`function getOff(): "off" { reset(); return "off"; }
+switch (state.kind) { default: state.value.length; break; case getOff(): break; }`, missing)
+		checkClient(t, lib, input+`if (isOn(state)) state.value.length;`, missing)
+		checkClient(t, lib, input+"function tag(parts: TemplateStringsArray) { reset(); }\n"+
+			"if (state.kind === 'on') { tag`x`; state.value.length; }", missing)
+		checkClient(t, lib, `import * as lib from "./lib.js";
+function* read() { if (lib.state.kind === "on") { yield 1; return lib.state.value.length; } }`, missing)
+		const classes = `export class Ready { value = "x"; }
+class Idle { other = true; }
+export let state: Ready | Idle = new Ready();
+export function readyClass() { state = new Idle(); return Ready; }`
+		const client = `import { state, readyClass } from "./lib.js"; `
+		checkClient(t, classes, client+`if (state instanceof readyClass()) state.value.length;`, missing)
+		checkClient(t, classes, client+`const Ready = readyClass(); if (state instanceof Ready) state.value.length;`)
+	})
+	t.Run("live-string", func(t *testing.T) {
+		t.Parallel()
+		const lib = `export let text: string = "on"; export const fixed: string = text; export function reset() { text = "off"; }`
+		const input = `import { text as current, fixed } from "./lib.js"; `
+		checkClient(t, lib, input+`async function read() { if (current === "on") { await 1; const v: "on" = current; } }`,
+			soundRejection{"/input.ts", 2322, "v: "})
+		checkClient(t, lib, input+`async function read() {
+  if (current === "on") { const copy = current; await 1; const v: "on" = copy; }
+  if (fixed === "on") { await 1; const v: "on" = fixed; }
+}`)
+	})
 	t.Run("registry-key", func(t *testing.T) {
 		t.Parallel()
 		const input = `import { a } from "./lib.js"; const b = Symbol.for("*/");` + registryRead

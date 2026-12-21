@@ -48,6 +48,7 @@ type FlowState struct {
 	depth           int
 	sharedFlowStart int
 	capturedWrite   bool
+	mutableExport   bool
 	reduceLabels    []*ast.FlowReduceLabelData
 	next            *FlowState
 }
@@ -81,6 +82,56 @@ func (c *Checker) getFlowTypeOfReference(reference *ast.Node, declaredType *Type
 	return c.getFlowTypeOfReferenceEx(reference, declaredType, declaredType, nil, nil)
 }
 
+func (c *Checker) markNonlocalWrites(f *FlowState) {
+	reference := f.reference
+	for ast.IsAccessExpression(reference) {
+		if prop := c.getResolvedSymbolOrNil(reference); prop != nil {
+			target := c.resolveSymbol(prop)
+			if target.Flags&ast.SymbolFlagsVariable != 0 && !c.isConstantVariable(target) {
+				f.mutableExport = true
+				return
+			}
+		}
+		reference = ast.SkipParentheses(reference.Expression())
+	}
+	if !ast.IsIdentifier(reference) || reference.Parent == nil || ast.IsThisInTypeQuery(reference) {
+		return
+	}
+	symbol := c.getResolvedSymbol(reference)
+	if symbol.Flags&(ast.SymbolFlagsAlias|ast.SymbolFlagsExportValue) != 0 {
+		target := c.resolveSymbol(c.getExportSymbolOfValueSymbolIfExported(symbol))
+		f.mutableExport = target.Flags&ast.SymbolFlagsVariable != 0 && !c.isConstantVariable(target)
+	} else if f.declaredType.flags&(TypeFlagsUnion|TypeFlagsUnknown) != 0 && c.isParameterOrMutableLocalVariable(symbol) {
+		c.ensureAssignmentsMarked(symbol)
+		f.capturedWrite = c.markedAssignmentSymbolLinks.Get(symbol).lastAssignmentPos == math.MaxInt32
+	}
+}
+
+func canChangeExport(expr *ast.Node) bool {
+	if ast.IsFunctionLike(expr) || ast.IsTypeNode(expr) {
+		return false
+	}
+	return ast.IsCallLikeExpression(expr) || ast.IsAwaitExpression(expr) || ast.IsYieldExpression(expr) ||
+		expr.ForEachChild(canChangeExport)
+}
+
+func invalidatesMutableExport(flow *ast.FlowNode) bool {
+	if flow.Flags&ast.FlowFlagsSwitchClause == 0 {
+		return flow.Flags&(ast.FlowFlagsEffect|ast.FlowFlagsCall) != 0
+	}
+	data := flow.Node.AsFlowSwitchClauseData()
+	clauses := data.SwitchStatement.AsSwitchStatement().CaseBlock.AsCaseBlock().Clauses.Nodes
+	if data.ClauseEnd > data.ClauseStart && !slices.ContainsFunc(clauses[data.ClauseStart:data.ClauseEnd], ast.IsDefaultClause) {
+		clauses = clauses[:data.ClauseEnd]
+	}
+	for _, clause := range clauses {
+		if ast.IsCaseClause(clause) && canChangeExport(clause.Expression()) {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *Checker) getFlowTypeOfReferenceEx(reference *ast.Node, declaredType *Type, initialType *Type, flowContainer *ast.Node, flowNode *ast.FlowNode) *Type {
 	if c.flowAnalysisDisabled {
 		return c.errorType
@@ -96,18 +147,8 @@ func (c *Checker) getFlowTypeOfReferenceEx(reference *ast.Node, declaredType *Ty
 	f.declaredType = declaredType
 	f.initialType = core.Coalesce(initialType, declaredType)
 	f.flowContainer = flowContainer
-	if c.sound && !ast.IsInJSFile(reference) && declaredType.flags&(TypeFlagsUnion|TypeFlagsUnknown) != 0 {
-		root := reference
-		for ast.IsAccessExpression(root) {
-			root = root.Expression()
-		}
-		if ast.IsIdentifier(root) && root.Parent != nil {
-			symbol := c.getResolvedSymbol(root)
-			if c.isParameterOrMutableLocalVariable(symbol) {
-				c.ensureAssignmentsMarked(symbol)
-				f.capturedWrite = c.markedAssignmentSymbolLinks.Get(symbol).lastAssignmentPos == math.MaxInt32
-			}
-		}
+	if c.sound && !ast.IsInJSFile(reference) {
+		c.markNonlocalWrites(f)
 	}
 	f.sharedFlowStart = len(c.sharedFlows)
 	c.flowInvocationCount++
@@ -159,7 +200,7 @@ func (c *Checker) getTypeAtFlowNode(f *FlowState, flow *ast.FlowNode) FlowType {
 		}
 		var t FlowType
 		switch {
-		case f.capturedWrite && flags&(ast.FlowFlagsEffect|ast.FlowFlagsCall) != 0:
+		case f.capturedWrite && flags&(ast.FlowFlagsEffect|ast.FlowFlagsCall) != 0, f.mutableExport && invalidatesMutableExport(flow):
 			t = FlowType{t: f.declaredType}
 			if f.initialType != f.declaredType && c.getTypeFacts(f.initialType, TypeFactsEQUndefined) != 0 {
 				before := c.getTypeAtFlowNode(f, flow.Antecedent)
@@ -475,6 +516,9 @@ func (c *Checker) narrowTypeByTruthiness(f *FlowState, t *Type, expr *ast.Node, 
 }
 
 func (c *Checker) narrowTypeByCallExpression(f *FlowState, t *Type, callExpression *ast.Node, assumeTrue bool) *Type {
+	if f.mutableExport {
+		return t
+	}
 	if c.hasMatchingArgument(callExpression, f.reference) {
 		var predicate *TypePredicate
 		if assumeTrue || !isCallChain(callExpression) {
@@ -500,11 +544,14 @@ func (c *Checker) narrowTypeByCallExpression(f *FlowState, t *Type, callExpressi
 }
 
 func (c *Checker) narrowTypeByBinaryExpression(f *FlowState, t *Type, expr *ast.BinaryExpression, assumeTrue bool) *Type {
-	switch expr.OperatorToken.Kind {
+	operator := expr.OperatorToken.Kind
+	if f.mutableExport && (ast.IsEqualityOperator(operator) || operator == ast.KindInstanceOfKeyword) && canChangeExport(expr.Right) {
+		return t
+	}
+	switch operator {
 	case ast.KindEqualsToken, ast.KindBarBarEqualsToken, ast.KindAmpersandAmpersandEqualsToken, ast.KindQuestionQuestionEqualsToken:
 		return c.narrowTypeByTruthiness(f, c.narrowType(f, t, expr.Right, assumeTrue), expr.Left, assumeTrue)
 	case ast.KindEqualsEqualsToken, ast.KindExclamationEqualsToken, ast.KindEqualsEqualsEqualsToken, ast.KindExclamationEqualsEqualsToken:
-		operator := expr.OperatorToken.Kind
 		left := c.getReferenceCandidate(expr.Left)
 		right := c.getReferenceCandidate(expr.Right)
 		if left.Kind == ast.KindTypeOfExpression && ast.IsStringLiteralLike(right) {
@@ -1584,6 +1631,37 @@ func (c *Checker) getDiscriminantPropertyAccess(f *FlowState, expr *ast.Node, co
 	return nil
 }
 
+func (c *Checker) isCurrentDiscriminant(f *FlowState, expr, initializer *ast.Node) bool {
+	if !f.mutableExport {
+		return true
+	}
+	start := getFlowNodeOfNode(initializer)
+	pending := []*ast.FlowNode{getFlowNodeOfNode(expr)}
+	seen := make(map[*ast.FlowNode]bool)
+	for len(pending) > 0 {
+		flow := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		if flow == nil {
+			return false
+		}
+		if flow == start || seen[flow] {
+			continue
+		}
+		seen[flow] = true
+		if invalidatesMutableExport(flow) || flow.Flags&ast.FlowFlagsAssignment != 0 && c.isOrContainsMatchingReference(f.reference, flow.Node) {
+			return false
+		}
+		if flow.Flags&ast.FlowFlagsLabel != 0 {
+			for edge := flow.Antecedents; edge != nil; edge = edge.Next {
+				pending = append(pending, edge.Flow)
+			}
+		} else {
+			pending = append(pending, flow.Antecedent)
+		}
+	}
+	return true
+}
+
 func (c *Checker) getCandidateDiscriminantPropertyAccess(f *FlowState, expr *ast.Node) *ast.Node {
 	switch {
 	case ast.IsBindingPattern(f.reference) || ast.IsFunctionExpressionOrArrowFunction(f.reference) || ast.IsObjectLiteralMethod(f.reference):
@@ -1608,13 +1686,13 @@ func (c *Checker) getCandidateDiscriminantPropertyAccess(f *FlowState, expr *ast
 			declaration := symbol.ValueDeclaration
 			initializer := getCandidateVariableDeclarationInitializer(declaration)
 			// Given 'const x = obj.kind', allow 'x' as an alias for 'obj.kind'
-			if initializer != nil && ast.IsAccessExpression(initializer) && c.isMatchingReference(f.reference, initializer.Expression()) {
+			if initializer != nil && ast.IsAccessExpression(initializer) && c.isMatchingReference(f.reference, initializer.Expression()) && c.isCurrentDiscriminant(f, expr, initializer) {
 				return initializer
 			}
 			// Given 'const { kind: x } = obj', allow 'x' as an alias for 'obj.kind'
 			if ast.IsBindingElement(declaration) && declaration.Initializer() == nil {
 				initializer = getCandidateVariableDeclarationInitializer(declaration.Parent.Parent)
-				if initializer != nil && (ast.IsIdentifier(initializer) || ast.IsAccessExpression(initializer)) && c.isMatchingReference(f.reference, initializer) {
+				if initializer != nil && (ast.IsIdentifier(initializer) || ast.IsAccessExpression(initializer)) && c.isMatchingReference(f.reference, initializer) && c.isCurrentDiscriminant(f, expr, initializer) {
 					return declaration
 				}
 			}
