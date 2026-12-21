@@ -104,6 +104,8 @@ func (c *Checker) markNonlocalWrites(f *FlowState) {
 	} else if f.declaredType.flags&(TypeFlagsUnion|TypeFlagsUnknown) != 0 && c.isParameterOrMutableLocalVariable(symbol) {
 		c.ensureAssignmentsMarked(symbol)
 		f.capturedWrite = c.markedAssignmentSymbolLinks.Get(symbol).lastAssignmentPos == math.MaxInt32
+	} else if f.declaredType.flags&(TypeFlagsUnion|TypeFlagsUnknown) != 0 {
+		f.capturedWrite = symbol.Flags&ast.SymbolFlagsVariable != 0 && !c.isConstantVariable(symbol)
 	}
 }
 

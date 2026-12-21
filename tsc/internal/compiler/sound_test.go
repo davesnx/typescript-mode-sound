@@ -7888,6 +7888,29 @@ describe("test", () => expect(1).toBe(1));`, core.TSTrue), 2307, `"./missing.js"
 			t.Fatal(result)
 		}
 	})
+	t.Run("mutable-binding", func(t *testing.T) {
+		t.Parallel()
+		checkSoundRejection(t, soundFiles(map[string]string{"/input.ts": `export let s: string | number = "x";
+function set() { s = 1; }
+if (typeof s === "string") { set(); s.length; }`}, core.TSTrue), 2339, "length;")
+		checkSoundRejection(t, soundFiles(map[string]string{"/input.ts": `export function f() {
+  var s: string | number = "x";
+  const set = () => { s = 1; };
+  if (typeof s === "string") { set(); s.length; }
+}`}, core.TSTrue), 2339, "length;")
+		script := func(text string) *compiler.Program {
+			return soundProject(map[string]string{
+				"/state.ts": `let s: string | number = "x"; function set() { s = 1; }`,
+				"/input.ts": text,
+			}, []string{"/state.ts", "/input.ts"}, &core.CompilerOptions{
+				Target: core.ScriptTargetES2022, Module: core.ModuleKindCommonJS, Sound: core.TSTrue, Strict: core.TSTrue,
+			})
+		}
+		if ds := soundProgramDiagnostics(t, script(`if (typeof s === "string") { const v = s; set(); v.length; }`)); len(ds) != 0 {
+			t.Fatal(ds)
+		}
+		checkSoundRejection(t, script(`if (typeof s === "string") { set(); s.length; }`), 2339, "length;")
+	})
 	t.Run("global", func(t *testing.T) {
 		t.Parallel()
 		project := func(text string) *compiler.Program {
