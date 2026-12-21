@@ -76,27 +76,28 @@ import { Dog, AnimalHolder } from "./shapes";
 >Dog : Symbol(Dog, Decl(main.ts, 0, 8))
 >AnimalHolder : Symbol(AnimalHolder, Decl(main.ts, 0, 13))
 
+/* @sound assume ./lib */
 import { jsTake } from "./lib";
->jsTake : Symbol(jsTake, Decl(main.ts, 1, 8))
+>jsTake : Symbol(jsTake, Decl(main.ts, 2, 8))
 
 declare const dogs: Dog[];
->dogs : Symbol(dogs, Decl(main.ts, 3, 13))
+>dogs : Symbol(dogs, Decl(main.ts, 4, 13))
 >Dog : Symbol(Dog, Decl(main.ts, 0, 8))
 
 declare const dogHolder: { pet: Dog };
->dogHolder : Symbol(dogHolder, Decl(main.ts, 4, 13))
->pet : Symbol(pet, Decl(main.ts, 4, 26))
+>dogHolder : Symbol(dogHolder, Decl(main.ts, 5, 13))
+>pet : Symbol(pet, Decl(main.ts, 5, 26))
 >Dog : Symbol(Dog, Decl(main.ts, 0, 8))
 
 // Rejected: a TypeScript site writing into the JavaScript function's JSDoc-annotated
 // parameter. The declaration is consumed as checked from the outside.
 jsTake(dogs);
->jsTake : Symbol(jsTake, Decl(main.ts, 1, 8))
->dogs : Symbol(dogs, Decl(main.ts, 3, 13))
+>jsTake : Symbol(jsTake, Decl(main.ts, 2, 8))
+>dogs : Symbol(dogs, Decl(main.ts, 4, 13))
 
 // Rejected: an ordinary TypeScript target, for contrast.
 const holder: AnimalHolder = dogHolder;
->holder : Symbol(holder, Decl(main.ts, 11, 5))
+>holder : Symbol(holder, Decl(main.ts, 12, 5))
 >AnimalHolder : Symbol(AnimalHolder, Decl(main.ts, 0, 13))
->dogHolder : Symbol(dogHolder, Decl(main.ts, 4, 13))
+>dogHolder : Symbol(dogHolder, Decl(main.ts, 5, 13))
 

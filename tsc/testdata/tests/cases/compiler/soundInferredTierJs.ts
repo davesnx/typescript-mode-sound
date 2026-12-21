@@ -50,6 +50,7 @@ function tsTakeRef(animals) {}
 
 // @filename: main.ts
 import { Dog, AnimalHolder } from "./shapes";
+/* @sound assume ./lib */
 import { jsTake } from "./lib";
 
 declare const dogs: Dog[];

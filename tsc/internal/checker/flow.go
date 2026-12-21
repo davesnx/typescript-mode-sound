@@ -2413,9 +2413,6 @@ func (c *Checker) getTypeOfSwitchClause(clause *ast.Node) *Type {
 }
 
 func (c *Checker) getEffectsSignature(node *ast.Node) *Signature {
-	if c.foreignCall(node) {
-		return nil
-	}
 	links := c.signatureLinks.Get(node)
 	signature := links.effectsSignature
 	if signature == nil {
@@ -2495,6 +2492,9 @@ func (c *Checker) getTypeOfDottedName(node *ast.Node, diagnostic *ast.Diagnostic
 		switch node.Kind {
 		case ast.KindIdentifier:
 			symbol := c.getExportSymbolOfValueSymbolIfExported(c.getResolvedSymbol(node))
+			if c.sound && !ast.IsInJSFile(node) && symbol.Flags&ast.SymbolFlagsAlias != 0 && c.unverifiedImport(node, symbol, c.resolveAlias(symbol)) {
+				return nil
+			}
 			return c.getExplicitTypeOfSymbol(symbol, diagnostic)
 		case ast.KindThisKeyword:
 			return c.getExplicitThisType(node)

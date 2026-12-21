@@ -63,6 +63,8 @@ The [compiler tests](tsc/internal/compiler/sound_test.go) also pair each of thes
 | Narrow an `unknown` value with `typeof f === "function"` and pass it `{ n: 1 }`. | `Function` has no parameter types, so the callee can write a string into `n` (TS100093). | Give `f` a function type, or pass only primitives. |
 | Call `magic.go()` or `globalThis.magic.go()`, where an unchecked `@types` package declares the global `magic`. | Nothing checks that the global exists or matches its declaration (TS18046). | Import the value from a module and assume that import. |
 | Narrow an imported `let` binding, call the exporting module's function that reassigns it, then read it. | An import is a live binding, so the call can replace the narrowed value (TS2339). | Copy the narrowed value into a local `const` before the call. |
+| Call `read()` imported by name from an unchecked `.d.ts` that declares `read(): string`, while the package returns `42`. | The declaration is unproved, so a direct call is no safer than a namespace member (TS18046). | Add `/* @sound assume pkg */` before the import, or use a `/* @sound contract */` declaration. |
+| Write `/* @sound assume ./re.js */` on an import from a project module that re-exports an unchecked package. | The comment names the project module, not the package it would trust (TS18046). | Assume the package where you import it. |
 | Pass a `Generator<string, void, string>` where `Iterable<string>` is expected. | A consumer calls `next()` without a value, and the generator reads `undefined` as a `string` (TS2345). | Declare the sent type as `string \| undefined`. |
 
 ## Checking a package

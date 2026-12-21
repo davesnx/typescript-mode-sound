@@ -7730,7 +7730,7 @@ func (c *Checker) getQuickTypeOfExpression(node *ast.Node) *Type {
 	// Optimize for the common case of a call to a function with a single non-generic call
 	// signature where we can just fetch the return type without checking the arguments.
 	case ast.IsCallExpression(expr) && expr.Expression().Kind != ast.KindSuperKeyword && !ast.IsRequireCall(expr, true /*requireStringLiteralLikeArgument*/) && !c.isSymbolOrSymbolForCall(expr) && !ast.IsImportCall(expr):
-		if c.foreignCall(expr) || c.isSoundPromiseCall(expr) || c.sound && !ast.IsInJSFile(expr) &&
+		if c.isSoundPromiseCall(expr) || c.sound && !ast.IsInJSFile(expr) &&
 			(ast.IsElementAccessExpression(expr.Expression()) || ast.IsPropertyAccessExpression(expr.Expression()) &&
 				(expr.Expression().Name().Text() == "values" || expr.Expression().Name().Text() == "entries")) {
 			return nil
@@ -8789,10 +8789,6 @@ func (c *Checker) checkCallExpression(node *ast.Node, checkMode CheckMode) *Type
 				}
 			}
 		}
-	}
-	if c.foreignCall(node) {
-		c.checkSoundIsolatedArguments(node.Arguments(), "isolation of this argument from unverified code")
-		return c.unknownType
 	}
 	if c.isSoundPromiseCall(node) && signature.declaration != nil && c.GetPromiseRejectionType(returnType) == c.unknownType &&
 		c.program.IsSourceFileDefaultLibrary(ast.GetSourceFileOfNode(signature.declaration).Path()) {
@@ -11786,8 +11782,7 @@ func (c *Checker) checkIdentifier(node *ast.Node, checkMode CheckMode) *Type {
 		targetSymbol == c.getGlobalSymbol(node.Text(), ast.SymbolFlagsValue, nil) {
 		c.error(node, diagnostics.Sound_mode_Colon_cannot_prove_0, "the behavior of dynamically compiled code")
 	}
-	if c.sound && !ast.IsInJSFile(node) && c.unverifiedImport(node, localOrExportSymbol, targetSymbol) &&
-		!(ast.IsCallExpression(node.Parent) && node.Parent.Expression() == node) {
+	if c.sound && !ast.IsInJSFile(node) && c.unverifiedImport(node, localOrExportSymbol, targetSymbol) {
 		return c.unknownType
 	}
 	if c.uncheckedGlobal(node, localOrExportSymbol) {
@@ -12085,7 +12080,7 @@ func (c *Checker) soundAcquisition(expr *ast.Node) bool {
 		return fresh(expr)
 	}
 	fn := c.getResolvedSignature(expr, nil, CheckModeNormal).declaration
-	if fn == nil || !ast.IsFunctionDeclaration(fn) || fn.Body() == nil || c.foreignCall(expr) {
+	if fn == nil || !ast.IsFunctionDeclaration(fn) || fn.Body() == nil {
 		return false
 	}
 	return !ast.ForEachReturnStatement(fn.Body(), func(ret *ast.Node) bool { return !fresh(ret.Expression()) })

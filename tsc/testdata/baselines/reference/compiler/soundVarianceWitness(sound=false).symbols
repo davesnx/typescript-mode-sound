@@ -25,68 +25,69 @@ export declare function make<T>(v: T): C8<T> & { [c8Key]: C8Unify<C8<T>> & { get
 // Witness: a member all three rules call phantom, that a value really carries. Nothing
 // in the program writes the key; the key is a unique symbol; the declared type mentions
 // `this`. The value still gets the member, from a .d.ts-declared factory.
+/* @sound assume ./factory */
 import { make } from "./factory"
->make : Symbol(make, Decl(main.ts, 3, 8))
+>make : Symbol(make, Decl(main.ts, 4, 8))
 
 export const c8Key: unique symbol = Symbol.for("c8")
->c8Key : Symbol(c8Key, Decl(main.ts, 5, 12))
+>c8Key : Symbol(c8Key, Decl(main.ts, 6, 12))
 >Symbol.for : Symbol(SymbolConstructor.for, Decl(lib.es2015.symbol.d.ts, --, --))
 >Symbol : Symbol(Symbol, Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.symbol.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --), Decl(lib.es2019.symbol.d.ts, --, --))
 >for : Symbol(SymbolConstructor.for, Decl(lib.es2015.symbol.d.ts, --, --))
 
 export interface C8Unify<A> {
->C8Unify : Symbol(C8Unify, Decl(main.ts, 5, 52))
->A : Symbol(A, Decl(main.ts, 7, 25))
+>C8Unify : Symbol(C8Unify, Decl(main.ts, 6, 52))
+>A : Symbol(A, Decl(main.ts, 8, 25))
 
   get?: A extends C8<infer X> ? () => X : never
->get : Symbol(C8Unify.get, Decl(main.ts, 7, 29))
->A : Symbol(A, Decl(main.ts, 7, 25))
->C8 : Symbol(C8, Decl(main.ts, 9, 1))
->X : Symbol(X, Decl(main.ts, 8, 26))
->X : Symbol(X, Decl(main.ts, 8, 26))
+>get : Symbol(C8Unify.get, Decl(main.ts, 8, 29))
+>A : Symbol(A, Decl(main.ts, 8, 25))
+>C8 : Symbol(C8, Decl(main.ts, 10, 1))
+>X : Symbol(X, Decl(main.ts, 9, 26))
+>X : Symbol(X, Decl(main.ts, 9, 26))
 }
 
 export interface C8<T> {
->C8 : Symbol(C8, Decl(main.ts, 9, 1))
->T : Symbol(T, Decl(main.ts, 11, 20))
+>C8 : Symbol(C8, Decl(main.ts, 10, 1))
+>T : Symbol(T, Decl(main.ts, 12, 20))
 
   readonly tag: "c8"
->tag : Symbol(C8.tag, Decl(main.ts, 11, 24))
+>tag : Symbol(C8.tag, Decl(main.ts, 12, 24))
 
   [c8Key]?: C8Unify<this>
->[c8Key] : Symbol(C8[c8Key], Decl(main.ts, 12, 20))
->c8Key : Symbol(c8Key, Decl(main.ts, 5, 12))
->C8Unify : Symbol(C8Unify, Decl(main.ts, 5, 52))
+>[c8Key] : Symbol(C8[c8Key], Decl(main.ts, 13, 20))
+>c8Key : Symbol(c8Key, Decl(main.ts, 6, 12))
+>C8Unify : Symbol(C8Unify, Decl(main.ts, 6, 52))
 }
 
 export function leak(): number {
->leak : Symbol(leak, Decl(main.ts, 14, 1))
+>leak : Symbol(leak, Decl(main.ts, 15, 1))
 
   const wide: C8<string | number> = make<string | number>(7)
->wide : Symbol(wide, Decl(main.ts, 17, 7))
->C8 : Symbol(C8, Decl(main.ts, 9, 1))
->make : Symbol(make, Decl(main.ts, 3, 8))
+>wide : Symbol(wide, Decl(main.ts, 18, 7))
+>C8 : Symbol(C8, Decl(main.ts, 10, 1))
+>make : Symbol(make, Decl(main.ts, 4, 8))
 
   const narrow: C8<string> = wide // no cast: only the variance rule allows this
->narrow : Symbol(narrow, Decl(main.ts, 18, 7))
->C8 : Symbol(C8, Decl(main.ts, 9, 1))
->wide : Symbol(wide, Decl(main.ts, 17, 7))
+>narrow : Symbol(narrow, Decl(main.ts, 19, 7))
+>C8 : Symbol(C8, Decl(main.ts, 10, 1))
+>wide : Symbol(wide, Decl(main.ts, 18, 7))
 
   const u = narrow[c8Key]
->u : Symbol(u, Decl(main.ts, 19, 7))
->narrow : Symbol(narrow, Decl(main.ts, 18, 7))
->c8Key : Symbol(c8Key, Decl(main.ts, 5, 12))
+>u : Symbol(u, Decl(main.ts, 20, 7))
+>narrow : Symbol(narrow, Decl(main.ts, 19, 7))
+>c8Key : Symbol(c8Key, Decl(main.ts, 6, 12))
 
   const f = u?.get
->f : Symbol(f, Decl(main.ts, 20, 7))
->u?.get : Symbol(C8Unify.get, Decl(main.ts, 7, 29))
->u : Symbol(u, Decl(main.ts, 19, 7))
->get : Symbol(C8Unify.get, Decl(main.ts, 7, 29))
+>f : Symbol(f, Decl(main.ts, 21, 7))
+>u?.get : Symbol(C8Unify.get, Decl(main.ts, 8, 29))
+>u : Symbol(u, Decl(main.ts, 20, 7))
+>get : Symbol(C8Unify.get, Decl(main.ts, 8, 29))
 
   return f ? f().length : 0 // `length` of a number at run time
->f : Symbol(f, Decl(main.ts, 20, 7))
+>f : Symbol(f, Decl(main.ts, 21, 7))
 >f().length : Symbol(String.length, Decl(lib.es5.d.ts, --, --))
->f : Symbol(f, Decl(main.ts, 20, 7))
+>f : Symbol(f, Decl(main.ts, 21, 7))
 >length : Symbol(String.length, Decl(lib.es5.d.ts, --, --))
 }
 

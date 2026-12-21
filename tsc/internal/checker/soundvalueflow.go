@@ -132,7 +132,7 @@ func (c *Checker) soundForwardedContext(fn *ast.Node) *Type {
 	call := fn.Body()
 	params := fn.Parameters()
 	if ast.IsInJSFile(fn) || fn.Type() != nil || len(fn.TypeParameters()) != 0 || len(params) < 2 || ast.GetFunctionFlags(fn)&ast.FunctionFlagsAsync != 0 ||
-		!ast.IsIdentifier(call.Expression()) || ast.IsOptionalChain(call) || len(call.TypeArguments()) != 0 || c.foreignCall(call) {
+		!ast.IsIdentifier(call.Expression()) || ast.IsOptionalChain(call) || len(call.TypeArguments()) != 0 {
 		return nil
 	}
 	callee := c.getResolvedSymbol(call.Expression())
@@ -189,7 +189,7 @@ func (c *Checker) soundForwardedOverload(fn *ast.Node, call *Signature) bool {
 }
 
 func (c *Checker) soundForwardedCall(node *ast.Node, params map[*ast.Symbol]*Type, expected *Type, allowNested bool) bool {
-	if !ast.IsCallExpression(node) || ast.IsOptionalChain(node) || len(node.TypeArguments()) != 0 || c.foreignCall(node) {
+	if !ast.IsCallExpression(node) || ast.IsOptionalChain(node) || len(node.TypeArguments()) != 0 {
 		return false
 	}
 	name := node.Expression()
@@ -1901,8 +1901,14 @@ func (c *Checker) unverifiedImport(node *ast.Node, local, target *ast.Symbol) bo
 	if local.Flags&ast.SymbolFlagsAlias == 0 || len(local.Declarations) == 0 || !c.unverifiedModule(target) {
 		return false
 	}
-	imp := ast.FindAncestorKind(local.Declarations[0], ast.KindImportDeclaration)
-	if imp == nil {
+	var imp, specifier *ast.Node
+	if decl := ast.FindAncestorKind(local.Declarations[0], ast.KindImportDeclaration); decl != nil {
+		imp, specifier = decl, decl.AsImportDeclaration().ModuleSpecifier
+	} else if decl := ast.FindAncestorKind(local.Declarations[0], ast.KindImportEqualsDeclaration); decl != nil &&
+		ast.IsExternalModuleReference(decl.AsImportEqualsDeclaration().ModuleReference) {
+		imp, specifier = decl, decl.AsImportEqualsDeclaration().ModuleReference.Expression()
+	}
+	if imp == nil || !ast.IsStringLiteralLike(specifier) {
 		return true
 	}
 	src := ast.GetSourceFileOfNode(node)
@@ -1913,16 +1919,29 @@ func (c *Checker) unverifiedImport(node *ast.Node, local, target *ast.Symbol) bo
 		return false
 	}
 	before := src.Text()[imp.Pos():scanner.GetTokenPosOfNode(imp, src, false)]
-	return strings.TrimSpace(before) != "/* @sound assume "+imp.AsImportDeclaration().ModuleSpecifier.Text()+" */"
+	if !strings.HasSuffix(strings.TrimSpace(before), "/* @sound assume "+specifier.Text()+" */") {
+		return true
+	}
+	module := c.resolveExternalModuleName(imp, specifier, true, nil)
+	return module == nil || module.ValueDeclaration == nil || target.ValueDeclaration == nil ||
+		soundPackageRoot(ast.GetSourceFileOfNode(module.ValueDeclaration).FileName()) != soundPackageRoot(ast.GetSourceFileOfNode(target.ValueDeclaration).FileName())
 }
 
-func (c *Checker) foreignCall(node *ast.Node) bool {
-	if !c.sound || !ast.IsCallExpression(node) || !ast.IsIdentifier(node.Expression()) || ast.IsInJSFile(node) {
-		return false
+func soundPackageRoot(file string) string {
+	const marker = "/node_modules/"
+	i := strings.LastIndex(file, marker)
+	if i < 0 {
+		return file
 	}
-	id := node.Expression()
-	sym := c.getResolvedSymbol(id)
-	return sym.Flags&ast.SymbolFlagsAlias != 0 && c.unverifiedImport(id, sym, c.resolveAlias(sym))
+	parts := strings.SplitN(file[i+len(marker):], "/", 3)
+	n := 1
+	if strings.HasPrefix(parts[0], "@") {
+		n = 2
+	}
+	if len(parts) <= n {
+		return file
+	}
+	return file[:i+len(marker)] + strings.Join(parts[:n], "/")
 }
 
 func (c *Checker) vfRelationAt(site *ast.Node) *Relation {

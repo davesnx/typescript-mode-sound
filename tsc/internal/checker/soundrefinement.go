@@ -527,7 +527,7 @@ func (c *Checker) soundSumFits(site, left, right *ast.Node) bool {
 
 func (c *Checker) soundResultContract(call *ast.Node, op, post string) *ast.Node {
 	if call == nil || !ast.IsCallExpression(call) || !ast.IsIdentifier(call.Expression()) ||
-		c.foreignCall(call) || slices.ContainsFunc(call.Arguments(), ast.IsSpreadElement) {
+		slices.ContainsFunc(call.Arguments(), ast.IsSpreadElement) {
 		return nil
 	}
 	sig := c.getResolvedSignature(call, nil, CheckModeNormal)

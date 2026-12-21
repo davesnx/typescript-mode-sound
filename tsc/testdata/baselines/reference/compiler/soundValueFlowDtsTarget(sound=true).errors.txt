@@ -1,7 +1,6 @@
-use.ts(7,9): error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
-  Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
-use.ts(7,9): error TS100093: Sound mode: cannot prove isolation of this argument from unverified code.
 use.ts(8,9): error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
+  Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
+use.ts(9,9): error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
   Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
 
 
@@ -17,8 +16,9 @@ use.ts(8,9): error TS2345: Argument of type 'Dog[]' is not assignable to paramet
     import { Animal } from "./main";
     export declare function libTake(animals: Animal[]): void;
     
-==== use.ts (3 errors) ====
+==== use.ts (2 errors) ====
     import { Animal, Dog } from "./main";
+    /* @sound assume ./lib */
     import { libTake } from "./lib";
     
     declare function ownTake(animals: Animal[]): void;
@@ -28,8 +28,6 @@ use.ts(8,9): error TS2345: Argument of type 'Dog[]' is not assignable to paramet
             ~~~~
 !!! error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
 !!! error TS2345:   Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
-            ~~~~
-!!! error TS100093: Sound mode: cannot prove isolation of this argument from unverified code.
     ownTake(dogs);
             ~~~~
 !!! error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.

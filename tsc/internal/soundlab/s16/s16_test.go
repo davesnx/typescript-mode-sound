@@ -175,7 +175,7 @@ func TestDeclaredErrorsAndCallbacks(t *testing.T) {
 export declare function request(): void;
 /** @throws {never} */
 export declare function safe(): void;`,
-		"/main.ts": `import { request, safe } from "./api.js";
+		"/main.ts": `/* @sound assume ./api.js */ import { request, safe } from "./api.js";
 /** @throws {never} */
 function wrong() { request(); }
 /** @throws {"network"} */

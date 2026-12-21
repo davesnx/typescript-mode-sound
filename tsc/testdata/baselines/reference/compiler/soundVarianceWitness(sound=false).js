@@ -8,6 +8,7 @@ export declare function make<T>(v: T): C8<T> & { [c8Key]: C8Unify<C8<T>> & { get
 // Witness: a member all three rules call phantom, that a value really carries. Nothing
 // in the program writes the key; the key is a unique symbol; the declared type mentions
 // `this`. The value still gets the member, from a .d.ts-declared factory.
+/* @sound assume ./factory */
 import { make } from "./factory"
 
 export const c8Key: unique symbol = Symbol.for("c8")
@@ -34,6 +35,7 @@ export function leak(): number {
 // Witness: a member all three rules call phantom, that a value really carries. Nothing
 // in the program writes the key; the key is a unique symbol; the declared type mentions
 // `this`. The value still gets the member, from a .d.ts-declared factory.
+/* @sound assume ./factory */
 import { make } from "./factory";
 export const c8Key = Symbol.for("c8");
 export function leak() {

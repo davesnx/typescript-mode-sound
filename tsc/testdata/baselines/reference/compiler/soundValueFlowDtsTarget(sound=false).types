@@ -29,6 +29,7 @@ import { Animal, Dog } from "./main";
 >Animal : typeof Animal
 >Dog : typeof Dog
 
+/* @sound assume ./lib */
 import { libTake } from "./lib";
 >libTake : (animals: Animal[]) => void
 

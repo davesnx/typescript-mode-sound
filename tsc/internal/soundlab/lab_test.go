@@ -22,7 +22,7 @@ func TestSourceScope(t *testing.T) {
 			}
 		})
 	}, map[string]string{
-		"/main.ts":       "import { read } from './dep';\nread();",
+		"/main.ts":       "/* @sound assume ./dep */ import { read } from './dep';\nread();",
 		"/dep.d.ts":      "export declare function read(): string;",
 		"/other.js":      "read();",
 		"/tsconfig.json": `{"compilerOptions":{"allowJs":true,"skipLibCheck":true},"files":["main.ts","other.js"]}`,

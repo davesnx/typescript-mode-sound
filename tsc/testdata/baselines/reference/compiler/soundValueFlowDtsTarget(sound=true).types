@@ -29,6 +29,7 @@ import { Animal, Dog } from "./main";
 >Animal : typeof Animal
 >Dog : typeof Dog
 
+/* @sound assume ./lib */
 import { libTake } from "./lib";
 >libTake : (animals: Animal[]) => void
 
@@ -40,7 +41,7 @@ declare const dogs: Dog[];
 >dogs : Dog[]
 
 libTake(dogs);
->libTake(dogs) : unknown
+>libTake(dogs) : void
 >libTake : (animals: Animal[]) => void
 >dogs : Dog[]
 

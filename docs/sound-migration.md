@@ -26,7 +26,7 @@ import * as semver from "semver";
 semver.valid("1.2.3"); // TS18046: 'semver' is of type 'unknown'.
 ```
 
-A `.d.ts` file describes a package but does not prove it. Sound mode reads a value imported from an unchecked declaration as `unknown`, unless you call it directly. It also refuses to pass an object to unchecked code (TS100093, "cannot prove isolation of this argument from unverified code"), because that code could keep or change it.
+A `.d.ts` file describes a package but does not prove it. Sound mode reads every value imported from an unchecked declaration or a JavaScript file as `unknown`, whatever the import form: named, default, namespace or `import x = require(...)`.
 
 **Fix:** If the dependency is built with `--sound --declaration`, its `.d.ts` starts with `/* @sound contract */` and needs nothing more. Otherwise, state that you trust it, right before the import:
 
@@ -36,7 +36,9 @@ import * as semver from "semver";
 semver.valid("1.2.3");
 ```
 
-The comment names the module specifier exactly as written, without quotes. It applies to that import only. Each one is a trust boundary: review the package before adding it.
+The comment names the module specifier exactly as written, without quotes, and must be the last thing before the import. It applies to that import only. Each one is a trust boundary: review the package before adding it.
+
+The comment trusts only declarations from the package it names, including the package's own files that it re-exports. A value that the package re-exports from another package stays `unknown`: import it from that package, and assume that import. Likewise, assuming one of your own modules does not trust what it re-exports from an unchecked package; assume the package where you import it.
 
 The same holds for globals that an unchecked declaration file adds, such as `process`, `Buffer` and `require` from `@types/node`: sound mode reads them as `unknown` (TS18046). A comment cannot assume a global. Import the value from its module instead, and assume that import:
 
@@ -210,6 +212,5 @@ If you need the current value, check `state.kind` again after the call. Saving j
 ## Known gaps
 
 - A global that the default lib declares stays trusted with every declaration merged into it, including overloads an unchecked package adds, such as `setTimeout` from `@types/node` with `lib.dom`.
-- `import { f } from "pkg"; f()` passes without `/* @sound assume */`, but `import * as pkg from "pkg"; pkg.f()` does not, although both call the same unchecked code.
 
 Report a case that the compiler rejects although it cannot fail at runtime as described in [Report an issue](../README.md#report-an-issue).

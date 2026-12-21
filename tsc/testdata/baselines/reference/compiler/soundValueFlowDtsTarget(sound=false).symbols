@@ -30,23 +30,24 @@ import { Animal, Dog } from "./main";
 >Animal : Symbol(Animal, Decl(use.ts, 0, 8))
 >Dog : Symbol(Dog, Decl(use.ts, 0, 16))
 
+/* @sound assume ./lib */
 import { libTake } from "./lib";
->libTake : Symbol(libTake, Decl(use.ts, 1, 8))
+>libTake : Symbol(libTake, Decl(use.ts, 2, 8))
 
 declare function ownTake(animals: Animal[]): void;
->ownTake : Symbol(ownTake, Decl(use.ts, 1, 32))
->animals : Symbol(animals, Decl(use.ts, 3, 25))
+>ownTake : Symbol(ownTake, Decl(use.ts, 2, 32))
+>animals : Symbol(animals, Decl(use.ts, 4, 25))
 >Animal : Symbol(Animal, Decl(use.ts, 0, 8))
 
 declare const dogs: Dog[];
->dogs : Symbol(dogs, Decl(use.ts, 4, 13))
+>dogs : Symbol(dogs, Decl(use.ts, 5, 13))
 >Dog : Symbol(Dog, Decl(use.ts, 0, 16))
 
 libTake(dogs);
->libTake : Symbol(libTake, Decl(use.ts, 1, 8))
->dogs : Symbol(dogs, Decl(use.ts, 4, 13))
+>libTake : Symbol(libTake, Decl(use.ts, 2, 8))
+>dogs : Symbol(dogs, Decl(use.ts, 5, 13))
 
 ownTake(dogs);
->ownTake : Symbol(ownTake, Decl(use.ts, 1, 32))
->dogs : Symbol(dogs, Decl(use.ts, 4, 13))
+>ownTake : Symbol(ownTake, Decl(use.ts, 2, 32))
+>dogs : Symbol(dogs, Decl(use.ts, 5, 13))
 

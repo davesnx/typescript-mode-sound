@@ -14,6 +14,7 @@ export declare function libTake(animals: Animal[]): void;
 
 // @filename: use.ts
 import { Animal, Dog } from "./main";
+/* @sound assume ./lib */
 import { libTake } from "./lib";
 
 declare function ownTake(animals: Animal[]): void;

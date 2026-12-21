@@ -546,7 +546,7 @@ export async function again(): Promise<void> { await loop(); }`,
 		"/unchecked.js":              `export async function js() { throw "unchecked"; }`,
 		"/live.ts":                   `export async function fail(): Promise<void> { throw "bad"; }`,
 		"/facade.d.ts":               `export * from "./live";`,
-	}, "review:7", "review:8", "review:9", "review:10", "review:11", "review:13", "review:14")
+	}, "review:7", "review:8", "TS18046:9", "review:10", "TS18046:11", "review:13", "review:14")
 }
 
 func TestStarExportBoundaries(t *testing.T) {

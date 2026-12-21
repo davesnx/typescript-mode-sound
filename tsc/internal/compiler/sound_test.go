@@ -7941,12 +7941,12 @@ export declare function retain(box: {n: number}): void;`,
 export const label = 42; export function retain(box) { box.n = false; }`,
 			}, core.TSTrue)
 		}
-		if ds := soundProgramDiagnostics(t, project(`const x = read(); if (typeof x === "string") x.toUpperCase();`)); len(ds) != 0 {
+		if ds := soundProgramDiagnostics(t, project(`const x: unknown = label; if (typeof x === "string") x.toUpperCase();`)); len(ds) != 0 {
 			t.Fatal(ds)
 		}
-		checkSoundRejection(t, project(`const x: string = read();`), 2322, "x: string")
+		checkSoundRejection(t, project(`const x = read();`), 18046, "read()")
 		checkSoundRejection(t, project(`const x: string = label;`), 2322, "x: string")
-		checkSoundRejection(t, project(`const box = {n: 42}; retain(box);`), 100093, "box);")
+		checkSoundRejection(t, project(`retain(1);`), 18046, "retain(1)")
 		if ds := soundProgramDiagnostics(t, project(`const f: unknown = retain; if (typeof f === "function") { f(1, "a"); f`+"`n${1}`"+`; }`)); len(ds) != 0 {
 			t.Fatal(ds)
 		}
@@ -7961,7 +7961,33 @@ if (typeof f === "function") f`+"`n${box}`"+`;`), 100093, "box}")
 			"/node_modules/pkg/index.d.ts": `export { retain } from "./missing";`,
 		}, core.TSTrue)
 		p.Options().SkipLibCheck = core.TSTrue
-		checkSoundRejection(t, p, 100093, "{ n: 1 }")
+		checkSoundRejection(t, p, 18046, "retain({")
+		files := map[string]string{
+			"/input.ts": `/* @sound assume pkg */
+import { read, retain } from "pkg"; const x: string = read(); retain({ n: 1 });`,
+			"/node_modules/pkg/index.d.ts": `export declare function read(): string;
+export declare function retain(box: {n: number}): void;`,
+			"/re.ts": `/* @sound assume pkg */
+import { read } from "pkg"; export { read };`,
+			"/node_modules/cjs/index.d.ts": `declare function cf(n: number): number; export = cf;`,
+		}
+		if ds := soundProgramDiagnostics(t, soundFiles(files, core.TSTrue)); len(ds) != 0 {
+			t.Fatal(ds)
+		}
+		files["/input.ts"] = `/* @sound assume ./re */
+import { read } from "./re"; read();`
+		checkSoundRejection(t, soundFiles(files, core.TSTrue), 18046, "read();")
+		cjs := func(text string) *compiler.Program {
+			files["/input.ts"] = text
+			return soundProject(files, []string{"/input.ts"}, &core.CompilerOptions{
+				Target: core.ScriptTargetES2022, Module: core.ModuleKindCommonJS, Sound: core.TSTrue, Strict: core.TSTrue,
+			})
+		}
+		if ds := soundProgramDiagnostics(t, cjs(`/* @sound assume cjs */
+import cf = require("cjs"); const y: number = cf(1);`)); len(ds) != 0 {
+			t.Fatal(ds)
+		}
+		checkSoundRejection(t, cjs(`import cf = require("cjs"); cf(1);`), 18046, "cf(1)")
 	})
 	t.Run("dependent", func(t *testing.T) {
 		t.Parallel()
@@ -8123,7 +8149,7 @@ export function test() {
 				if len(ds) != 2 || !slices.ContainsFunc(ds, func(d *ast.Diagnostic) bool { return d.Code() == 100094 }) {
 					t.Errorf("warm build accepted declaration without header: %v", ds)
 				}
-				checkSoundRejections(t, p, soundRejection{"/input.ts", 100094, `"pkg"`}, soundRejection{"/input.ts", 2571, "label()"})
+				checkSoundRejections(t, p, soundRejection{"/input.ts", 100094, `"pkg"`}, soundRejection{"/input.ts", 18046, "label()"})
 				continue
 			}
 			if tc.reject && (len(ds) != 1 || ds[0].Code() != 100094) || !tc.reject && len(ds) != 0 {

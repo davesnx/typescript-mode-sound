@@ -14,6 +14,7 @@ export declare function libTake(animals: Animal[]): void;
 
 //// [use.ts]
 import { Animal, Dog } from "./main";
+/* @sound assume ./lib */
 import { libTake } from "./lib";
 
 declare function ownTake(animals: Animal[]): void;
@@ -31,6 +32,7 @@ export class Dog extends Animal {
     bark() { }
 }
 //// [use.js]
+/* @sound assume ./lib */
 import { libTake } from "./lib";
 libTake(dogs);
 ownTake(dogs);

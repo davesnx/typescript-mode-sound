@@ -74,6 +74,7 @@ import { Dog, AnimalHolder } from "./shapes";
 >Dog : typeof Dog
 >AnimalHolder : any
 
+/* @sound assume ./lib */
 import { jsTake } from "./lib";
 >jsTake : (animals: import("./lib").Animal[]) => void
 
