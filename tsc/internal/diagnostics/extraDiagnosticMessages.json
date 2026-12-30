@@ -366,5 +366,13 @@
     "Sound mode: a mutable array's element type '{0}' must be identical to '{1}'; a wider or narrower element would let a write through one alias be read through the other.": {
         "category": "Error",
         "code": 100075
+    },
+    "Sound mode: non-exhaustive switch. Missing cases: {0}.": {
+        "category": "Error",
+        "code": 100083
+    },
+    "Sound mode: duplicate switch case for {0}.": {
+        "category": "Error",
+        "code": 100084
     }
 }

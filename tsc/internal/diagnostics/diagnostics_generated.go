@@ -4442,6 +4442,10 @@ var Sound_mode_Colon_property_0_is_writable_so_its_type_1_must_be_identical_to_2
 
 var Sound_mode_Colon_a_mutable_array_s_element_type_0_must_be_identical_to_1_a_wider_or_narrower_element_would_let_a_write_through_one_alias_be_read_through_the_other = &Message{code: 100075, category: CategoryError, key: "Sound_mode_Colon_a_mutable_array_s_element_type_0_must_be_identical_to_1_a_wider_or_narrower_element_100075", text: "Sound mode: a mutable array's element type '{0}' must be identical to '{1}'; a wider or narrower element would let a write through one alias be read through the other."}
 
+var Sound_mode_Colon_non_exhaustive_switch_Missing_cases_Colon_0 = &Message{code: 100083, category: CategoryError, key: "Sound_mode_Colon_non_exhaustive_switch_Missing_cases_Colon_0_100083", text: "Sound mode: non-exhaustive switch. Missing cases: {0}."}
+
+var Sound_mode_Colon_duplicate_switch_case_for_0 = &Message{code: 100084, category: CategoryError, key: "Sound_mode_Colon_duplicate_switch_case_for_0_100084", text: "Sound mode: duplicate switch case for {0}."}
+
 func keyToMessage(key Key) *Message {
 	switch key {
 	case "Unterminated_string_literal_1002":
@@ -8884,6 +8888,10 @@ func keyToMessage(key Key) *Message {
 		return Sound_mode_Colon_property_0_is_writable_so_its_type_1_must_be_identical_to_2_a_wider_or_narrower_type_would_let_a_write_through_one_alias_be_read_through_the_other
 	case "Sound_mode_Colon_a_mutable_array_s_element_type_0_must_be_identical_to_1_a_wider_or_narrower_element_100075":
 		return Sound_mode_Colon_a_mutable_array_s_element_type_0_must_be_identical_to_1_a_wider_or_narrower_element_would_let_a_write_through_one_alias_be_read_through_the_other
+	case "Sound_mode_Colon_non_exhaustive_switch_Missing_cases_Colon_0_100083":
+		return Sound_mode_Colon_non_exhaustive_switch_Missing_cases_Colon_0
+	case "Sound_mode_Colon_duplicate_switch_case_for_0_100084":
+		return Sound_mode_Colon_duplicate_switch_case_for_0
 	default:
 		return nil
 	}
