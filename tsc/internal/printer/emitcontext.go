@@ -555,6 +555,7 @@ type emitNode struct {
 	leadingComments           []SynthesizedComment
 	trailingComments          []SynthesizedComment
 	typeNode                  *ast.TypeNode
+	throwsType                *ast.TypeNode
 	snippetElement            *SnippetElement
 }
 
@@ -567,6 +568,7 @@ func (e *emitNode) copyFrom(source *emitNode) {
 	e.tokenSourceMapRanges = maps.Clone(source.tokenSourceMapRanges)
 	e.helpers = slices.Clone(source.helpers)
 	e.externalHelpersModuleName = source.externalHelpersModuleName
+	e.throwsType = source.throwsType
 	if source.snippetElement != nil {
 		snippetElement := *source.snippetElement
 		e.snippetElement = &snippetElement
@@ -582,6 +584,10 @@ func (c *EmitContext) EmitFlags(node *ast.Node) EmitFlags {
 
 func (c *EmitContext) SetEmitFlags(node *ast.Node, flags EmitFlags) {
 	c.emitNodes.Get(node).emitFlags = flags
+}
+
+func (c *EmitContext) SetThrowsType(node *ast.Node, t *ast.TypeNode) {
+	c.emitNodes.Get(node).throwsType = t
 }
 
 func (c *EmitContext) AddEmitFlags(node *ast.Node, flags EmitFlags) {

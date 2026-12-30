@@ -143,6 +143,9 @@ func (c *Checker) getTypeAtFlowNode(f *FlowState, flow *ast.FlowNode) FlowType {
 		}
 		var t FlowType
 		switch {
+		case flags&ast.FlowFlagsEffect != 0:
+			flow = flow.Antecedent
+			continue
 		case flags&ast.FlowFlagsAssignment != 0:
 			t = c.getTypeAtFlowAssignment(f, flow)
 			if t.isNil() {
@@ -160,7 +163,7 @@ func (c *Checker) getTypeAtFlowNode(f *FlowState, flow *ast.FlowNode) FlowType {
 		case flags&ast.FlowFlagsSwitchClause != 0:
 			t = c.getTypeAtSwitchClause(f, flow)
 		case flags&ast.FlowFlagsBranchLabel != 0:
-			antecedents := getBranchLabelAntecedents(flow, f.reduceLabels)
+			antecedents := GetBranchLabelAntecedents(flow, f.reduceLabels)
 			if antecedents.Next == nil {
 				flow = antecedents.Flow
 				continue
@@ -205,7 +208,7 @@ func (c *Checker) getTypeAtFlowNode(f *FlowState, flow *ast.FlowNode) FlowType {
 	}
 }
 
-func getBranchLabelAntecedents(flow *ast.FlowNode, reduceLabels []*ast.FlowReduceLabelData) *ast.FlowList {
+func GetBranchLabelAntecedents(flow *ast.FlowNode, reduceLabels []*ast.FlowReduceLabelData) *ast.FlowList {
 	i := len(reduceLabels)
 	for i != 0 {
 		i--
@@ -1054,6 +1057,13 @@ func (c *Checker) narrowTypeByOptionalChainContainment(f *FlowState, t *Type, op
 		return c.getAdjustedTypeWithFacts(t, TypeFactsNEUndefinedOrNull)
 	}
 	return t
+}
+
+func (c *Checker) NarrowTypeBySwitchClause(t *Type, data *ast.FlowSwitchClauseData) *Type {
+	if ast.IsTypeOfExpression(ast.SkipParentheses(data.SwitchStatement.Expression())) {
+		return c.narrowTypeBySwitchOnTypeOf(t, data)
+	}
+	return c.narrowTypeBySwitchOnDiscriminant(t, data)
 }
 
 func (c *Checker) getTypeAtSwitchClause(f *FlowState, flow *ast.FlowNode) FlowType {
@@ -2537,7 +2547,7 @@ func (c *Checker) isReachableFlowNodeWorker(f *FlowState, flow *ast.FlowNode, no
 			noCacheCheck = false
 		}
 		switch {
-		case flags&(ast.FlowFlagsAssignment|ast.FlowFlagsCondition|ast.FlowFlagsArrayMutation) != 0:
+		case flags&(ast.FlowFlagsAssignment|ast.FlowFlagsCondition|ast.FlowFlagsArrayMutation|ast.FlowFlagsEffect) != 0:
 			flow = flow.Antecedent
 		case flags&ast.FlowFlagsCall != 0:
 			if signature := c.getEffectsSignature(flow.Node); signature != nil {
@@ -2553,7 +2563,7 @@ func (c *Checker) isReachableFlowNodeWorker(f *FlowState, flow *ast.FlowNode, no
 			flow = flow.Antecedent
 		case flags&ast.FlowFlagsBranchLabel != 0:
 			// A branching point is reachable if any branch is reachable.
-			for list := getBranchLabelAntecedents(flow, f.reduceLabels); list != nil; list = list.Next {
+			for list := GetBranchLabelAntecedents(flow, f.reduceLabels); list != nil; list = list.Next {
 				if c.isReachableFlowNodeWorker(f, list.Flow, false /*noCacheCheck*/) {
 					return true
 				}
@@ -2622,7 +2632,7 @@ func (c *Checker) isPostSuperFlowNodeWorker(f *FlowState, flow *ast.FlowNode, no
 			noCacheCheck = false
 		}
 		switch {
-		case flags&(ast.FlowFlagsAssignment|ast.FlowFlagsCondition|ast.FlowFlagsArrayMutation|ast.FlowFlagsSwitchClause) != 0:
+		case flags&(ast.FlowFlagsAssignment|ast.FlowFlagsCondition|ast.FlowFlagsArrayMutation|ast.FlowFlagsSwitchClause|ast.FlowFlagsEffect) != 0:
 			flow = flow.Antecedent
 		case flags&ast.FlowFlagsCall != 0:
 			if flow.Node.Expression().Kind == ast.KindSuperKeyword {
@@ -2630,7 +2640,7 @@ func (c *Checker) isPostSuperFlowNodeWorker(f *FlowState, flow *ast.FlowNode, no
 			}
 			flow = flow.Antecedent
 		case flags&ast.FlowFlagsBranchLabel != 0:
-			for list := getBranchLabelAntecedents(flow, f.reduceLabels); list != nil; list = list.Next {
+			for list := GetBranchLabelAntecedents(flow, f.reduceLabels); list != nil; list = list.Next {
 				if !c.isPostSuperFlowNodeWorker(f, list.Flow, false /*noCacheCheck*/) {
 					return false
 				}

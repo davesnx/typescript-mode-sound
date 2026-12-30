@@ -857,6 +857,15 @@ func WalkUpParenthesizedTypes(node *TypeNode) *Node {
 	return node
 }
 
+func GetThrowsType(node *Node) *TypeNode {
+	if node != nil && node.FunctionLikeData() != nil {
+		if file := GetSourceFileOfNode(node); file != nil {
+			return file.ThrowsTypes[node.ParameterList()]
+		}
+	}
+	return nil
+}
+
 // Walks up the parents of a node to find the containing SourceFile
 func GetSourceFileOfNode(node *Node) *SourceFile {
 	for node != nil {

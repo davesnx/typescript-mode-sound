@@ -4442,6 +4442,20 @@ var Sound_mode_Colon_property_0_is_writable_so_its_type_1_must_be_identical_to_2
 
 var Sound_mode_Colon_a_mutable_array_s_element_type_0_must_be_identical_to_1_a_wider_or_narrower_element_would_let_a_write_through_one_alias_be_read_through_the_other = &Message{code: 100075, category: CategoryError, key: "Sound_mode_Colon_a_mutable_array_s_element_type_0_must_be_identical_to_1_a_wider_or_narrower_element_100075", text: "Sound mode: a mutable array's element type '{0}' must be identical to '{1}'; a wider or narrower element would let a write through one alias be read through the other."}
 
+var Sound_mode_S6_Colon_0 = &Message{code: 100076, category: CategoryError, key: "Sound_mode_S6_Colon_0_100076", text: "Sound mode S6: {0}"}
+
+var Sound_mode_S11_Colon_0 = &Message{code: 100077, category: CategoryError, key: "Sound_mode_S11_Colon_0_100077", text: "Sound mode S11: {0}"}
+
+var Sound_mode_S16_Colon_0 = &Message{code: 100078, category: CategoryError, key: "Sound_mode_S16_Colon_0_100078", text: "Sound mode S16: {0}"}
+
+var Sound_mode_S17_Colon_0 = &Message{code: 100079, category: CategoryError, key: "Sound_mode_S17_Colon_0_100079", text: "Sound mode S17: {0}"}
+
+var Sound_mode_S18_Colon_0 = &Message{code: 100080, category: CategoryError, key: "Sound_mode_S18_Colon_0_100080", text: "Sound mode S18: {0}"}
+
+var Sound_mode_Colon_catch_type_0_does_not_cover_incoming_errors_of_type_1 = &Message{code: 100081, category: CategoryError, key: "Sound_mode_Colon_catch_type_0_does_not_cover_incoming_errors_of_type_1_100081", text: "Sound mode: catch type '{0}' does not cover incoming errors of type '{1}'."}
+
+var Sound_mode_Colon_thrown_type_0_is_not_assignable_to_1 = &Message{code: 100082, category: CategoryError, key: "Sound_mode_Colon_thrown_type_0_is_not_assignable_to_1_100082", text: "Sound mode: thrown type '{0}' is not assignable to '{1}'."}
+
 func keyToMessage(key Key) *Message {
 	switch key {
 	case "Unterminated_string_literal_1002":
@@ -8884,6 +8898,20 @@ func keyToMessage(key Key) *Message {
 		return Sound_mode_Colon_property_0_is_writable_so_its_type_1_must_be_identical_to_2_a_wider_or_narrower_type_would_let_a_write_through_one_alias_be_read_through_the_other
 	case "Sound_mode_Colon_a_mutable_array_s_element_type_0_must_be_identical_to_1_a_wider_or_narrower_element_100075":
 		return Sound_mode_Colon_a_mutable_array_s_element_type_0_must_be_identical_to_1_a_wider_or_narrower_element_would_let_a_write_through_one_alias_be_read_through_the_other
+	case "Sound_mode_S6_Colon_0_100076":
+		return Sound_mode_S6_Colon_0
+	case "Sound_mode_S11_Colon_0_100077":
+		return Sound_mode_S11_Colon_0
+	case "Sound_mode_S16_Colon_0_100078":
+		return Sound_mode_S16_Colon_0
+	case "Sound_mode_S17_Colon_0_100079":
+		return Sound_mode_S17_Colon_0
+	case "Sound_mode_S18_Colon_0_100080":
+		return Sound_mode_S18_Colon_0
+	case "Sound_mode_Colon_catch_type_0_does_not_cover_incoming_errors_of_type_1_100081":
+		return Sound_mode_Colon_catch_type_0_does_not_cover_incoming_errors_of_type_1
+	case "Sound_mode_Colon_thrown_type_0_is_not_assignable_to_1_100082":
+		return Sound_mode_Colon_thrown_type_0_is_not_assignable_to_1
 	default:
 		return nil
 	}

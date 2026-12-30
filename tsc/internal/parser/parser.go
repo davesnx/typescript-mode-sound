@@ -95,6 +95,7 @@ type Parser struct {
 	jsdocTagCommentsSpace      []string
 	jsdocTagCommentsPartsSpace []*ast.Node
 	reparseList                []*ast.Node
+	throwsTypes                map[*ast.NodeList]*ast.TypeNode
 
 	currentParent        *ast.Node
 	setParentFromContext ast.Visitor
@@ -133,6 +134,9 @@ func putParser(p *Parser) {
 }
 
 func ParseSourceFile(opts ast.SourceFileParseOptions, sourceText string, scriptKind core.ScriptKind) *ast.SourceFile {
+	if opts.SoundLibrary {
+		sourceText = soundPromiseDeclarations(tspath.GetBaseFileName(opts.FileName), sourceText)
+	}
 	p := getParser()
 	defer putParser(p)
 	p.initializeState(opts, sourceText, scriptKind)
@@ -141,6 +145,27 @@ func ParseSourceFile(opts ast.SourceFileParseOptions, sourceText string, scriptK
 		return p.parseJSONText()
 	}
 	return p.parseSourceFileWorker()
+}
+
+func soundPromiseDeclarations(name, source string) string {
+	switch name {
+	case "lib.es5.d.ts":
+		before, after, ok := strings.Cut(source, "interface Promise<T> {")
+		if ok {
+			return before + "interface Promise<T, E = unknown> {" + strings.Replace(after, "(reason: any)", "(reason: E)", 2)
+		}
+	case "lib.es2015.iterable.d.ts", "lib.es2015.symbol.wellknown.d.ts", "lib.es2018.promise.d.ts":
+		return strings.Replace(source, "interface Promise<T> {", "interface Promise<T, E = unknown> {", 1)
+	case "lib.es2015.promise.d.ts":
+		return strings.NewReplacer(
+			"new <T>(executor:", "new <T, E = unknown>(executor:",
+			"reject: (reason?: any) => void) => void): Promise<T>;", "reject: (...args: undefined extends E ? [reason?: E] : [reason: E]) => void) => void): Promise<T, E>;",
+			"reject<T = never>(reason?: any): Promise<T>;", "reject<T = never>(): Promise<T, undefined>;\n    reject<T = never, const E = unknown>(reason: E): Promise<T, E>;",
+			"resolve(): Promise<void>;", "resolve(): Promise<void, never>;\n    resolve<T, E>(value: Promise<T, E>): Promise<Awaited<T>, E>;",
+			"resolve<T>(value: T): Promise<Awaited<T>>;", "resolve<T>(value: T): Promise<Awaited<T>, T extends PromiseLike<unknown> ? unknown : never>;",
+		).Replace(source)
+	}
+	return source
 }
 
 func (p *Parser) initializeClosures() {
@@ -464,6 +489,7 @@ func (p *Parser) parseSourceFileWorker() *ast.SourceFile {
 }
 
 func (p *Parser) finishSourceFile(result *ast.SourceFile, isDeclarationFile bool) {
+	result.ThrowsTypes = p.throwsTypes
 	result.CommentDirectives = p.scanner.CommentDirectives()
 	result.Pragmas = getCommentPragmas(&p.factory, p.sourceText)
 	p.processPragmasIntoFields(result)
@@ -1727,7 +1753,7 @@ func (p *Parser) parseFunctionDeclaration(pos int, jsdoc jsdocScannerInfo, modif
 		p.setContextFlags(ast.NodeFlagsAwaitContext, true)
 	}
 	parameters := p.parseParameters(signatureFlags)
-	returnType := p.parseReturnType(ast.KindColonToken, false /*isType*/)
+	returnType := p.parseReturnType(parameters, ast.KindColonToken, false /*isType*/)
 	body := p.parseFunctionBlockOrSemicolon(signatureFlags, diagnostics.X_or_expected)
 	p.contextFlags = saveContextFlags
 	result := p.finishNode(p.factory.NewFunctionDeclaration(modifiers, asteriskToken, name, typeParameters, parameters, returnType, nil /*fullSignature*/, body), pos)
@@ -1969,7 +1995,7 @@ func (p *Parser) tryParseConstructorDeclaration(pos int, jsdoc jsdocScannerInfo,
 		p.nextToken()
 		typeParameters := p.parseTypeParameters()
 		parameters := p.parseParameters(ParseFlagsNone)
-		returnType := p.parseReturnType(ast.KindColonToken, false /*isType*/)
+		returnType := p.parseReturnType(parameters, ast.KindColonToken, false /*isType*/)
 		body := p.parseFunctionBlockOrSemicolon(ParseFlagsNone, diagnostics.X_or_expected)
 		result := p.finishNode(p.factory.NewConstructorDeclaration(modifiers, typeParameters, parameters, returnType, nil /*fullSignature*/, body), pos)
 		p.withJSDoc(result, jsdoc)
@@ -2000,7 +2026,7 @@ func (p *Parser) parseMethodDeclaration(pos int, jsdoc jsdocScannerInfo, modifie
 	signatureFlags := core.IfElse(asteriskToken != nil, ParseFlagsYield, ParseFlagsNone) | core.IfElse(modifierListHasAsync(modifiers), ParseFlagsAwait, ParseFlagsNone)
 	typeParameters := p.parseTypeParameters()
 	parameters := p.parseParameters(signatureFlags)
-	typeNode := p.parseReturnType(ast.KindColonToken, false /*isType*/)
+	typeNode := p.parseReturnType(parameters, ast.KindColonToken, false /*isType*/)
 	body := p.parseFunctionBlockOrSemicolon(signatureFlags, diagnosticMessage)
 	result := p.finishNode(p.factory.NewMethodDeclaration(modifiers, asteriskToken, name, questionToken, typeParameters, parameters, typeNode, nil /*fullSignature*/, body), pos)
 	p.withJSDoc(result, jsdoc)
@@ -3258,7 +3284,7 @@ func (p *Parser) parseSignatureMember(kind ast.Kind) *ast.Node {
 	}
 	typeParameters := p.parseTypeParameters()
 	parameters := p.parseParameters(ParseFlagsType)
-	typeNode := p.parseReturnType(ast.KindColonToken /*isType*/, true)
+	typeNode := p.parseReturnType(parameters, ast.KindColonToken /*isType*/, true)
 	p.parseTypeMemberSemicolon()
 	var result *ast.Node
 	if kind == ast.KindCallSignature {
@@ -3431,11 +3457,19 @@ func (p *Parser) parseNameOfParameter(modifiers *ast.ModifierList) *ast.Node {
 	return name
 }
 
-func (p *Parser) parseReturnType(returnToken ast.Kind, isType bool) *ast.TypeNode {
+func (p *Parser) parseReturnType(parameters *ast.NodeList, returnToken ast.Kind, isType bool) *ast.TypeNode {
+	var result *ast.TypeNode
 	if p.shouldParseReturnType(returnToken, isType) {
-		return p.doInContext(ast.NodeFlagsDisallowConditionalTypesContext, false, (*Parser).parseTypeOrTypePredicate)
+		result = p.doInContext(ast.NodeFlagsDisallowConditionalTypesContext, false, (*Parser).parseTypeOrTypePredicate)
 	}
-	return nil
+	if p.opts.Sound && !p.isJavaScript() && p.token == ast.KindIdentifier && p.scanner.TokenValue() == "throws" && !p.hasPrecedingLineBreak() {
+		p.nextToken()
+		if p.throwsTypes == nil {
+			p.throwsTypes = make(map[*ast.NodeList]*ast.TypeNode)
+		}
+		p.throwsTypes[parameters] = p.parseType()
+	}
+	return result
 }
 
 func (p *Parser) shouldParseReturnType(returnToken ast.Kind, isType bool) bool {
@@ -3481,7 +3515,7 @@ func (p *Parser) parseAccessorDeclaration(pos int, jsdoc jsdocScannerInfo, modif
 	name := p.parsePropertyName()
 	typeParameters := p.parseTypeParameters()
 	parameters := p.parseParameters(ParseFlagsNone)
-	returnType := p.parseReturnType(ast.KindColonToken, false /*isType*/)
+	returnType := p.parseReturnType(parameters, ast.KindColonToken, false /*isType*/)
 	body := p.parseFunctionBlockOrSemicolon(flags, nil /*diagnosticMessage*/)
 	var result *ast.Node
 	// Keep track of `typeParameters` (for both) and `type` (for setters) if they were parsed those indicate grammar errors
@@ -3630,7 +3664,7 @@ func (p *Parser) parsePropertyOrMethodSignature(pos int, jsdoc jsdocScannerInfo,
 		// [Yield] nor [Await]
 		typeParameters := p.parseTypeParameters()
 		parameters := p.parseParameters(ParseFlagsType)
-		returnType := p.parseReturnType(ast.KindColonToken /*isType*/, true)
+		returnType := p.parseReturnType(parameters, ast.KindColonToken /*isType*/, true)
 		result = p.factory.NewMethodSignatureDeclaration(modifiers, name, questionToken, typeParameters, parameters, returnType)
 	} else {
 		typeNode := p.parseTypeAnnotation()
@@ -3834,7 +3868,7 @@ func (p *Parser) parseFunctionOrConstructorType() *ast.TypeNode {
 	debug.Assert(modifiers == nil || isConstructorType, "Per isStartOfFunctionOrConstructorType, a function type cannot have modifiers.")
 	typeParameters := p.parseTypeParameters()
 	parameters := p.parseParameters(ParseFlagsType)
-	returnType := p.parseReturnType(ast.KindEqualsGreaterThanToken, false /*isType*/)
+	returnType := p.parseReturnType(parameters, ast.KindEqualsGreaterThanToken, false /*isType*/)
 	var result *ast.TypeNode
 	if isConstructorType {
 		result = p.factory.NewConstructorTypeNode(modifiers, typeParameters, parameters, returnType)
@@ -4426,7 +4460,7 @@ func (p *Parser) parseParenthesizedArrowFunctionExpression(allowAmbiguity bool, 
 		}
 	}
 	hasReturnColon := p.token == ast.KindColonToken
-	returnType := p.parseReturnType(ast.KindColonToken /*isType*/, false)
+	returnType := p.parseReturnType(parameters, ast.KindColonToken /*isType*/, false)
 	if returnType != nil && !allowAmbiguity && typeHasArrowFunctionBlockingParseError(returnType) {
 		return nil
 	}
@@ -5760,7 +5794,7 @@ func (p *Parser) parseFunctionExpression() *ast.Expression {
 	}
 	typeParameters := p.parseTypeParameters()
 	parameters := p.parseParameters(signatureFlags)
-	returnType := p.parseReturnType(ast.KindColonToken, false /*isType*/)
+	returnType := p.parseReturnType(parameters, ast.KindColonToken, false /*isType*/)
 	body := p.parseFunctionBlock(signatureFlags, nil /*diagnosticMessage*/)
 	p.contextFlags = saveContexFlags
 	result := p.factory.NewFunctionExpression(modifiers, asteriskToken, name, typeParameters, parameters, returnType, nil /*fullSignature*/, body)
@@ -5970,6 +6004,11 @@ func (p *Parser) finishNodeWithEnd(node *ast.Node, pos int, end int) *ast.Node {
 }
 
 func (p *Parser) overrideParentInImmediateChildren(node *ast.Node) {
+	if p.throwsTypes != nil && node.FunctionLikeData() != nil {
+		if thrown := p.throwsTypes[node.ParameterList()]; thrown != nil {
+			thrown.Parent = node
+		}
+	}
 	p.currentParent = node
 	node.ForEachChild(p.setParentFromContext)
 	p.currentParent = nil

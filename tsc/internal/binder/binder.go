@@ -1644,6 +1644,9 @@ func (b *Binder) declareCommonJSVariable(name string) {
 }
 
 func (b *Binder) bindChildren(node *ast.Node) {
+	if b.file.ThrowsTypes != nil && node.FunctionLikeData() != nil {
+		b.bind(b.file.ThrowsTypes[node.ParameterList()])
+	}
 	saveInAssignmentPattern := b.inAssignmentPattern
 	// Most nodes aren't valid in an assignment pattern, so we clear the value here
 	// and set it before we descend into nodes that could actually be part of an assignment pattern.
@@ -1739,7 +1742,27 @@ func (b *Binder) bindChildren(node *ast.Node) {
 	default:
 		b.bindEachChild(node)
 	}
+	if b.currentFlow != nil && b.currentFlow != b.unreachableFlow && b.file.ParseOptions().Sound {
+		switch node.Kind {
+		case ast.KindAwaitExpression, ast.KindYieldExpression, ast.KindNewExpression:
+			b.bindSoundEffect(node)
+		case ast.KindCallExpression:
+			if node.Expression().Kind != ast.KindSuperKeyword && !(ast.IsExpressionStatement(node.Parent) && ast.IsDottedName(node.Expression())) {
+				b.bindSoundEffect(node)
+			}
+		case ast.KindPropertyAccessExpression:
+			if ast.IsExpressionStatement(node.Parent) {
+				b.bindSoundEffect(node)
+			}
+		}
+	}
 	b.inAssignmentPattern = saveInAssignmentPattern
+}
+
+func (b *Binder) bindSoundEffect(node *ast.Node) {
+	setFlowNodeReferenced(b.currentFlow)
+	b.hasFlowEffects = true
+	b.currentFlow = b.newFlowNodeEx(ast.FlowFlagsEffect, node, b.currentFlow)
 }
 
 func (b *Binder) bindEachChild(node *ast.Node) {
@@ -2035,6 +2058,9 @@ func (b *Binder) bindTryStatement(node *ast.Node) {
 	if stmt.CatchClause != nil {
 		// Start of catch clause is the target of exceptions from try block.
 		b.currentFlow = b.finishFlowLabel(exceptionLabel)
+		if b.file.ParseOptions().Sound && b.currentFlow != b.unreachableFlow {
+			b.bindSoundEffect(stmt.TryBlock)
+		}
 		// The currentExceptionTarget now represents control flows from exceptions in the catch clause.
 		// Effectively, in a try-catch-finally, if an exception occurs in the try block, the catch block
 		// acts like a second try block.

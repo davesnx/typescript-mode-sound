@@ -56,6 +56,17 @@ func (r *EmitResolver) GetJsxFactoryEntity(location *ast.Node) *ast.Node {
 	return r.checker.getJsxFactoryEntity(location)
 }
 
+func (r *EmitResolver) GetParameterEffect(param *ast.Node) string {
+	if host, ok := r.checker.program.(interface {
+		SoundParameterEffect(check *Checker, param *ast.Node) string
+	}); ok {
+		r.checkerMu.Lock()
+		defer r.checkerMu.Unlock()
+		return host.SoundParameterEffect(r.checker, param)
+	}
+	return ""
+}
+
 func (r *EmitResolver) GetJsxFragmentFactoryEntity(location *ast.Node) *ast.Node {
 	r.checkerMu.Lock()
 	defer r.checkerMu.Unlock()

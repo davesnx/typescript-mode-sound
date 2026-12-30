@@ -8,6 +8,8 @@ import (
 type SourceFileParseOptions struct {
 	FileName                       string
 	Path                           tspath.Path
+	Sound                          bool
+	SoundLibrary                   bool
 	ExternalModuleIndicatorOptions ExternalModuleIndicatorOptions
 }
 

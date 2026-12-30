@@ -268,6 +268,9 @@ func (e *emitter) emitDeclarationFile(sourceFile *ast.SourceFile, declarationFil
 
 	// create a printer to print the nodes
 	printHandlers := printer.PrintHandlers{}
+	if options.Sound.IsTrue() {
+		printHandlers.ParameterEffect = e.host.GetEmitResolver().GetParameterEffect
+	}
 	if spanMap := contentMappedSource.SpanMap(); emitDeclarationMap && spanMap != nil {
 		originalSource := newDeclarationMapSource(contentMappedSource)
 		printHandlers.MapSourcePosition = func(source sourcemap.Source, pos int) (sourcemap.Source, int, bool) {

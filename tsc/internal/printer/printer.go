@@ -53,6 +53,7 @@ type PrinterOptions struct {
 }
 
 type PrintHandlers struct {
+	ParameterEffect func(param *ast.Node) string
 	// A hook used by the Printer when generating unique names to avoid collisions with
 	// globally defined names that exist outside of the current source file.
 	HasGlobalName func(name string) bool
@@ -1479,6 +1480,14 @@ func (p *Printer) emitParameterName(node *ast.BindingName) {
 
 func (p *Printer) emitParameter(node *ast.ParameterDeclaration) {
 	state := p.enterNode(node.AsNode())
+	if p.ParameterEffect != nil {
+		if original := p.emitContext.ParseNode(node.AsNode()); original != nil && ast.IsParameterDeclaration(original) {
+			if effect := p.ParameterEffect(original); effect != "" {
+				p.writeComment("/* @sound " + effect + " */")
+				p.writeSpace()
+			}
+		}
+	}
 	p.emitModifierList(node.AsNode(), node.Modifiers(), true /*allowDecorators*/)
 	p.emitTokenNode(node.DotDotDotToken)
 	p.emitParameterName(node.Name())
@@ -1595,6 +1604,23 @@ func (p *Printer) emitSignature(node *ast.Node) {
 
 	p.emitParameters(node, n.Parameters)
 	p.emitTypeAnnotation(n.Type)
+	p.emitThrows(node)
+}
+
+func (p *Printer) emitThrows(node *ast.Node) {
+	var t *ast.TypeNode
+	if e := p.emitContext.emitNodes.TryGet(node); e != nil {
+		t = e.throwsType
+	}
+	if t == nil && p.currentSourceFile != nil && p.currentSourceFile.IsDeclarationFile {
+		t = ast.GetThrowsType(p.emitContext.MostOriginal(node))
+	}
+	if t != nil {
+		p.writeSpace()
+		p.writeKeyword("throws")
+		p.writeSpace()
+		p.emitTypeNodePreservingExtends(t, ast.TypePrecedenceLowest)
+	}
 }
 
 func (p *Printer) emitFunctionBody(body *ast.Block) {
@@ -1944,6 +1970,7 @@ func (p *Printer) emitFunctionType(node *ast.FunctionTypeNode) {
 	p.emitParameters(node.AsNode(), node.Parameters)
 	p.writeSpace()
 	p.emitReturnType(node.Type)
+	p.emitThrows(node.AsNode())
 	p.popNameGenerationScope(node.AsNode())
 	p.decreaseIndentIf(indented)
 	p.exitNode(node.AsNode(), state)
@@ -1962,6 +1989,7 @@ func (p *Printer) emitConstructorType(node *ast.ConstructorTypeNode) {
 	p.emitParameters(node.AsNode(), node.Parameters)
 	p.writeSpace()
 	p.emitReturnType(node.Type)
+	p.emitThrows(node.AsNode())
 	p.popNameGenerationScope(node.AsNode())
 	p.decreaseIndentIf(indented)
 	p.exitNode(node.AsNode(), state)

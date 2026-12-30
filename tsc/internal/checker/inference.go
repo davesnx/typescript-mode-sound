@@ -863,6 +863,9 @@ func (c *Checker) inferFromSignature(n *InferenceState, source *Signature, targe
 		n.bivariant = saveBivariant
 	}
 	c.applyToReturnTypes(source, target, func(s, t *Type) { c.inferFromTypes(n, s, t) })
+	if c.sound && ast.GetThrowsType(target.declaration) != nil {
+		c.inferFromTypes(n, c.GetThrownTypeOfSignature(source), c.GetThrownTypeOfSignature(target))
+	}
 }
 
 func (c *Checker) applyToParameterTypes(source *Signature, target *Signature, callback func(s *Type, t *Type)) {

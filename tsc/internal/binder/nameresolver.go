@@ -69,6 +69,7 @@ loop:
 						useResult = result.Flags&ast.SymbolFlagsTypeParameter != 0 &&
 							(lastLocation.Flags&ast.NodeFlagsSynthesized != 0 ||
 								lastLocation == location.Type() ||
+								lastLocation == ast.GetThrowsType(location) ||
 								lastLocation.Kind == ast.KindParameter ||
 								lastLocation.Kind == ast.KindJSDocParameterTag ||
 								lastLocation.Kind == ast.KindJSDocReturnTag ||
@@ -85,7 +86,7 @@ loop:
 							// to make sure that they reference no variables declared after them.
 							useResult = lastLocation.Kind == ast.KindParameter ||
 								lastLocation.Flags&ast.NodeFlagsSynthesized != 0 ||
-								lastLocation == location.Type() && ast.FindAncestor(result.ValueDeclaration, ast.IsParameterDeclaration) != nil
+								(lastLocation == location.Type() || lastLocation == ast.GetThrowsType(location)) && ast.FindAncestor(result.ValueDeclaration, ast.IsParameterDeclaration) != nil
 						}
 					}
 				} else if location.Kind == ast.KindConditionalType {
