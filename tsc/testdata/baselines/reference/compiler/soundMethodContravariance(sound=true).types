@@ -18,7 +18,7 @@ class Dog extends Animal {
 // argument is a Dog.
 interface ShelterMethod {
     adopt(a: Animal): void;
->adopt : (a: Animal) => void
+>adopt : (this: ShelterMethod, a: Animal) => void
 >a : Animal
 }
 const byMethod: ShelterMethod = { adopt(d: Dog) { d.bark(); } };

@@ -12,9 +12,36 @@ soundValueFlowSites.ts(36,33): error TS2322: Type 'Dog[]' is not assignable to t
   Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
 soundValueFlowSites.ts(39,21): error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
   Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
+soundValueFlowSites.ts(45,43): error TS2322: Type '() => void' is not assignable to type 'void'.
+soundValueFlowSites.ts(48,46): error TS100079: Sound mode S17: rejecting Promise has no handler or return/await handoff
+soundValueFlowSites.ts(51,7): error TS100093: Sound mode: cannot prove that class instances implement a merged call or construct signature.
+soundValueFlowSites.ts(56,10): error TS2345: Argument of type '(s: number, x: number) => string' is not assignable to parameter of type '(s: number, x: number, i: number) => string'.
+  Sound mode: cannot prove that the function ignores extra arguments.
+soundValueFlowSites.ts(62,32): error TS100093: Sound mode: cannot prove the original receiver of the iterable method.
+soundValueFlowSites.ts(63,20): error TS100093: Sound mode: cannot prove the original receiver of the iterable method.
+soundValueFlowSites.ts(69,13): error TS2322: Type '() => string' is not assignable to type '(n: number) => string'.
+  Sound mode: cannot prove that the function ignores extra arguments.
+soundValueFlowSites.ts(70,13): error TS2322: Type '(() => string) | ((n: number) => string)' is not assignable to type '(n: number) => string'.
+  Type '() => string' is not assignable to type '(n: number) => string'.
+    Sound mode: cannot prove that the function ignores extra arguments.
+soundValueFlowSites.ts(71,54): error TS100093: Sound mode: cannot prove that every possible function ignores extra arguments.
+soundValueFlowSites.ts(72,13): error TS2322: Type '() => string' is not assignable to type '(n: number) => string'.
+  Sound mode: cannot prove that the function ignores extra arguments.
+soundValueFlowSites.ts(80,20): error TS2322: Type '{ pattern: string; }' is not assignable to type 'Dict'.
+  Index signature for type 'string' is missing in type '{ pattern: string; }'.
+soundValueFlowSites.ts(84,5): error TS100093: Sound mode: cannot prove that the receiver provides the expected 'toString' property.
+soundValueFlowSites.ts(94,9): error TS2571: Object is of type 'unknown'.
+soundValueFlowSites.ts(102,11): error TS2322: Type 'Batch<string>' is not assignable to type 'Batch<unknown>'.
+  Types of property 'values' are incompatible.
+    Type 'string[]' is not assignable to type 'unknown[]'.
+      Sound mode: a mutable array's element type 'string' must be identical to 'unknown'; a wider or narrower element would let a write through one alias be read through the other.
+soundValueFlowSites.ts(114,30): error TS100093: Sound mode: cannot prove that every possible function ignores extra arguments.
+soundValueFlowSites.ts(121,27): error TS100093: Sound mode: cannot prove that every possible function ignores extra arguments.
+soundValueFlowSites.ts(128,19): error TS100080: Sound mode S18: call reads a binding before initialization
+soundValueFlowSites.ts(136,19): error TS100080: Sound mode S18: call reads a binding before initialization
 
 
-==== soundValueFlowSites.ts (7 errors) ====
+==== soundValueFlowSites.ts (25 errors) ====
     // Every kind of value-flow site asks the sound relation, because each one writes a value
     // somewhere the program declared. The element types are declared here, in sound-compiled
     // source, so the array is a value this program can write through.
@@ -75,4 +102,155 @@ soundValueFlowSites.ts(39,21): error TS2322: Type 'Dog[]' is not assignable to t
                         ~~~~~~~~~~~~~~~~~~~~~~~~
 !!! error TS2322: Type 'Dog[]' is not assignable to type 'Animal[]'.
 !!! error TS2322:   Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
+    const listen = (done: (value: number) => void) => { done(42); return () => {}; };
+    function viaExecutor() {
+        return new Promise<number>(resolve => listen(resolve));
+    }
+    function viaUnknownObserver(subscribe: typeof listen) {
+        return new Promise<number>(resolve => subscribe(resolve));
+                                              ~~~~~~~~~~~~~~~~~~
+!!! error TS2322: Type '() => void' is not assignable to type 'void'.
+!!! related TS6212 soundValueFlowSites.ts:45:43: Did you mean to call this expression?
+    }
+    function viaComma() {
+        return new Promise<number>(resolve => { (Promise.reject("lost"), resolve(42)); });
+                                                 ~~~~~~~~~~~~~~~~~~~~~~
+!!! error TS100079: Sound mode S17: rejecting Promise has no handler or return/await handoff
+    }
+    interface Job { (): void }
+    class Job extends Promise<number> {}
+          ~~~
+!!! error TS100093: Sound mode: cannot prove that class instances implement a merged call or construct signature.
+    const pair = (s: number, x: number) => "ok";
+    const step = (f: (s: number, x: number, i: number) => string) => f(1, 2, 3);
+    function viaForward(f: typeof pair) {
+        step((s, x) => f(s, x));
+        step(f);
+             ~
+!!! error TS2345: Argument of type '(s: number, x: number) => string' is not assignable to parameter of type '(s: number, x: number, i: number) => string'.
+!!! error TS2345:   Sound mode: cannot prove that the function ignores extra arguments.
+    }
+    viaForward((s, x, tail = "ok") => tail.toUpperCase());
+    function viaIterator(xs: Iterable<string>, other: Iterable<string>) {
+        const apply = Reflect.apply;
+        apply(xs[Symbol.iterator], xs, []);
+        apply(xs[Symbol.iterator], other, []);
+                                   ~~~~~
+!!! error TS100093: Sound mode: cannot prove the original receiver of the iterable method.
+        return { read: xs[Symbol.iterator] };
+                       ~~~~~~~~~~~~~~~~~~~
+!!! error TS100093: Sound mode: cannot prove the original receiver of the iterable method.
+    }
+    const read = () => "ok";
+    const serve = (o: { readonly read: (n: number) => string }) => o.read(42);
+    function viaSpread(key: string, options?: { readonly read?: typeof read }) {
+        serve({ ...options, read });
+        serve({ read, ...options });
+                ~~~~
+!!! error TS2322: Type '() => string' is not assignable to type '(n: number) => string'.
+!!! error TS2322:   Sound mode: cannot prove that the function ignores extra arguments.
+!!! related TS6500 soundValueFlowSites.ts:66:30: The expected type comes from property 'read' which is declared here on type '{ readonly read: (n: number) => string; }'
+        serve({ read: (n: number) => "ok", ...options });
+                ~~~~
+!!! error TS2322: Type '(() => string) | ((n: number) => string)' is not assignable to type '(n: number) => string'.
+!!! error TS2322:   Type '() => string' is not assignable to type '(n: number) => string'.
+!!! error TS2322:     Sound mode: cannot prove that the function ignores extra arguments.
+!!! related TS6500 soundValueFlowSites.ts:66:30: The expected type comes from property 'read' which is declared here on type '{ readonly read: (n: number) => string; }'
+        ({ read: (n: number) => "ok", ...options }).read(42);
+                                                         ~~
+!!! error TS100093: Sound mode: cannot prove that every possible function ignores extra arguments.
+        serve({ read: () => "ok", [key]: options?.read ?? read });
+                ~~~~
+!!! error TS2322: Type '() => string' is not assignable to type '(n: number) => string'.
+!!! error TS2322:   Sound mode: cannot prove that the function ignores extra arguments.
+!!! related TS6500 soundValueFlowSites.ts:66:30: The expected type comes from property 'read' which is declared here on type '{ readonly read: (n: number) => string; }'
+    }
+    viaSpread("read", { read: (tail = "ok") => tail.toUpperCase() });
+    interface Dict { [name: string]: unknown }
+    const held = { pattern: "ok" };
+    const exportSchema = (make: (n: number) => Dict) => make(1);
+    exportSchema(() => ({ pattern: held.pattern }));
+    exportSchema(() => ({ ...held }));
+    exportSchema(() => held).pattern = 42;
+                       ~~~~
+!!! error TS2322: Type '{ pattern: string; }' is not assignable to type 'Dict'.
+!!! error TS2322:   Index signature for type 'string' is missing in type '{ pattern: string; }'.
+!!! related TS6502 soundValueFlowSites.ts:77:29: The expected type comes from the return type of this signature.
+    held.pattern.toUpperCase();
+    function viaDictionary(d: Dict, k: string) {
+        d[k] = 42;
+        d.toString();
+        ~~~~~~~~~~
+!!! error TS100093: Sound mode: cannot prove that the receiver provides the expected 'toString' property.
+    }
+    viaDictionary({}, "toString");
+    function viaOwn(key: string) {
+        const values: Record<string, string> = { x: "ok" };
+        const alias = values;
+        if (Object.hasOwn(values, key)) {
+            const saved = values[key];
+            delete alias[key];
+            saved.toUpperCase();
+            values[key].toUpperCase();
+            ~~~~~~~~~~~
+!!! error TS2571: Object is of type 'unknown'.
+        }
+    }
+    viaOwn("x");
+    interface Checks<T> { readonly values: readonly [T, ...Array<T>] }
+    interface Batch<T> { readonly values: Array<T> }
+    function viaBatch(checks: Checks<string>, batch: Batch<string>) {
+        const readable: Checks<unknown> = checks;
+        const writable: Batch<unknown> = batch;
+              ~~~~~~~~
+!!! error TS2322: Type 'Batch<string>' is not assignable to type 'Batch<unknown>'.
+!!! error TS2322:   Types of property 'values' are incompatible.
+!!! error TS2322:     Type 'string[]' is not assignable to type 'unknown[]'.
+!!! error TS2322:       Sound mode: a mutable array's element type 'string' must be identical to 'unknown'; a wider or narrower element would let a write through one alias be read through the other.
+        writable.values[0] = 42;
+        batch.values[0]?.toUpperCase();
+        return readable.values[0];
+    }
+    viaBatch({ values: ["ok"] }, { values: ["ok"] });
+    function viaChoice(flag: boolean) {
+        const short = () => "ok";
+        const hidden: typeof short = (s = "ok") => s.toUpperCase();
+        const long = (n: number) => String(n);
+        const safe = flag ? short : long;
+        const unsafe = flag ? hidden : long;
+        return [safe(42), unsafe(42)];
+                                 ~~
+!!! error TS100093: Sound mode: cannot prove that every possible function ignores extra arguments.
+    }
+    viaChoice(true);
+    function viaFallback(options?: { readonly f?: (n: number) => string }) {
+        const hidden: () => string = (s = "ok") => s.toUpperCase();
+        const { f = () => "ok" } = options ?? {};
+        const unsafe = options?.f ?? hidden;
+        return [f(42), unsafe(42)];
+                              ~~
+!!! error TS100093: Sound mode: cannot prove that every possible function ignores extra arguments.
+    }
+    viaFallback();
+    function viaIndirect() {
+        function read(): string { return text; }
+        function run(f: () => string = read) { return f(); }
+        const bound = run.bind(undefined);
+        const early = bound();
+                      ~~~~~~~
+!!! error TS100080: Sound mode S18: call reads a binding before initialization
+        const text = "ready";
+        return [early, bound()];
+    }
+    viaIndirect();
+    function viaProperty() {
+        function run({ x = text }: { x?: string }) { return x; }
+        const supplied = run({ x: "ok" });
+        const early = run({});
+                      ~~~~~~~
+!!! error TS100080: Sound mode S18: call reads a binding before initialization
+        const text = "ready";
+        return [supplied, early, run({})];
+    }
+    viaProperty();
     

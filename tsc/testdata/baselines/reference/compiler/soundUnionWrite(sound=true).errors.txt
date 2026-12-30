@@ -1,9 +1,17 @@
 soundUnionWrite.ts(14,5): error TS100070: Sound mode: type '"oops"' cannot be written to property 'value' through a union type; the member property types are 'string', 'number' and a write must satisfy all of them.
 soundUnionWrite.ts(37,5): error TS100070: Sound mode: type 'number' cannot be written to property 'count' through a union type; the member property types are '1 | 2', '3 | 4' and a write must satisfy all of them.
 soundUnionWrite.ts(51,7): error TS2540: Cannot assign to 'value' because it is a read-only property.
+soundUnionWrite.ts(59,12): error TS2790: The operand of a 'delete' operator must be optional.
+soundUnionWrite.ts(62,12): error TS2790: The operand of a 'delete' operator must be optional.
+soundUnionWrite.ts(66,12): error TS2790: The operand of a 'delete' operator must be optional.
+soundUnionWrite.ts(71,11): error TS2322: Type 'Parsed' is not assignable to type '{ [k: string]: unknown; }'.
+  Property '_' is incompatible with index signature.
+soundUnionWrite.ts(72,35): error TS2790: The operand of a 'delete' operator must be optional.
+soundUnionWrite.ts(74,28): error TS2322: Type 'number' is not assignable to type 'string[]'.
+soundUnionWrite.ts(78,34): error TS2542: Index signature in type '{ [k: string]: unknown; readonly [k: number]: number; }' only permits reading.
 
 
-==== soundUnionWrite.ts (3 errors) ====
+==== soundUnionWrite.ts (10 errors) ====
     // #33911: writing a common property of a union type is checked far too loosely today — the
     // checker permits the write as long as the assigned value is assignable to *some* member's
     // property type, rather than every member's. Sound mode requires the intersection instead.
@@ -61,5 +69,47 @@ soundUnionWrite.ts(51,7): error TS2540: Cannot assign to 'value' because it is a
         x.value = "z";
           ~~~~~
 !!! error TS2540: Cannot assign to 'value' because it is a read-only property.
+    }
+    function entry(full: boolean) {
+        return full ? { kind: "full" as const, score: 1 } : { kind: "empty" as const };
+    }
+    function clear(full: boolean) {
+        const row = entry(full);
+        if (row.kind === "empty") delete row.score;
+        delete row.score;
+               ~~~~~~~~~
+!!! error TS2790: The operand of a 'delete' operator must be optional.
+    }
+    function erase(row: { score: number; extra?: number }, key: "score" | "extra") {
+        delete row[key];
+               ~~~~~~~~
+!!! error TS2790: The operand of a 'delete' operator must be optional.
+    }
+    function cleanup(node: { kind: "element"; e: string | undefined } | { kind: "text"; e?: string }) {
+        if (node.kind === "text") delete node.e;
+        delete node.e;
+               ~~~~~~
+!!! error TS2790: The operand of a 'delete' operator must be optional.
+    }
+    type Parsed = { [k: string]: unknown; _: string[] };
+    function reparse(saved: Parsed, parse: () => Parsed) {
+        const view: { readonly [k: string]: unknown } = saved;
+        const writable: { [k: string]: unknown } = saved;
+              ~~~~~~~~
+!!! error TS2322: Type 'Parsed' is not assignable to type '{ [k: string]: unknown; }'.
+!!! error TS2322:   Property '_' is incompatible with index signature.
+        for (const k in saved) delete saved[k];
+                                      ~~~~~~~~
+!!! error TS2790: The operand of a 'delete' operator must be optional.
+        saved._ = parse()._;
+        for (const k in saved) saved[k] = 1;
+                               ~~~~~~~~
+!!! error TS2322: Type 'number' is not assignable to type 'string[]'.
+    }
+    function eraseIndex(data: { [k: string]: unknown; readonly [k: number]: number }) {
+        delete data.extra;
+        for (const k in data) delete data[k];
+                                     ~~~~~~~
+!!! error TS2542: Index signature in type '{ [k: string]: unknown; readonly [k: number]: number; }' only permits reading.
     }
     

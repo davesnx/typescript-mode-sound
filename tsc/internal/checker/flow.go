@@ -47,6 +47,7 @@ type FlowState struct {
 	refKey          CacheHashKey
 	depth           int
 	sharedFlowStart int
+	capturedWrite   bool
 	reduceLabels    []*ast.FlowReduceLabelData
 	next            *FlowState
 }
@@ -95,6 +96,19 @@ func (c *Checker) getFlowTypeOfReferenceEx(reference *ast.Node, declaredType *Ty
 	f.declaredType = declaredType
 	f.initialType = core.Coalesce(initialType, declaredType)
 	f.flowContainer = flowContainer
+	if c.sound && !ast.IsInJSFile(reference) && declaredType.flags&(TypeFlagsUnion|TypeFlagsUnknown) != 0 {
+		root := reference
+		for ast.IsAccessExpression(root) {
+			root = root.Expression()
+		}
+		if ast.IsIdentifier(root) && root.Parent != nil {
+			symbol := c.getResolvedSymbol(root)
+			if c.isParameterOrMutableLocalVariable(symbol) {
+				c.ensureAssignmentsMarked(symbol)
+				f.capturedWrite = c.markedAssignmentSymbolLinks.Get(symbol).lastAssignmentPos == math.MaxInt32
+			}
+		}
+	}
 	f.sharedFlowStart = len(c.sharedFlows)
 	c.flowInvocationCount++
 	evolvedType := c.getTypeAtFlowNode(f, flowNode).t
@@ -145,6 +159,12 @@ func (c *Checker) getTypeAtFlowNode(f *FlowState, flow *ast.FlowNode) FlowType {
 		}
 		var t FlowType
 		switch {
+		case f.capturedWrite && flags&(ast.FlowFlagsEffect|ast.FlowFlagsCall) != 0:
+			t = FlowType{t: f.declaredType}
+			if f.initialType != f.declaredType && c.getTypeFacts(f.initialType, TypeFactsEQUndefined) != 0 {
+				before := c.getTypeAtFlowNode(f, flow.Antecedent)
+				t = c.newFlowType(c.getUnionType([]*Type{before.t, f.declaredType}), before.incomplete)
+			}
 		case flags&ast.FlowFlagsEffect != 0:
 			flow = flow.Antecedent
 			continue
@@ -1076,6 +1096,22 @@ func (c *Checker) narrowTypeByPrivateIdentifierInInExpression(f *FlowState, t *T
 
 func (c *Checker) narrowTypeByInKeyword(f *FlowState, t *Type, nameType *Type, assumeTrue bool) *Type {
 	name := getPropertyNameFromType(nameType)
+	if assumeTrue && c.sound && !c.vfSiteIsInferredTier(f.reference) {
+		var present *Type
+		return c.mapType(t, func(part *Type) *Type {
+			if c.isTypePresencePossible(part, name, true) {
+				return part
+			}
+			if present == nil {
+				prop := c.newSymbolEx(ast.SymbolFlagsProperty, name, ast.CheckFlagsReadonly)
+				links := c.valueSymbolLinks.Get(prop)
+				links.resolvedType = c.unknownType
+				links.nameType = nameType
+				present = c.newAnonymousType(nil, ast.SymbolTable{name: prop}, nil, nil, nil)
+			}
+			return c.getIntersectionType([]*Type{part, present})
+		})
+	}
 	isKnownProperty := someType(t, func(t *Type) bool {
 		return c.isTypePresencePossible(t, name, true /*assumeTrue*/)
 	})
@@ -2297,6 +2333,9 @@ func (c *Checker) getTypeOfSwitchClause(clause *ast.Node) *Type {
 }
 
 func (c *Checker) getEffectsSignature(node *ast.Node) *Signature {
+	if c.foreignCall(node) {
+		return nil
+	}
 	links := c.signatureLinks.Get(node)
 	signature := links.effectsSignature
 	if signature == nil {
@@ -2588,11 +2627,15 @@ func (c *Checker) getTypeOfDestructuredArrayElement(t *Type, index int) *Type {
 	return c.errorType
 }
 
+func (c *Checker) uncheckedIndexReads() bool {
+	return c.sound || c.compilerOptions.NoUncheckedIndexedAccess == core.TSTrue
+}
+
 func (c *Checker) includeUndefinedInIndexSignature(t *Type) *Type {
 	if t == nil {
 		return nil
 	}
-	if c.compilerOptions.NoUncheckedIndexedAccess == core.TSTrue {
+	if c.uncheckedIndexReads() {
 		return c.getUnionType([]*Type{t, c.missingType})
 	}
 	return t

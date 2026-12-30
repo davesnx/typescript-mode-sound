@@ -29,6 +29,8 @@ rest of the label stays intact.
 `node --experimental-strip-types` runs the scripts; `measure.sh` is a wrapper
 for the same thing. Typecheck them with
 `../../node_modules/.bin/tsc -p tsconfig.json`.
+Run the comparison and measurement tests from this directory with
+`node --experimental-strip-types --test ../../tools/scripts/sound-gates.test.mts`.
 
 ## Compare two measurements
 
@@ -36,12 +38,21 @@ for the same thing. Typecheck them with
 node --experimental-strip-types compare.ts phase1-on inc3-on [--no-increase]
 ```
 
-Per project: the two counts, how many diagnostics are only in A, only in B, and
-the first 10 of each as `file(line,col): TScode`. Exit 1 when B crashes, when B
-has a capacity diagnostic A does not have, when B times out where A did not,
-or, with `--no-increase`, when any project in B counts more than A. A timed-out
-run's count is not a result, so the harness never calls it an increase or a
-decrease.
+The comparison prints each project's counts and the first ten differences in
+each direction as `file(line,col): TScode`. Both labels must contain the same
+projects. A missing or mixed build, crash, timeout, unstable run, incomplete
+measurement or new capacity diagnostic fails the comparison. The harness checks
+each package in each run before it combines the results. An unparsed diagnostic,
+an inconsistent exit code or missing timing or memory data marks the project
+`INCOMPLETE`.
+
+For the release check, measure **all** projects, including opt-in entries via
+`--projects`, on the same checkouts. Use `--no-increase` for each pair of
+labels. It requires matching modes, sound environment and project configs.
+Ordinary diagnostics must match exactly. New sound diagnostics require review.
+Wall time and peak RSS must each stay within twice the base for every project.
+Record the checkout commits separately. The harness checks the recorded binary
+digests within each label but does not authenticate the measurements.
 
 ## Rules the harness enforces
 
@@ -53,8 +64,9 @@ decrease.
 - Crash means stdout or stderr matches `fatal error|panic:|^runtime:`. The exit
   code is 2 for ordinary diagnostics and for a crash alike, so it is never used
   to detect one. Exit 124 or 137 means the timeout killed the run.
-- Diagnostics are a set keyed on `(file, line, column, code)`, the file path
-  relative to the project root. TS2589 and TS2859 are counted separately as
+- The comparison counts every occurrence of `(file, line, column, code)`.
+  File paths are relative to the project root. An extra copy needs review even
+  if a different diagnostic disappears. TS2589 and TS2859 also count toward
   capacity.
 - Projects run sequentially by default.
 

@@ -87,7 +87,7 @@ declare const dogHolder: { pet: Dog };
 // Rejected: a TypeScript site writing into the JavaScript function's JSDoc-annotated
 // parameter. The declaration is consumed as checked from the outside.
 jsTake(dogs);
->jsTake(dogs) : void
+>jsTake(dogs) : unknown
 >jsTake : (animals: import("./lib").Animal[]) => void
 >dogs : Dog[]
 

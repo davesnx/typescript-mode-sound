@@ -47,15 +47,13 @@ declare const dogHolder: DogHolder;
 >dogHolder : Symbol(dogHolder, Decl(main.ts, 9, 13))
 >DogHolder : Symbol(DogHolder, Decl(main.ts, 4, 1))
 
-// Accepted: the target property is declared in a declaration file.
 const intoLib: LibHolder = dogHolder;
->intoLib : Symbol(intoLib, Decl(main.ts, 12, 5))
+>intoLib : Symbol(intoLib, Decl(main.ts, 11, 5))
 >LibHolder : Symbol(LibHolder, Decl(main.ts, 0, 21))
 >dogHolder : Symbol(dogHolder, Decl(main.ts, 9, 13))
 
-// Rejected: the target property is declared here.
 const intoOwn: OwnHolder = dogHolder;
->intoOwn : Symbol(intoOwn, Decl(main.ts, 15, 5))
+>intoOwn : Symbol(intoOwn, Decl(main.ts, 13, 5))
 >OwnHolder : Symbol(OwnHolder, Decl(main.ts, 0, 47))
 >dogHolder : Symbol(dogHolder, Decl(main.ts, 9, 13))
 

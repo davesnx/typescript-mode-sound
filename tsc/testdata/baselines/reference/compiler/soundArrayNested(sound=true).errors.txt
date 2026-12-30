@@ -1,8 +1,9 @@
 soundArrayNested.ts(15,7): error TS2322: Type 'Dog[][]' is not assignable to type 'Animal[][]'.
   Sound mode: a mutable array's element type 'Dog[]' must be identical to 'Animal[]'; a wider or narrower element would let a write through one alias be read through the other.
+soundArrayNested.ts(22,7): error TS2322: Type '[Dog]' is not assignable to type '[Animal]'.
 
 
-==== soundArrayNested.ts (1 errors) ====
+==== soundArrayNested.ts (2 errors) ====
     class Animal {
         private brand: void = undefined;
     }
@@ -28,6 +29,8 @@ soundArrayNested.ts(15,7): error TS2322: Type 'Dog[][]' is not assignable to typ
     
     // A tuple source is compared slot by slot, not through the array rule.
     const tuple: [Animal] = dogTuple;
+          ~~~~~
+!!! error TS2322: Type '[Dog]' is not assignable to type '[Animal]'.
     
     // A freshly built array literal has no other live binding to protect, so it keeps the
     // covariant answer at every nesting level.

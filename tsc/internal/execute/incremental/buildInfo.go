@@ -11,6 +11,7 @@ import (
 	"github.com/microsoft/TypeScript/tsc/internal/core"
 	"github.com/microsoft/TypeScript/tsc/internal/diagnostics"
 	"github.com/microsoft/TypeScript/tsc/internal/json"
+	"github.com/microsoft/TypeScript/tsc/internal/osutil"
 	"github.com/microsoft/TypeScript/tsc/internal/tsoptions"
 	"github.com/microsoft/TypeScript/tsc/internal/tspath"
 )
@@ -492,8 +493,18 @@ type BuildInfo struct {
 	SemanticErrors bool `json:"semanticErrors,omitzero"`
 }
 
-func (b *BuildInfo) IsValidVersion() bool {
-	return b.Version == core.Version()
+func BuildInfoVersion(options *core.CompilerOptions) string {
+	if !options.Sound.IsTrue() {
+		return core.Version()
+	}
+	if digest := osutil.ExecutableSHA256(); digest != "" {
+		return core.Version() + "-sound." + digest
+	}
+	return ""
+}
+
+func (b *BuildInfo) IsValidVersion(options *core.CompilerOptions) bool {
+	return b.Version != "" && b.Version == BuildInfoVersion(options)
 }
 
 // ContentMapperIdentities returns the project's sorted mapper transform identities. A nil project means

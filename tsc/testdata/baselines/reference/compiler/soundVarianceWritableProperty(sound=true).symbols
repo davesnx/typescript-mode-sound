@@ -83,8 +83,8 @@ const animalCell: Cell<Animal> = dogCell;
 >Animal : Symbol(Animal, Decl(soundVarianceWritableProperty.ts, 0, 0))
 >dogCell : Symbol(dogCell, Decl(soundVarianceWritableProperty.ts, 33, 13))
 
-// A method keeps the method rule: its parameter is a contravariant occurrence and its return
-// type a covariant one, so this type is still contravariant in `T`.
+// The argument is contravariant. The implicit receiver also lets the implementation
+// call this.take with an Animal, which a different Sink<Dog> may reject.
 interface Sink<T> {
 >Sink : Symbol(Sink, Decl(soundVarianceWritableProperty.ts, 34, 41))
 >T : Symbol(T, Decl(soundVarianceWritableProperty.ts, 38, 15))

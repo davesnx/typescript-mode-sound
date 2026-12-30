@@ -52,4 +52,40 @@ class Dog extends Animal {
     bark(): void {}
 >bark : () => void
 }
+function produce<T>(value: T): Producer<T> { return { produce: () => value }; }
+>produce : <T>(value: T) => Producer<T>
+>value : T
+>{ produce: () => value } : { produce: () => T; }
+>produce : () => T
+>() => value : () => T
+>value : T
+
+const fresh: Producer<Animal> = produce(new Dog());
+>fresh : Producer<Animal>
+>produce(new Dog()) : Producer<Dog>
+>produce : <T>(value: T) => Producer<T>
+>new Dog() : Dog
+>Dog : typeof Dog
+
+const explicit: Producer<Animal> = produce<Dog>(new Dog());
+>explicit : Producer<Animal>
+>produce<Dog>(new Dog()) : Producer<Dog>
+>produce : <T>(value: T) => Producer<T>
+>new Dog() : Dog
+>Dog : typeof Dog
+
+function read(p: Producer<Animal> | Producer<Dog>) { return p["produce"](); }
+>read : (p: Producer<Animal> | Producer<Dog>) => Animal
+>p : Producer<Animal> | Producer<Dog>
+>p["produce"]() : Animal
+>p["produce"] : (() => Animal) | (() => Dog)
+>p : Producer<Animal> | Producer<Dog>
+>"produce" : "produce"
+
+interface ReadView<out A> { (): Producer<A> }
+interface WriteView<out A> { (): WrongOut<A> }
+interface DeferredView<out A> { (): Deferred<A> }
+interface Deferred<out T> { consume(value: T): void }
+>consume : (value: T) => void
+>value : T
 

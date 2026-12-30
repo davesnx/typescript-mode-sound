@@ -1,9 +1,5 @@
 // @sound: true,false
 
-// Only a property the target declares in sound-compiled source is governed. A target declared
-// in a declaration file keeps TypeScript's rule, because the program does not choose how its
-// dependencies declared their properties.
-
 // @filename: lib.d.ts
 export declare class Animal {
     private brand: void;
@@ -27,8 +23,6 @@ interface DogHolder {
 
 declare const dogHolder: DogHolder;
 
-// Accepted: the target property is declared in a declaration file.
 const intoLib: LibHolder = dogHolder;
 
-// Rejected: the target property is declared here.
 const intoOwn: OwnHolder = dogHolder;

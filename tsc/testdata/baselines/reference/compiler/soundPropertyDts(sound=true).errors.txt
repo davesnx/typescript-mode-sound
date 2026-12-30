@@ -1,4 +1,7 @@
-main.ts(16,7): error TS2322: Type 'DogHolder' is not assignable to type 'OwnHolder'.
+main.ts(12,7): error TS2322: Type 'DogHolder' is not assignable to type 'LibHolder'.
+  Types of property 'pet' are incompatible.
+    Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
+main.ts(14,7): error TS2322: Type 'DogHolder' is not assignable to type 'OwnHolder'.
   Types of property 'pet' are incompatible.
     Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
 
@@ -14,7 +17,7 @@ main.ts(16,7): error TS2322: Type 'DogHolder' is not assignable to type 'OwnHold
         pet: Animal;
     }
     
-==== main.ts (1 errors) ====
+==== main.ts (2 errors) ====
     import { Animal, Dog, LibHolder } from "./lib";
     
     interface OwnHolder {
@@ -26,10 +29,12 @@ main.ts(16,7): error TS2322: Type 'DogHolder' is not assignable to type 'OwnHold
     
     declare const dogHolder: DogHolder;
     
-    // Accepted: the target property is declared in a declaration file.
     const intoLib: LibHolder = dogHolder;
+          ~~~~~~~
+!!! error TS2322: Type 'DogHolder' is not assignable to type 'LibHolder'.
+!!! error TS2322:   Types of property 'pet' are incompatible.
+!!! error TS2322:     Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
     
-    // Rejected: the target property is declared here.
     const intoOwn: OwnHolder = dogHolder;
           ~~~~~~~
 !!! error TS2322: Type 'DogHolder' is not assignable to type 'OwnHolder'.

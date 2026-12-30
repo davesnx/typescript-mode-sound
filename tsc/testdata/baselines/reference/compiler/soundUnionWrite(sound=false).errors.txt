@@ -56,4 +56,31 @@ soundUnionWrite.ts(51,7): error TS2540: Cannot assign to 'value' because it is a
           ~~~~~
 !!! error TS2540: Cannot assign to 'value' because it is a read-only property.
     }
+    function entry(full: boolean) {
+        return full ? { kind: "full" as const, score: 1 } : { kind: "empty" as const };
+    }
+    function clear(full: boolean) {
+        const row = entry(full);
+        if (row.kind === "empty") delete row.score;
+        delete row.score;
+    }
+    function erase(row: { score: number; extra?: number }, key: "score" | "extra") {
+        delete row[key];
+    }
+    function cleanup(node: { kind: "element"; e: string | undefined } | { kind: "text"; e?: string }) {
+        if (node.kind === "text") delete node.e;
+        delete node.e;
+    }
+    type Parsed = { [k: string]: unknown; _: string[] };
+    function reparse(saved: Parsed, parse: () => Parsed) {
+        const view: { readonly [k: string]: unknown } = saved;
+        const writable: { [k: string]: unknown } = saved;
+        for (const k in saved) delete saved[k];
+        saved._ = parse()._;
+        for (const k in saved) saved[k] = 1;
+    }
+    function eraseIndex(data: { [k: string]: unknown; readonly [k: number]: number }) {
+        delete data.extra;
+        for (const k in data) delete data[k];
+    }
     

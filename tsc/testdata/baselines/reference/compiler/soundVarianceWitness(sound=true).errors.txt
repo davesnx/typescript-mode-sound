@@ -1,3 +1,4 @@
+main.ts(18,9): error TS2322: Type 'unknown' is not assignable to type 'C8<string | number>'.
 main.ts(19,9): error TS2375: Type 'C8<string | number>' is not assignable to type 'C8<string>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
   Types of property '[c8Key]' are incompatible.
     Sound mode: property '[c8Key]' is writable, so its type 'C8Unify<C8<string | number>>' must be identical to 'C8Unify<C8<string>>'; a wider or narrower type would let a write through one alias be read through the other.
@@ -7,7 +8,7 @@ main.ts(19,9): error TS2375: Type 'C8<string | number>' is not assignable to typ
     import type { C8, C8Unify, c8Key } from "./main"
     export declare function make<T>(v: T): C8<T> & { [c8Key]: C8Unify<C8<T>> & { get: () => T } }
     
-==== main.ts (1 errors) ====
+==== main.ts (2 errors) ====
     // Witness: a member all three rules call phantom, that a value really carries. Nothing
     // in the program writes the key; the key is a unique symbol; the declared type mentions
     // `this`. The value still gets the member, from a .d.ts-declared factory.
@@ -26,6 +27,8 @@ main.ts(19,9): error TS2375: Type 'C8<string | number>' is not assignable to typ
     
     export function leak(): number {
       const wide: C8<string | number> = make<string | number>(7)
+            ~~~~
+!!! error TS2322: Type 'unknown' is not assignable to type 'C8<string | number>'.
       const narrow: C8<string> = wide // no cast: only the variance rule allows this
             ~~~~~~
 !!! error TS2375: Type 'C8<string | number>' is not assignable to type 'C8<string>' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.

@@ -819,6 +819,9 @@ func (p *Program) GetIncludeProcessorDiagnostics(sourceFile *ast.SourceFile) []*
 		return nil
 	}
 	filtered, _ := p.getDiagnosticsWithPrecedingDirectives(sourceFile, p.includeProcessor.getDiagnostics(p).GetDiagnosticsForFile(sourceFile))
+	if p.Options().Sound.IsTrue() && len(sourceFile.Diagnostics()) == 0 {
+		return core.Concatenate(filtered, p.soundModuleDiagnostics(sourceFile))
+	}
 	return filtered
 }
 
@@ -1006,6 +1009,17 @@ func (p *Program) verifyCompilerOptions() {
 
 	if !options.DownlevelIteration.IsUnknown() {
 		createRemovedOptionDiagnostic("downlevelIteration", "", "")
+	}
+
+	if options.Sound.IsTrue() {
+		if options.NoCheck.IsTrue() {
+			createDiagnosticForOptionName(diagnostics.Option_0_cannot_be_specified_with_option_1, "noCheck", "sound")
+		}
+		for _, file := range p.files {
+			if directive := file.CheckJsDirective; directive != nil && !directive.Enabled && !file.IsDeclarationFile && !ast.IsInJSFile(file.AsNode()) {
+				p.programDiagnostics = append(p.programDiagnostics, ast.NewDiagnostic(file, directive.Range.TextRange, diagnostics.Sound_mode_Colon_cannot_suppress_type_checking))
+			}
+		}
 	}
 
 	if options.StrictPropertyInitialization.IsTrue() && !options.GetStrictOptionValue(options.StrictNullChecks) {
@@ -1486,6 +1500,12 @@ func (p *Program) getBindAndCheckDiagnosticsWithChecker(ctx context.Context, fil
 		diags = append(diags, sourceFile.JSDocDiagnostics()...)
 	}
 
+	if compilerOptions.Sound.IsTrue() && !isJS && !sourceFile.IsDeclarationFile {
+		for _, directive := range sourceFile.CommentDirectives {
+			diags = append(diags, ast.NewDiagnostic(sourceFile, directive.Loc, diagnostics.Sound_mode_Colon_cannot_suppress_type_checking))
+		}
+		return diags
+	}
 	filtered, directivesByLine := p.getDiagnosticsWithPrecedingDirectives(sourceFile, diags)
 	for _, directive := range directivesByLine {
 		// Above we changed all used directive kinds to @ts-ignore, so any @ts-expect-error directives that
@@ -1929,8 +1949,12 @@ type ProgramLike interface {
 // HandleNoEmitOptions mirrors tsc's handleNoEmitOptions.
 func HandleNoEmitOptions(ctx context.Context, program ProgramLike, files []*ast.SourceFile, emitBuildInfo func() *EmitResult) *EmitResult {
 	if !program.Options().NoEmit.IsTrue() {
-		if !program.Options().NoEmitOnError.IsTrue() {
-			return nil // NoEmit is false and NoEmitOnError is also false, so we can proceed with normal emit
+		checkContract := program.Options().Sound.IsTrue() && program.Options().GetEmitDeclarations()
+		if !program.Options().NoEmitOnError.IsTrue() && !checkContract {
+			return nil
+		}
+		if checkContract {
+			files = nil
 		}
 
 		diagnostics := GetDiagnosticsOfAnyProgram(

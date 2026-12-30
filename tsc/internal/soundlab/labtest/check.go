@@ -3,6 +3,7 @@ package labtest
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/microsoft/TypeScript/tsc/internal/bundled"
@@ -46,10 +47,14 @@ func Files(t *testing.T, analyze func(*soundlab.Context), files map[string]strin
 			t.Fatalf("syntax errors: %v", errors)
 		}
 		errors := p.GetSemanticDiagnostics(t.Context(), nil)
+		var got []string
 		if mode == core.TSTrue {
-			errors = slices.DeleteFunc(slices.Clone(errors), soundlab.IsRuleDiagnostic)
-		}
-		if len(errors) > 0 {
+			for _, d := range errors {
+				if !soundlab.IsRuleDiagnostic(d) {
+					got = append(got, fmt.Sprintf("TS%d:%d", d.Code(), 1+strings.Count(d.File().Text()[:d.Pos()], "\n")))
+				}
+			}
+		} else if len(errors) > 0 {
 			t.Fatalf("fixture already rejected (sound=%v): %v", mode, errors)
 		}
 		findings := soundlab.Run(t.Context(), p, soundlab.Rule{ID: "test", Analyze: analyze})
@@ -59,7 +64,6 @@ func Files(t *testing.T, analyze func(*soundlab.Context), files map[string]strin
 			}
 			continue
 		}
-		var got []string
 		for _, f := range findings {
 			if f.Message == "" {
 				t.Fatal("empty finding")

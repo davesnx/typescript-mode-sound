@@ -12,7 +12,7 @@ export interface C3<T> {
 >tag : "c3"
 
   read(): T
->read : () => T
+>read : (this: C3<T>) => T
 
   u?: C3Unify<C3<T>>
 >u : C3Unify<C3<T>> | undefined

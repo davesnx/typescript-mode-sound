@@ -1,15 +1,18 @@
+soundVarianceStatic.ts(6,22): error TS100085: Sound mode: cannot prove the assertion from 'unknown' to 'T'. Check the value first.
 soundVarianceStatic.ts(11,1): error TS2322: Type 'C6<string>' is not assignable to type 'C6<string | number>'.
   Types of property 'u' are incompatible.
     Sound mode: property 'u' is writable, so its type '{ c6inst: (t: string) => string; }' must be identical to '{ c6inst: (t: string | number) => string | number; }'; a wider or narrower type would let a write through one alias be read through the other.
 
 
-==== soundVarianceStatic.ts (1 errors) ====
+==== soundVarianceStatic.ts (2 errors) ====
     // A phantom *static* member. synvar skips statics already, so no rule may change this
     // file; the instance member `u` is the one that carries T.
     export class C6<T> {
       static c6phantom?: { k?: string }
       readonly tag = "c6"
       read(): T { return undefined as unknown as T }
+                         ~~~~~~~~~~~~~~~~~~~~~~~~~
+!!! error TS100085: Sound mode: cannot prove the assertion from 'unknown' to 'T'. Check the value first.
       declare u: { c6inst: (t: T) => T }
     }
     declare let sub: C6<string>

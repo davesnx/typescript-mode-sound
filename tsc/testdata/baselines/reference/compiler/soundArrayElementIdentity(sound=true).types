@@ -7,11 +7,11 @@
 // through one reference means for the other.
 
 declare const anys: any[];
->anys : any[]
+>anys : unknown[]
 
 const strings: string[] = anys;
 >strings : string[]
->anys : any[]
+>anys : unknown[]
 
 interface Point { x: number }
 >x : number

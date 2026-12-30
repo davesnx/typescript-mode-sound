@@ -1,5 +1,5 @@
-soundArrayElementIdentity.ts(7,7): error TS2322: Type 'any[]' is not assignable to type 'string[]'.
-  Sound mode: a mutable array's element type 'any' must be identical to 'string'; a wider or narrower element would let a write through one alias be read through the other.
+soundArrayElementIdentity.ts(7,7): error TS2322: Type 'unknown[]' is not assignable to type 'string[]'.
+  Sound mode: a mutable array's element type 'unknown' must be identical to 'string'; a wider or narrower element would let a write through one alias be read through the other.
 soundArrayElementIdentity.ts(12,7): error TS2322: Type 'Point[]' is not assignable to type 'MaybeLabelled[]'.
   Sound mode: a mutable array's element type 'Point' must be identical to 'MaybeLabelled'; a wider or narrower element would let a write through one alias be read through the other.
 soundArrayElementIdentity.ts(15,7): error TS2322: Type 'string[]' is not assignable to type '(string & {})[]'.
@@ -15,8 +15,8 @@ soundArrayElementIdentity.ts(15,7): error TS2322: Type 'string[]' is not assigna
     declare const anys: any[];
     const strings: string[] = anys;
           ~~~~~~~
-!!! error TS2322: Type 'any[]' is not assignable to type 'string[]'.
-!!! error TS2322:   Sound mode: a mutable array's element type 'any' must be identical to 'string'; a wider or narrower element would let a write through one alias be read through the other.
+!!! error TS2322: Type 'unknown[]' is not assignable to type 'string[]'.
+!!! error TS2322:   Sound mode: a mutable array's element type 'unknown' must be identical to 'string'; a wider or narrower element would let a write through one alias be read through the other.
     
     interface Point { x: number }
     interface MaybeLabelled { x: number; y?: number }

@@ -7,7 +7,7 @@
 
 interface Producer<out T> {
     produce(): T;
->produce : () => T
+>produce : (this: Producer<T>) => T
 }
 declare const producesDog: Producer<Dog>;
 >producesDog : Producer<Dog>
@@ -18,10 +18,10 @@ const producesAnimal: Producer<Animal> = producesDog;
 
 interface Both<in out T> {
     produce(): T;
->produce : () => T
+>produce : (this: Both<T>) => T
 
     consume(value: T): void;
->consume : (value: T) => void
+>consume : (this: Both<T>, value: T) => void
 >value : T
 }
 declare const bothDog: Both<Dog>;
@@ -34,7 +34,7 @@ const bothSame: Both<Dog> = bothDog;
 // `out T` is contradicted by a method that takes T.
 interface WrongOut<out T> {
     consume(value: T): void;
->consume : (value: T) => void
+>consume : (this: WrongOut<T>, value: T) => void
 >value : T
 }
 
@@ -52,4 +52,40 @@ class Dog extends Animal {
     bark(): void {}
 >bark : () => void
 }
+function produce<T>(value: T): Producer<T> { return { produce: () => value }; }
+>produce : <T>(value: T) => Producer<T>
+>value : T
+>{ produce: () => value } : { produce: () => T; }
+>produce : () => T
+>() => value : () => T
+>value : T
+
+const fresh: Producer<Animal> = produce(new Dog());
+>fresh : Producer<Animal>
+>produce(new Dog()) : Producer<Animal>
+>produce : <T>(value: T) => Producer<T>
+>new Dog() : Dog
+>Dog : typeof Dog
+
+const explicit: Producer<Animal> = produce<Dog>(new Dog());
+>explicit : Producer<Animal>
+>produce<Dog>(new Dog()) : Producer<Dog>
+>produce : <T>(value: T) => Producer<T>
+>new Dog() : Dog
+>Dog : typeof Dog
+
+function read(p: Producer<Animal> | Producer<Dog>) { return p["produce"](); }
+>read : (p: Producer<Animal> | Producer<Dog>) => Animal
+>p : Producer<Animal> | Producer<Dog>
+>p["produce"]() : Animal
+>p["produce"] : ((this: Producer<Animal>) => Animal) | ((this: Producer<Dog>) => Dog)
+>p : Producer<Animal> | Producer<Dog>
+>"produce" : "produce"
+
+interface ReadView<out A> { (): Producer<A> }
+interface WriteView<out A> { (): WrongOut<A> }
+interface DeferredView<out A> { (): Deferred<A> }
+interface Deferred<out T> { consume(value: T): void }
+>consume : (this: Deferred<T>, value: T) => void
+>value : T
 

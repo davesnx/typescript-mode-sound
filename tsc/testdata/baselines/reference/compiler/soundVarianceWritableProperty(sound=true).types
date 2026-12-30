@@ -61,11 +61,11 @@ const animalCell: Cell<Animal> = dogCell;
 >animalCell : Cell<Animal>
 >dogCell : Cell<Dog>
 
-// A method keeps the method rule: its parameter is a contravariant occurrence and its return
-// type a covariant one, so this type is still contravariant in `T`.
+// The argument is contravariant. The implicit receiver also lets the implementation
+// call this.take with an Animal, which a different Sink<Dog> may reject.
 interface Sink<T> {
     take(value: T): void;
->take : (value: T) => void
+>take : (this: Sink<T>, value: T) => void
 >value : T
 }
 declare const animalSink: Sink<Animal>;

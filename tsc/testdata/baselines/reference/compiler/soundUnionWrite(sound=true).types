@@ -109,4 +109,154 @@ function readonlyWrite(x: RO | RW) {
 >value : any
 >"z" : "z"
 }
+function entry(full: boolean) {
+>entry : (full: boolean) => { kind: "full"; score: number; } | { score?: never; kind: "empty"; }
+>full : boolean
+
+    return full ? { kind: "full" as const, score: 1 } : { kind: "empty" as const };
+>full ? { kind: "full" as const, score: 1 } : { kind: "empty" as const } : { kind: "full"; score: number; } | { kind: "empty"; }
+>full : boolean
+>{ kind: "full" as const, score: 1 } : { kind: "full"; score: number; }
+>kind : "full"
+>"full" as const : "full"
+>"full" : "full"
+>score : number
+>1 : 1
+>{ kind: "empty" as const } : { kind: "empty"; }
+>kind : "empty"
+>"empty" as const : "empty"
+>"empty" : "empty"
+}
+function clear(full: boolean) {
+>clear : (full: boolean) => void
+>full : boolean
+
+    const row = entry(full);
+>row : { kind: "full"; score: number; } | { score?: never; kind: "empty"; }
+>entry(full) : { kind: "full"; score: number; } | { score?: never; kind: "empty"; }
+>entry : (full: boolean) => { kind: "full"; score: number; } | { score?: never; kind: "empty"; }
+>full : boolean
+
+    if (row.kind === "empty") delete row.score;
+>row.kind === "empty" : boolean
+>row.kind : "empty" | "full"
+>row : { kind: "full"; score: number; } | { score?: never; kind: "empty"; }
+>kind : "empty" | "full"
+>"empty" : "empty"
+>delete row.score : boolean
+>row.score : undefined
+>row : { score?: never; kind: "empty"; }
+>score : undefined
+
+    delete row.score;
+>delete row.score : boolean
+>row.score : number | undefined
+>row : { kind: "full"; score: number; } | { score?: never; kind: "empty"; }
+>score : number | undefined
+}
+function erase(row: { score: number; extra?: number }, key: "score" | "extra") {
+>erase : (row: { score: number; extra?: number; }, key: "score" | "extra") => void
+>row : { score: number; extra?: number; }
+>score : number
+>extra : number | undefined
+>key : "extra" | "score"
+
+    delete row[key];
+>delete row[key] : boolean
+>row[key] : number | undefined
+>row : { score: number; extra?: number; }
+>key : "extra" | "score"
+}
+function cleanup(node: { kind: "element"; e: string | undefined } | { kind: "text"; e?: string }) {
+>cleanup : (node: { kind: "element"; e: string | undefined; } | { kind: "text"; e?: string; }) => void
+>node : { kind: "element"; e: string | undefined; } | { kind: "text"; e?: string; }
+>kind : "element"
+>e : string | undefined
+>kind : "text"
+>e : string | undefined
+
+    if (node.kind === "text") delete node.e;
+>node.kind === "text" : boolean
+>node.kind : "element" | "text"
+>node : { kind: "element"; e: string | undefined; } | { kind: "text"; e?: string; }
+>kind : "element" | "text"
+>"text" : "text"
+>delete node.e : boolean
+>node.e : string | undefined
+>node : { kind: "text"; e?: string; }
+>e : string | undefined
+
+    delete node.e;
+>delete node.e : boolean
+>node.e : string | undefined
+>node : { kind: "element"; e: string | undefined; } | { kind: "text"; e?: string; }
+>e : string | undefined
+}
+type Parsed = { [k: string]: unknown; _: string[] };
+>Parsed : Parsed
+>k : string
+>_ : string[]
+
+function reparse(saved: Parsed, parse: () => Parsed) {
+>reparse : (saved: Parsed, parse: () => Parsed) => void
+>saved : Parsed
+>parse : () => Parsed
+
+    const view: { readonly [k: string]: unknown } = saved;
+>view : { readonly [k: string]: unknown; }
+>k : string
+>saved : Parsed
+
+    const writable: { [k: string]: unknown } = saved;
+>writable : { [k: string]: unknown; }
+>k : string
+>saved : Parsed
+
+    for (const k in saved) delete saved[k];
+>k : string
+>saved : Parsed
+>delete saved[k] : boolean
+>saved[k] : unknown
+>saved : Parsed
+>k : string
+
+    saved._ = parse()._;
+>saved._ = parse()._ : string[]
+>saved._ : string[]
+>saved : Parsed
+>_ : string[]
+>parse()._ : string[]
+>parse() : Parsed
+>parse : () => Parsed
+>_ : string[]
+
+    for (const k in saved) saved[k] = 1;
+>k : string
+>saved : Parsed
+>saved[k] = 1 : 1
+>saved[k] : string[]
+>saved : Parsed
+>k : string
+>1 : 1
+}
+function eraseIndex(data: { [k: string]: unknown; readonly [k: number]: number }) {
+>eraseIndex : (data: { [k: string]: unknown; readonly [k: number]: number; }) => void
+>data : { [k: string]: unknown; readonly [k: number]: number; }
+>k : string
+>k : number
+
+    delete data.extra;
+>delete data.extra : boolean
+>data.extra : unknown
+>data : { [k: string]: unknown; readonly [k: number]: number; }
+>extra : unknown
+
+    for (const k in data) delete data[k];
+>k : string
+>data : { [k: string]: unknown; readonly [k: number]: number; }
+>delete data[k] : boolean
+>data[k] : unknown
+>data : { [k: string]: unknown; readonly [k: number]: number; }
+>k : string
+}
 

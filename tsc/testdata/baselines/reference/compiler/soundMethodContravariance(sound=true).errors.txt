@@ -1,11 +1,14 @@
-soundMethodContravariance.ts(13,35): error TS2322: Type '(d: Dog) => void' is not assignable to type '(a: Animal) => void'.
+consumeDeclared.ts(4,42): error TS2322: Type '(d: Dog) => void' is not assignable to type '(a: Animal) => void'.
+  Types of parameters 'd' and 'a' are incompatible.
+    Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+soundMethodContravariance.ts(13,35): error TS2322: Type '(d: Dog) => void' is not assignable to type '(this: ShelterMethod, a: Animal) => void'.
   Types of parameters 'd' and 'a' are incompatible.
     Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
 soundMethodContravariance.ts(20,31): error TS2322: Type '(d: Dog) => void' is not assignable to type '(a: Animal) => void'.
   Types of parameters 'd' and 'a' are incompatible.
     Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
 soundMethodContravariance.ts(25,5): error TS2416: Property 'adopt' in type 'Shelter' is not assignable to the same property in base type 'ShelterMethod'.
-  Type '(d: Dog) => void' is not assignable to type '(a: Animal) => void'.
+  Type '(d: Dog) => void' is not assignable to type '(this: ShelterMethod, a: Animal) => void'.
     Types of parameters 'd' and 'a' are incompatible.
       Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
 
@@ -25,7 +28,7 @@ soundMethodContravariance.ts(25,5): error TS2416: Property 'adopt' in type 'Shel
     }
     const byMethod: ShelterMethod = { adopt(d: Dog) { d.bark(); } };
                                       ~~~~~
-!!! error TS2322: Type '(d: Dog) => void' is not assignable to type '(a: Animal) => void'.
+!!! error TS2322: Type '(d: Dog) => void' is not assignable to type '(this: ShelterMethod, a: Animal) => void'.
 !!! error TS2322:   Types of parameters 'd' and 'a' are incompatible.
 !!! error TS2322:     Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
 !!! related TS2728 soundMethodContravariance.ts:3:5: 'bark' is declared here.
@@ -50,7 +53,7 @@ soundMethodContravariance.ts(25,5): error TS2416: Property 'adopt' in type 'Shel
         adopt(d: Dog) {
         ~~~~~
 !!! error TS2416: Property 'adopt' in type 'Shelter' is not assignable to the same property in base type 'ShelterMethod'.
-!!! error TS2416:   Type '(d: Dog) => void' is not assignable to type '(a: Animal) => void'.
+!!! error TS2416:   Type '(d: Dog) => void' is not assignable to type '(this: ShelterMethod, a: Animal) => void'.
 !!! error TS2416:     Types of parameters 'd' and 'a' are incompatible.
 !!! error TS2416:       Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
 !!! related TS2728 soundMethodContravariance.ts:3:5: 'bark' is declared here.
@@ -63,9 +66,15 @@ soundMethodContravariance.ts(25,5): error TS2416: Property 'adopt' in type 'Shel
         adopt(a: Animal): void;
     }
     
-==== consumeDeclared.ts (0 errors) ====
+==== consumeDeclared.ts (1 errors) ====
     // DeclaredShelter's `adopt` is declared in a .d.ts file: the trust-boundary rule (§A) means
     // sound mode's method-contravariance gate does not apply to it, so this stays accepted under
     // sound=true too, exactly as it compiles today.
     const consumerAdopt: DeclaredShelter = { adopt(d: Dog) { d.bark(); } };
+                                             ~~~~~
+!!! error TS2322: Type '(d: Dog) => void' is not assignable to type '(a: Animal) => void'.
+!!! error TS2322:   Types of parameters 'd' and 'a' are incompatible.
+!!! error TS2322:     Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! related TS2728 soundMethodContravariance.ts:3:5: 'bark' is declared here.
+!!! related TS6500 declaredShelter.d.ts:2:5: The expected type comes from property 'adopt' which is declared here on type 'DeclaredShelter'
     

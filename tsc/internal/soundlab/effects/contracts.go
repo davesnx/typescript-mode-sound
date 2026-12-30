@@ -123,7 +123,7 @@ func (c *Calls) DeclaredArgument(call *ast.Node, index int) Argument {
 	}
 	fn := sig.Declaration()
 	file := ast.GetSourceFileOfNode(fn)
-	if file == nil || !file.IsDeclarationFile || len(file.Diagnostics()) != 0 || c.Program.IsSourceFileDefaultLibrary(file.Path()) {
+	if file == nil || !file.IsDeclarationFile || !strings.HasPrefix(file.Text(), core.SoundContractHeader) || len(file.Diagnostics()) != 0 || c.Program.IsSourceFileDefaultLibrary(file.Path()) {
 		return unknown
 	}
 	params := valueParameters(fn)

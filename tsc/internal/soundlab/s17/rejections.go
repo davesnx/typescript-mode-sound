@@ -170,7 +170,7 @@ func uncheckedCallback(c *lab.Context, n *ast.Node) bool {
 		return false
 	}
 	t := c.Checker.GetTypeFromTypeNode(n.Type())
-	return t != nil && t.Flags()&checker.TypeFlagsAny != 0
+	return t != nil && t.Flags()&(checker.TypeFlagsAny|checker.TypeFlagsUnknown) != 0
 }
 
 func (a *rejectionAnalysis) knownFunction(n *ast.Node) *ast.Node {

@@ -1,5 +1,6 @@
 main.ts(9,8): error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
   Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
+main.ts(9,8): error TS100093: Sound mode: cannot prove isolation of this argument from unverified code.
 main.ts(12,7): error TS2322: Type '{ pet: Dog; }' is not assignable to type 'AnimalHolder'.
   Types of property 'pet' are incompatible.
     Sound mode: property 'pet' is writable, so its type 'Dog' must be identical to 'Animal'; a wider or narrower type would let a write through one alias be read through the other.
@@ -45,7 +46,7 @@ main.ts(12,7): error TS2322: Type '{ pet: Dog; }' is not assignable to type 'Ani
     /** @param {Animal[]} animals */
     function tsTakeRef(animals) {}
     
-==== main.ts (2 errors) ====
+==== main.ts (3 errors) ====
     import { Dog, AnimalHolder } from "./shapes";
     import { jsTake } from "./lib";
     
@@ -58,6 +59,8 @@ main.ts(12,7): error TS2322: Type '{ pet: Dog; }' is not assignable to type 'Ani
            ~~~~
 !!! error TS2345: Argument of type 'Dog[]' is not assignable to parameter of type 'Animal[]'.
 !!! error TS2345:   Sound mode: a mutable array's element type 'Dog' must be identical to 'Animal'; a wider or narrower element would let a write through one alias be read through the other.
+           ~~~~
+!!! error TS100093: Sound mode: cannot prove isolation of this argument from unverified code.
     
     // Rejected: an ordinary TypeScript target, for contrast.
     const holder: AnimalHolder = dogHolder;

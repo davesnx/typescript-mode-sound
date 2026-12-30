@@ -1,11 +1,20 @@
+soundVarianceAnnotations.ts(9,7): error TS2322: Type 'Producer<Dog>' is not assignable to type 'Producer<Animal>'.
+  Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
 soundVarianceAnnotations.ts(19,20): error TS2636: Type 'WrongOut<sub-T>' is not assignable to type 'WrongOut<super-T>' as implied by variance annotation.
   Types of property 'consume' are incompatible.
-    Type '(value: sub-T) => void' is not assignable to type '(value: super-T) => void'.
+    Type '(this: WrongOut<sub-T>, value: sub-T) => void' is not assignable to type '(this: WrongOut<super-T>, value: super-T) => void'.
+      Types of parameters 'value' and 'value' are incompatible.
+        Type 'super-T' is not assignable to type 'sub-T'.
+soundVarianceAnnotations.ts(31,7): error TS2322: Type 'Producer<Dog>' is not assignable to type 'Producer<Animal>'.
+  Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+soundVarianceAnnotations.ts(36,20): error TS2636: Type 'Deferred<sub-T>' is not assignable to type 'Deferred<super-T>' as implied by variance annotation.
+  Types of property 'consume' are incompatible.
+    Type '(this: Deferred<sub-T>, value: sub-T) => void' is not assignable to type '(this: Deferred<super-T>, value: super-T) => void'.
       Types of parameters 'value' and 'value' are incompatible.
         Type 'super-T' is not assignable to type 'sub-T'.
 
 
-==== soundVarianceAnnotations.ts (1 errors) ====
+==== soundVarianceAnnotations.ts (4 errors) ====
     // A declared `in`/`out` annotation wins over the syntactic table, exactly as it wins over
     // TypeScript's probe. The existing relation-based annotation check still rejects an
     // annotation the members contradict, so the syntactic rule does not weaken it.
@@ -15,6 +24,10 @@ soundVarianceAnnotations.ts(19,20): error TS2636: Type 'WrongOut<sub-T>' is not 
     }
     declare const producesDog: Producer<Dog>;
     const producesAnimal: Producer<Animal> = producesDog;
+          ~~~~~~~~~~~~~~
+!!! error TS2322: Type 'Producer<Dog>' is not assignable to type 'Producer<Animal>'.
+!!! error TS2322:   Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! related TS2728 soundVarianceAnnotations.ts:27:5: 'bark' is declared here.
     
     interface Both<in out T> {
         produce(): T;
@@ -28,7 +41,7 @@ soundVarianceAnnotations.ts(19,20): error TS2636: Type 'WrongOut<sub-T>' is not 
                        ~~~~~
 !!! error TS2636: Type 'WrongOut<sub-T>' is not assignable to type 'WrongOut<super-T>' as implied by variance annotation.
 !!! error TS2636:   Types of property 'consume' are incompatible.
-!!! error TS2636:     Type '(value: sub-T) => void' is not assignable to type '(value: super-T) => void'.
+!!! error TS2636:     Type '(this: WrongOut<sub-T>, value: sub-T) => void' is not assignable to type '(this: WrongOut<super-T>, value: super-T) => void'.
 !!! error TS2636:       Types of parameters 'value' and 'value' are incompatible.
 !!! error TS2636:         Type 'super-T' is not assignable to type 'sub-T'.
         consume(value: T): void;
@@ -40,4 +53,22 @@ soundVarianceAnnotations.ts(19,20): error TS2636: Type 'WrongOut<sub-T>' is not 
     class Dog extends Animal {
         bark(): void {}
     }
+    function produce<T>(value: T): Producer<T> { return { produce: () => value }; }
+    const fresh: Producer<Animal> = produce(new Dog());
+    const explicit: Producer<Animal> = produce<Dog>(new Dog());
+          ~~~~~~~~
+!!! error TS2322: Type 'Producer<Dog>' is not assignable to type 'Producer<Animal>'.
+!!! error TS2322:   Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! related TS2728 soundVarianceAnnotations.ts:27:5: 'bark' is declared here.
+    function read(p: Producer<Animal> | Producer<Dog>) { return p["produce"](); }
+    interface ReadView<out A> { (): Producer<A> }
+    interface WriteView<out A> { (): WrongOut<A> }
+    interface DeferredView<out A> { (): Deferred<A> }
+    interface Deferred<out T> { consume(value: T): void }
+                       ~~~~~
+!!! error TS2636: Type 'Deferred<sub-T>' is not assignable to type 'Deferred<super-T>' as implied by variance annotation.
+!!! error TS2636:   Types of property 'consume' are incompatible.
+!!! error TS2636:     Type '(this: Deferred<sub-T>, value: sub-T) => void' is not assignable to type '(this: Deferred<super-T>, value: super-T) => void'.
+!!! error TS2636:       Types of parameters 'value' and 'value' are incompatible.
+!!! error TS2636:         Type 'super-T' is not assignable to type 'sub-T'.
     

@@ -81,3 +81,471 @@ function viaDefault(animals: Animal[] = dogs): void {}
 >Animal : Symbol(Animal, Decl(soundValueFlowSites.ts, 0, 0))
 >dogs : Symbol(dogs, Decl(soundValueFlowSites.ts, 11, 13))
 
+const listen = (done: (value: number) => void) => { done(42); return () => {}; };
+>listen : Symbol(listen, Decl(soundValueFlowSites.ts, 39, 5))
+>done : Symbol(done, Decl(soundValueFlowSites.ts, 39, 16))
+>value : Symbol(value, Decl(soundValueFlowSites.ts, 39, 23))
+>done : Symbol(done, Decl(soundValueFlowSites.ts, 39, 16))
+
+function viaExecutor() {
+>viaExecutor : Symbol(viaExecutor, Decl(soundValueFlowSites.ts, 39, 81))
+
+    return new Promise<number>(resolve => listen(resolve));
+>Promise : Symbol(Promise, Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --), Decl(lib.es2015.promise.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --), Decl(lib.es2018.promise.d.ts, --, --))
+>resolve : Symbol(resolve, Decl(soundValueFlowSites.ts, 41, 31))
+>listen : Symbol(listen, Decl(soundValueFlowSites.ts, 39, 5))
+>resolve : Symbol(resolve, Decl(soundValueFlowSites.ts, 41, 31))
+}
+function viaUnknownObserver(subscribe: typeof listen) {
+>viaUnknownObserver : Symbol(viaUnknownObserver, Decl(soundValueFlowSites.ts, 42, 1))
+>subscribe : Symbol(subscribe, Decl(soundValueFlowSites.ts, 43, 28))
+>listen : Symbol(listen, Decl(soundValueFlowSites.ts, 39, 5))
+
+    return new Promise<number>(resolve => subscribe(resolve));
+>Promise : Symbol(Promise, Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --), Decl(lib.es2015.promise.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --), Decl(lib.es2018.promise.d.ts, --, --))
+>resolve : Symbol(resolve, Decl(soundValueFlowSites.ts, 44, 31))
+>subscribe : Symbol(subscribe, Decl(soundValueFlowSites.ts, 43, 28))
+>resolve : Symbol(resolve, Decl(soundValueFlowSites.ts, 44, 31))
+}
+function viaComma() {
+>viaComma : Symbol(viaComma, Decl(soundValueFlowSites.ts, 45, 1))
+
+    return new Promise<number>(resolve => { (Promise.reject("lost"), resolve(42)); });
+>Promise : Symbol(Promise, Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --), Decl(lib.es2015.promise.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --), Decl(lib.es2018.promise.d.ts, --, --))
+>resolve : Symbol(resolve, Decl(soundValueFlowSites.ts, 47, 31))
+>Promise.reject : Symbol(PromiseConstructor.reject, Decl(lib.es2015.promise.d.ts, --, --), Decl(lib.es2015.promise.d.ts, --, --))
+>Promise : Symbol(Promise, Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --), Decl(lib.es2015.promise.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --), Decl(lib.es2018.promise.d.ts, --, --))
+>reject : Symbol(PromiseConstructor.reject, Decl(lib.es2015.promise.d.ts, --, --), Decl(lib.es2015.promise.d.ts, --, --))
+>resolve : Symbol(resolve, Decl(soundValueFlowSites.ts, 47, 31))
+}
+interface Job { (): void }
+>Job : Symbol(Job, Decl(soundValueFlowSites.ts, 48, 1), Decl(soundValueFlowSites.ts, 49, 26))
+
+class Job extends Promise<number> {}
+>Job : Symbol(Job, Decl(soundValueFlowSites.ts, 48, 1), Decl(soundValueFlowSites.ts, 49, 26))
+>Promise : Symbol(Promise, Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --), Decl(lib.es2015.promise.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --), Decl(lib.es2018.promise.d.ts, --, --))
+
+const pair = (s: number, x: number) => "ok";
+>pair : Symbol(pair, Decl(soundValueFlowSites.ts, 51, 5))
+>s : Symbol(s, Decl(soundValueFlowSites.ts, 51, 14))
+>x : Symbol(x, Decl(soundValueFlowSites.ts, 51, 24))
+
+const step = (f: (s: number, x: number, i: number) => string) => f(1, 2, 3);
+>step : Symbol(step, Decl(soundValueFlowSites.ts, 52, 5))
+>f : Symbol(f, Decl(soundValueFlowSites.ts, 52, 14))
+>s : Symbol(s, Decl(soundValueFlowSites.ts, 52, 18))
+>x : Symbol(x, Decl(soundValueFlowSites.ts, 52, 28))
+>i : Symbol(i, Decl(soundValueFlowSites.ts, 52, 39))
+>f : Symbol(f, Decl(soundValueFlowSites.ts, 52, 14))
+
+function viaForward(f: typeof pair) {
+>viaForward : Symbol(viaForward, Decl(soundValueFlowSites.ts, 52, 76))
+>f : Symbol(f, Decl(soundValueFlowSites.ts, 53, 20))
+>pair : Symbol(pair, Decl(soundValueFlowSites.ts, 51, 5))
+
+    step((s, x) => f(s, x));
+>step : Symbol(step, Decl(soundValueFlowSites.ts, 52, 5))
+>s : Symbol(s, Decl(soundValueFlowSites.ts, 54, 10))
+>x : Symbol(x, Decl(soundValueFlowSites.ts, 54, 12))
+>f : Symbol(f, Decl(soundValueFlowSites.ts, 53, 20))
+>s : Symbol(s, Decl(soundValueFlowSites.ts, 54, 10))
+>x : Symbol(x, Decl(soundValueFlowSites.ts, 54, 12))
+
+    step(f);
+>step : Symbol(step, Decl(soundValueFlowSites.ts, 52, 5))
+>f : Symbol(f, Decl(soundValueFlowSites.ts, 53, 20))
+}
+viaForward((s, x, tail = "ok") => tail.toUpperCase());
+>viaForward : Symbol(viaForward, Decl(soundValueFlowSites.ts, 52, 76))
+>s : Symbol(s, Decl(soundValueFlowSites.ts, 57, 12))
+>x : Symbol(x, Decl(soundValueFlowSites.ts, 57, 14))
+>tail : Symbol(tail, Decl(soundValueFlowSites.ts, 57, 17))
+>tail.toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+>tail : Symbol(tail, Decl(soundValueFlowSites.ts, 57, 17))
+>toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+
+function viaIterator(xs: Iterable<string>, other: Iterable<string>) {
+>viaIterator : Symbol(viaIterator, Decl(soundValueFlowSites.ts, 57, 54))
+>xs : Symbol(xs, Decl(soundValueFlowSites.ts, 58, 21))
+>Iterable : Symbol(Iterable, Decl(lib.es2015.iterable.d.ts, --, --))
+>other : Symbol(other, Decl(soundValueFlowSites.ts, 58, 42))
+>Iterable : Symbol(Iterable, Decl(lib.es2015.iterable.d.ts, --, --))
+
+    const apply = Reflect.apply;
+>apply : Symbol(apply, Decl(soundValueFlowSites.ts, 59, 9))
+>Reflect.apply : Symbol(Reflect.apply, Decl(lib.es2015.reflect.d.ts, --, --), Decl(lib.es2015.reflect.d.ts, --, --))
+>Reflect : Symbol(Reflect, Decl(lib.es2015.reflect.d.ts, --, --))
+>apply : Symbol(Reflect.apply, Decl(lib.es2015.reflect.d.ts, --, --), Decl(lib.es2015.reflect.d.ts, --, --))
+
+    apply(xs[Symbol.iterator], xs, []);
+>apply : Symbol(apply, Decl(soundValueFlowSites.ts, 59, 9))
+>xs : Symbol(xs, Decl(soundValueFlowSites.ts, 58, 21))
+>Symbol.iterator : Symbol(SymbolConstructor.iterator, Decl(lib.es2015.iterable.d.ts, --, --))
+>Symbol : Symbol(Symbol, Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.symbol.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --), Decl(lib.es2019.symbol.d.ts, --, --))
+>iterator : Symbol(SymbolConstructor.iterator, Decl(lib.es2015.iterable.d.ts, --, --))
+>xs : Symbol(xs, Decl(soundValueFlowSites.ts, 58, 21))
+
+    apply(xs[Symbol.iterator], other, []);
+>apply : Symbol(apply, Decl(soundValueFlowSites.ts, 59, 9))
+>xs : Symbol(xs, Decl(soundValueFlowSites.ts, 58, 21))
+>Symbol.iterator : Symbol(SymbolConstructor.iterator, Decl(lib.es2015.iterable.d.ts, --, --))
+>Symbol : Symbol(Symbol, Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.symbol.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --), Decl(lib.es2019.symbol.d.ts, --, --))
+>iterator : Symbol(SymbolConstructor.iterator, Decl(lib.es2015.iterable.d.ts, --, --))
+>other : Symbol(other, Decl(soundValueFlowSites.ts, 58, 42))
+
+    return { read: xs[Symbol.iterator] };
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 62, 12))
+>xs : Symbol(xs, Decl(soundValueFlowSites.ts, 58, 21))
+>Symbol.iterator : Symbol(SymbolConstructor.iterator, Decl(lib.es2015.iterable.d.ts, --, --))
+>Symbol : Symbol(Symbol, Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.symbol.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --), Decl(lib.es2019.symbol.d.ts, --, --))
+>iterator : Symbol(SymbolConstructor.iterator, Decl(lib.es2015.iterable.d.ts, --, --))
+}
+const read = () => "ok";
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 64, 5))
+
+const serve = (o: { readonly read: (n: number) => string }) => o.read(42);
+>serve : Symbol(serve, Decl(soundValueFlowSites.ts, 65, 5))
+>o : Symbol(o, Decl(soundValueFlowSites.ts, 65, 15))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 65, 19))
+>n : Symbol(n, Decl(soundValueFlowSites.ts, 65, 36))
+>o.read : Symbol(read, Decl(soundValueFlowSites.ts, 65, 19))
+>o : Symbol(o, Decl(soundValueFlowSites.ts, 65, 15))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 65, 19))
+
+function viaSpread(key: string, options?: { readonly read?: typeof read }) {
+>viaSpread : Symbol(viaSpread, Decl(soundValueFlowSites.ts, 65, 74))
+>key : Symbol(key, Decl(soundValueFlowSites.ts, 66, 19))
+>options : Symbol(options, Decl(soundValueFlowSites.ts, 66, 31))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 66, 43))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 64, 5))
+
+    serve({ ...options, read });
+>serve : Symbol(serve, Decl(soundValueFlowSites.ts, 65, 5))
+>options : Symbol(options, Decl(soundValueFlowSites.ts, 66, 31))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 67, 23))
+
+    serve({ read, ...options });
+>serve : Symbol(serve, Decl(soundValueFlowSites.ts, 65, 5))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 68, 11))
+>options : Symbol(options, Decl(soundValueFlowSites.ts, 66, 31))
+
+    serve({ read: (n: number) => "ok", ...options });
+>serve : Symbol(serve, Decl(soundValueFlowSites.ts, 65, 5))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 69, 11))
+>n : Symbol(n, Decl(soundValueFlowSites.ts, 69, 19))
+>options : Symbol(options, Decl(soundValueFlowSites.ts, 66, 31))
+
+    ({ read: (n: number) => "ok", ...options }).read(42);
+>({ read: (n: number) => "ok", ...options }).read : Symbol(read, Decl(soundValueFlowSites.ts, 70, 6), Decl(soundValueFlowSites.ts, 66, 43))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 70, 6))
+>n : Symbol(n, Decl(soundValueFlowSites.ts, 70, 14))
+>options : Symbol(options, Decl(soundValueFlowSites.ts, 66, 31))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 70, 6), Decl(soundValueFlowSites.ts, 66, 43))
+
+    serve({ read: () => "ok", [key]: options?.read ?? read });
+>serve : Symbol(serve, Decl(soundValueFlowSites.ts, 65, 5))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 71, 11))
+>[key] : Symbol([key], Decl(soundValueFlowSites.ts, 71, 29))
+>key : Symbol(key, Decl(soundValueFlowSites.ts, 66, 19))
+>options?.read : Symbol(read, Decl(soundValueFlowSites.ts, 66, 43))
+>options : Symbol(options, Decl(soundValueFlowSites.ts, 66, 31))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 66, 43))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 64, 5))
+}
+viaSpread("read", { read: (tail = "ok") => tail.toUpperCase() });
+>viaSpread : Symbol(viaSpread, Decl(soundValueFlowSites.ts, 65, 74))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 73, 19))
+>tail : Symbol(tail, Decl(soundValueFlowSites.ts, 73, 27))
+>tail.toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+>tail : Symbol(tail, Decl(soundValueFlowSites.ts, 73, 27))
+>toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+
+interface Dict { [name: string]: unknown }
+>Dict : Symbol(Dict, Decl(soundValueFlowSites.ts, 73, 65))
+>name : Symbol(name, Decl(soundValueFlowSites.ts, 74, 18))
+
+const held = { pattern: "ok" };
+>held : Symbol(held, Decl(soundValueFlowSites.ts, 75, 5))
+>pattern : Symbol(pattern, Decl(soundValueFlowSites.ts, 75, 14))
+
+const exportSchema = (make: (n: number) => Dict) => make(1);
+>exportSchema : Symbol(exportSchema, Decl(soundValueFlowSites.ts, 76, 5))
+>make : Symbol(make, Decl(soundValueFlowSites.ts, 76, 22))
+>n : Symbol(n, Decl(soundValueFlowSites.ts, 76, 29))
+>Dict : Symbol(Dict, Decl(soundValueFlowSites.ts, 73, 65))
+>make : Symbol(make, Decl(soundValueFlowSites.ts, 76, 22))
+
+exportSchema(() => ({ pattern: held.pattern }));
+>exportSchema : Symbol(exportSchema, Decl(soundValueFlowSites.ts, 76, 5))
+>pattern : Symbol(pattern, Decl(soundValueFlowSites.ts, 77, 21))
+>held.pattern : Symbol(pattern, Decl(soundValueFlowSites.ts, 75, 14))
+>held : Symbol(held, Decl(soundValueFlowSites.ts, 75, 5))
+>pattern : Symbol(pattern, Decl(soundValueFlowSites.ts, 75, 14))
+
+exportSchema(() => ({ ...held }));
+>exportSchema : Symbol(exportSchema, Decl(soundValueFlowSites.ts, 76, 5))
+>held : Symbol(held, Decl(soundValueFlowSites.ts, 75, 5))
+
+exportSchema(() => held).pattern = 42;
+>exportSchema(() => held).pattern : Symbol(Dict.__index, Decl(soundValueFlowSites.ts, 74, 16))
+>exportSchema : Symbol(exportSchema, Decl(soundValueFlowSites.ts, 76, 5))
+>held : Symbol(held, Decl(soundValueFlowSites.ts, 75, 5))
+>pattern : Symbol(Dict.__index, Decl(soundValueFlowSites.ts, 74, 16))
+
+held.pattern.toUpperCase();
+>held.pattern.toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+>held.pattern : Symbol(pattern, Decl(soundValueFlowSites.ts, 75, 14))
+>held : Symbol(held, Decl(soundValueFlowSites.ts, 75, 5))
+>pattern : Symbol(pattern, Decl(soundValueFlowSites.ts, 75, 14))
+>toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+
+function viaDictionary(d: Dict, k: string) {
+>viaDictionary : Symbol(viaDictionary, Decl(soundValueFlowSites.ts, 80, 27))
+>d : Symbol(d, Decl(soundValueFlowSites.ts, 81, 23))
+>Dict : Symbol(Dict, Decl(soundValueFlowSites.ts, 73, 65))
+>k : Symbol(k, Decl(soundValueFlowSites.ts, 81, 31))
+
+    d[k] = 42;
+>d : Symbol(d, Decl(soundValueFlowSites.ts, 81, 23))
+>k : Symbol(k, Decl(soundValueFlowSites.ts, 81, 31))
+
+    d.toString();
+>d.toString : Symbol(Object.toString, Decl(lib.es5.d.ts, --, --))
+>d : Symbol(d, Decl(soundValueFlowSites.ts, 81, 23))
+>toString : Symbol(Object.toString, Decl(lib.es5.d.ts, --, --))
+}
+viaDictionary({}, "toString");
+>viaDictionary : Symbol(viaDictionary, Decl(soundValueFlowSites.ts, 80, 27))
+
+function viaOwn(key: string) {
+>viaOwn : Symbol(viaOwn, Decl(soundValueFlowSites.ts, 85, 30))
+>key : Symbol(key, Decl(soundValueFlowSites.ts, 86, 16))
+
+    const values: Record<string, string> = { x: "ok" };
+>values : Symbol(values, Decl(soundValueFlowSites.ts, 87, 9))
+>Record : Symbol(Record, Decl(lib.es5.d.ts, --, --))
+>x : Symbol(x, Decl(soundValueFlowSites.ts, 87, 44))
+
+    const alias = values;
+>alias : Symbol(alias, Decl(soundValueFlowSites.ts, 88, 9))
+>values : Symbol(values, Decl(soundValueFlowSites.ts, 87, 9))
+
+    if (Object.hasOwn(values, key)) {
+>Object.hasOwn : Symbol(ObjectConstructor.hasOwn, Decl(lib.es2022.object.d.ts, --, --))
+>Object : Symbol(Object, Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --))
+>hasOwn : Symbol(ObjectConstructor.hasOwn, Decl(lib.es2022.object.d.ts, --, --))
+>values : Symbol(values, Decl(soundValueFlowSites.ts, 87, 9))
+>key : Symbol(key, Decl(soundValueFlowSites.ts, 86, 16))
+
+        const saved = values[key];
+>saved : Symbol(saved, Decl(soundValueFlowSites.ts, 90, 13))
+>values : Symbol(values, Decl(soundValueFlowSites.ts, 87, 9))
+>key : Symbol(key, Decl(soundValueFlowSites.ts, 86, 16))
+
+        delete alias[key];
+>alias : Symbol(alias, Decl(soundValueFlowSites.ts, 88, 9))
+>key : Symbol(key, Decl(soundValueFlowSites.ts, 86, 16))
+
+        saved.toUpperCase();
+>saved.toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+>saved : Symbol(saved, Decl(soundValueFlowSites.ts, 90, 13))
+>toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+
+        values[key].toUpperCase();
+>values : Symbol(values, Decl(soundValueFlowSites.ts, 87, 9))
+>key : Symbol(key, Decl(soundValueFlowSites.ts, 86, 16))
+    }
+}
+viaOwn("x");
+>viaOwn : Symbol(viaOwn, Decl(soundValueFlowSites.ts, 85, 30))
+
+interface Checks<T> { readonly values: readonly [T, ...Array<T>] }
+>Checks : Symbol(Checks, Decl(soundValueFlowSites.ts, 96, 12))
+>T : Symbol(T, Decl(soundValueFlowSites.ts, 97, 17))
+>values : Symbol(Checks.values, Decl(soundValueFlowSites.ts, 97, 21))
+>T : Symbol(T, Decl(soundValueFlowSites.ts, 97, 17))
+>Array : Symbol(Array, Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.core.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --) ... and 4 more)
+>T : Symbol(T, Decl(soundValueFlowSites.ts, 97, 17))
+
+interface Batch<T> { readonly values: Array<T> }
+>Batch : Symbol(Batch, Decl(soundValueFlowSites.ts, 97, 66))
+>T : Symbol(T, Decl(soundValueFlowSites.ts, 98, 16))
+>values : Symbol(Batch.values, Decl(soundValueFlowSites.ts, 98, 20))
+>Array : Symbol(Array, Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.core.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --), Decl(lib.es2015.symbol.wellknown.d.ts, --, --) ... and 4 more)
+>T : Symbol(T, Decl(soundValueFlowSites.ts, 98, 16))
+
+function viaBatch(checks: Checks<string>, batch: Batch<string>) {
+>viaBatch : Symbol(viaBatch, Decl(soundValueFlowSites.ts, 98, 48))
+>checks : Symbol(checks, Decl(soundValueFlowSites.ts, 99, 18))
+>Checks : Symbol(Checks, Decl(soundValueFlowSites.ts, 96, 12))
+>batch : Symbol(batch, Decl(soundValueFlowSites.ts, 99, 41))
+>Batch : Symbol(Batch, Decl(soundValueFlowSites.ts, 97, 66))
+
+    const readable: Checks<unknown> = checks;
+>readable : Symbol(readable, Decl(soundValueFlowSites.ts, 100, 9))
+>Checks : Symbol(Checks, Decl(soundValueFlowSites.ts, 96, 12))
+>checks : Symbol(checks, Decl(soundValueFlowSites.ts, 99, 18))
+
+    const writable: Batch<unknown> = batch;
+>writable : Symbol(writable, Decl(soundValueFlowSites.ts, 101, 9))
+>Batch : Symbol(Batch, Decl(soundValueFlowSites.ts, 97, 66))
+>batch : Symbol(batch, Decl(soundValueFlowSites.ts, 99, 41))
+
+    writable.values[0] = 42;
+>writable.values : Symbol(Batch.values, Decl(soundValueFlowSites.ts, 98, 20))
+>writable : Symbol(writable, Decl(soundValueFlowSites.ts, 101, 9))
+>values : Symbol(Batch.values, Decl(soundValueFlowSites.ts, 98, 20))
+
+    batch.values[0]?.toUpperCase();
+>batch.values[0]?.toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+>batch.values : Symbol(Batch.values, Decl(soundValueFlowSites.ts, 98, 20))
+>batch : Symbol(batch, Decl(soundValueFlowSites.ts, 99, 41))
+>values : Symbol(Batch.values, Decl(soundValueFlowSites.ts, 98, 20))
+>toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+
+    return readable.values[0];
+>readable.values : Symbol(Checks.values, Decl(soundValueFlowSites.ts, 97, 21))
+>readable : Symbol(readable, Decl(soundValueFlowSites.ts, 100, 9))
+>values : Symbol(Checks.values, Decl(soundValueFlowSites.ts, 97, 21))
+>0 : Symbol(0)
+}
+viaBatch({ values: ["ok"] }, { values: ["ok"] });
+>viaBatch : Symbol(viaBatch, Decl(soundValueFlowSites.ts, 98, 48))
+>values : Symbol(values, Decl(soundValueFlowSites.ts, 106, 10))
+>values : Symbol(values, Decl(soundValueFlowSites.ts, 106, 30))
+
+function viaChoice(flag: boolean) {
+>viaChoice : Symbol(viaChoice, Decl(soundValueFlowSites.ts, 106, 49))
+>flag : Symbol(flag, Decl(soundValueFlowSites.ts, 107, 19))
+
+    const short = () => "ok";
+>short : Symbol(short, Decl(soundValueFlowSites.ts, 108, 9))
+
+    const hidden: typeof short = (s = "ok") => s.toUpperCase();
+>hidden : Symbol(hidden, Decl(soundValueFlowSites.ts, 109, 9))
+>short : Symbol(short, Decl(soundValueFlowSites.ts, 108, 9))
+>s : Symbol(s, Decl(soundValueFlowSites.ts, 109, 34))
+>s.toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+>s : Symbol(s, Decl(soundValueFlowSites.ts, 109, 34))
+>toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+
+    const long = (n: number) => String(n);
+>long : Symbol(long, Decl(soundValueFlowSites.ts, 110, 9))
+>n : Symbol(n, Decl(soundValueFlowSites.ts, 110, 18))
+>String : Symbol(String, Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --), Decl(lib.es2015.core.d.ts, --, --), Decl(lib.es2015.iterable.d.ts, --, --) ... and 7 more)
+>n : Symbol(n, Decl(soundValueFlowSites.ts, 110, 18))
+
+    const safe = flag ? short : long;
+>safe : Symbol(safe, Decl(soundValueFlowSites.ts, 111, 9))
+>flag : Symbol(flag, Decl(soundValueFlowSites.ts, 107, 19))
+>short : Symbol(short, Decl(soundValueFlowSites.ts, 108, 9))
+>long : Symbol(long, Decl(soundValueFlowSites.ts, 110, 9))
+
+    const unsafe = flag ? hidden : long;
+>unsafe : Symbol(unsafe, Decl(soundValueFlowSites.ts, 112, 9))
+>flag : Symbol(flag, Decl(soundValueFlowSites.ts, 107, 19))
+>hidden : Symbol(hidden, Decl(soundValueFlowSites.ts, 109, 9))
+>long : Symbol(long, Decl(soundValueFlowSites.ts, 110, 9))
+
+    return [safe(42), unsafe(42)];
+>safe : Symbol(safe, Decl(soundValueFlowSites.ts, 111, 9))
+>unsafe : Symbol(unsafe, Decl(soundValueFlowSites.ts, 112, 9))
+}
+viaChoice(true);
+>viaChoice : Symbol(viaChoice, Decl(soundValueFlowSites.ts, 106, 49))
+
+function viaFallback(options?: { readonly f?: (n: number) => string }) {
+>viaFallback : Symbol(viaFallback, Decl(soundValueFlowSites.ts, 115, 16))
+>options : Symbol(options, Decl(soundValueFlowSites.ts, 116, 21))
+>f : Symbol(f, Decl(soundValueFlowSites.ts, 116, 32))
+>n : Symbol(n, Decl(soundValueFlowSites.ts, 116, 47))
+
+    const hidden: () => string = (s = "ok") => s.toUpperCase();
+>hidden : Symbol(hidden, Decl(soundValueFlowSites.ts, 117, 9))
+>s : Symbol(s, Decl(soundValueFlowSites.ts, 117, 34))
+>s.toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+>s : Symbol(s, Decl(soundValueFlowSites.ts, 117, 34))
+>toUpperCase : Symbol(String.toUpperCase, Decl(lib.es5.d.ts, --, --))
+
+    const { f = () => "ok" } = options ?? {};
+>f : Symbol(f, Decl(soundValueFlowSites.ts, 118, 11))
+>options : Symbol(options, Decl(soundValueFlowSites.ts, 116, 21))
+
+    const unsafe = options?.f ?? hidden;
+>unsafe : Symbol(unsafe, Decl(soundValueFlowSites.ts, 119, 9))
+>options?.f : Symbol(f, Decl(soundValueFlowSites.ts, 116, 32))
+>options : Symbol(options, Decl(soundValueFlowSites.ts, 116, 21))
+>f : Symbol(f, Decl(soundValueFlowSites.ts, 116, 32))
+>hidden : Symbol(hidden, Decl(soundValueFlowSites.ts, 117, 9))
+
+    return [f(42), unsafe(42)];
+>f : Symbol(f, Decl(soundValueFlowSites.ts, 118, 11))
+>unsafe : Symbol(unsafe, Decl(soundValueFlowSites.ts, 119, 9))
+}
+viaFallback();
+>viaFallback : Symbol(viaFallback, Decl(soundValueFlowSites.ts, 115, 16))
+
+function viaIndirect() {
+>viaIndirect : Symbol(viaIndirect, Decl(soundValueFlowSites.ts, 122, 14))
+
+    function read(): string { return text; }
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 123, 24))
+>text : Symbol(text, Decl(soundValueFlowSites.ts, 128, 9))
+
+    function run(f: () => string = read) { return f(); }
+>run : Symbol(run, Decl(soundValueFlowSites.ts, 124, 44))
+>f : Symbol(f, Decl(soundValueFlowSites.ts, 125, 17))
+>read : Symbol(read, Decl(soundValueFlowSites.ts, 123, 24))
+>f : Symbol(f, Decl(soundValueFlowSites.ts, 125, 17))
+
+    const bound = run.bind(undefined);
+>bound : Symbol(bound, Decl(soundValueFlowSites.ts, 126, 9))
+>run.bind : Symbol(CallableFunction.bind, Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --))
+>run : Symbol(run, Decl(soundValueFlowSites.ts, 124, 44))
+>bind : Symbol(CallableFunction.bind, Decl(lib.es5.d.ts, --, --), Decl(lib.es5.d.ts, --, --))
+>undefined : Symbol(undefined)
+
+    const early = bound();
+>early : Symbol(early, Decl(soundValueFlowSites.ts, 127, 9))
+>bound : Symbol(bound, Decl(soundValueFlowSites.ts, 126, 9))
+
+    const text = "ready";
+>text : Symbol(text, Decl(soundValueFlowSites.ts, 128, 9))
+
+    return [early, bound()];
+>early : Symbol(early, Decl(soundValueFlowSites.ts, 127, 9))
+>bound : Symbol(bound, Decl(soundValueFlowSites.ts, 126, 9))
+}
+viaIndirect();
+>viaIndirect : Symbol(viaIndirect, Decl(soundValueFlowSites.ts, 122, 14))
+
+function viaProperty() {
+>viaProperty : Symbol(viaProperty, Decl(soundValueFlowSites.ts, 131, 14))
+
+    function run({ x = text }: { x?: string }) { return x; }
+>run : Symbol(run, Decl(soundValueFlowSites.ts, 132, 24))
+>x : Symbol(x, Decl(soundValueFlowSites.ts, 133, 18))
+>text : Symbol(text, Decl(soundValueFlowSites.ts, 136, 9))
+>x : Symbol(x, Decl(soundValueFlowSites.ts, 133, 32))
+>x : Symbol(x, Decl(soundValueFlowSites.ts, 133, 18))
+
+    const supplied = run({ x: "ok" });
+>supplied : Symbol(supplied, Decl(soundValueFlowSites.ts, 134, 9))
+>run : Symbol(run, Decl(soundValueFlowSites.ts, 132, 24))
+>x : Symbol(x, Decl(soundValueFlowSites.ts, 134, 26))
+
+    const early = run({});
+>early : Symbol(early, Decl(soundValueFlowSites.ts, 135, 9))
+>run : Symbol(run, Decl(soundValueFlowSites.ts, 132, 24))
+
+    const text = "ready";
+>text : Symbol(text, Decl(soundValueFlowSites.ts, 136, 9))
+
+    return [supplied, early, run({})];
+>supplied : Symbol(supplied, Decl(soundValueFlowSites.ts, 134, 9))
+>early : Symbol(early, Decl(soundValueFlowSites.ts, 135, 9))
+>run : Symbol(run, Decl(soundValueFlowSites.ts, 132, 24))
+}
+viaProperty();
+>viaProperty : Symbol(viaProperty, Decl(soundValueFlowSites.ts, 131, 14))
+

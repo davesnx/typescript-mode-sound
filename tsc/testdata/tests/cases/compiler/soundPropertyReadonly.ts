@@ -1,8 +1,8 @@
 // @sound: true,false
 
-// A readonly property has no write position, so it keeps TypeScript's covariance. So does a
-// getter, and so does a method-syntax member, whose parameters the method rule already
-// governs.
+// Readonly properties and getters remain covariant. A caller can rebind a method
+// to another MethodAnimal. An implementation that uses this.produce() as a Dog
+// would then receive an Animal.
 
 class Animal {
     private brand: void = undefined;

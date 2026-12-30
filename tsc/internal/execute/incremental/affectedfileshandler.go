@@ -343,8 +343,24 @@ func (h *affectedFilesHandler) updateSnapshot() {
 		}
 		return true
 	})
+	snapshot := h.program.snapshot
+	if snapshot.options.Sound.IsTrue() && !h.hasAllFilesExcludingDefaultLibraryFile.Load() {
+		pending := h.filesToRemoveDiagnostics.ToSlice()
+		for i := 0; i < len(pending); i++ {
+			path := pending[i]
+			if info, ok := snapshot.fileInfos.Load(path); ok && info.affectsGlobalScope {
+				snapshot.semanticDiagnosticsPerFile.Clear()
+				break
+			}
+			for ref := range snapshot.referencedMap.getReferencedBy(path) {
+				if h.filesToRemoveDiagnostics.AddIfAbsent(ref) {
+					pending = append(pending, ref)
+				}
+			}
+		}
+	}
 	h.filesToRemoveDiagnostics.Range(func(file tspath.Path) bool {
-		h.program.snapshot.semanticDiagnosticsPerFile.Delete(file)
+		snapshot.semanticDiagnosticsPerFile.Delete(file)
 		return true
 	})
 	for _, change := range h.dtsMayChange {

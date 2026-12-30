@@ -76,3 +76,621 @@ function viaDefault(animals: Animal[] = dogs): void {}
 >animals : Animal[]
 >dogs : Dog[]
 
+const listen = (done: (value: number) => void) => { done(42); return () => {}; };
+>listen : (done: (value: number) => void) => () => void
+>(done: (value: number) => void) => { done(42); return () => {}; } : (done: (value: number) => void) => () => void
+>done : (value: number) => void
+>value : number
+>done(42) : void
+>done : (value: number) => void
+>42 : 42
+>() => {} : () => void
+
+function viaExecutor() {
+>viaExecutor : () => Promise<number>
+
+    return new Promise<number>(resolve => listen(resolve));
+>new Promise<number>(resolve => listen(resolve)) : Promise<number>
+>Promise : PromiseConstructor
+>resolve => listen(resolve) : (resolve: (value: number | PromiseLike<number>) => void) => () => void
+>resolve : (value: number | PromiseLike<number>) => void
+>listen(resolve) : () => void
+>listen : (done: (value: number) => void) => () => void
+>resolve : (value: number | PromiseLike<number>) => void
+}
+function viaUnknownObserver(subscribe: typeof listen) {
+>viaUnknownObserver : (subscribe: typeof listen) => Promise<number>
+>subscribe : (done: (value: number) => void) => () => void
+>listen : (done: (value: number) => void) => () => void
+
+    return new Promise<number>(resolve => subscribe(resolve));
+>new Promise<number>(resolve => subscribe(resolve)) : Promise<number>
+>Promise : PromiseConstructor
+>resolve => subscribe(resolve) : (resolve: (value: number | PromiseLike<number>) => void) => () => void
+>resolve : (value: number | PromiseLike<number>) => void
+>subscribe(resolve) : () => void
+>subscribe : (done: (value: number) => void) => () => void
+>resolve : (value: number | PromiseLike<number>) => void
+}
+function viaComma() {
+>viaComma : () => Promise<number>
+
+    return new Promise<number>(resolve => { (Promise.reject("lost"), resolve(42)); });
+>new Promise<number>(resolve => { (Promise.reject("lost"), resolve(42)); }) : Promise<number>
+>Promise : PromiseConstructor
+>resolve => { (Promise.reject("lost"), resolve(42)); } : (resolve: (value: number | PromiseLike<number>) => void) => void
+>resolve : (value: number | PromiseLike<number>) => void
+>(Promise.reject("lost"), resolve(42)) : void
+>Promise.reject("lost"), resolve(42) : void
+>Promise.reject("lost") : Promise<never>
+>Promise.reject : <T = never>(reason?: any) => Promise<T>
+>Promise : PromiseConstructor
+>reject : <T = never>(reason?: any) => Promise<T>
+>"lost" : "lost"
+>resolve(42) : void
+>resolve : (value: number | PromiseLike<number>) => void
+>42 : 42
+}
+interface Job { (): void }
+class Job extends Promise<number> {}
+>Job : Job
+>Promise : Promise<number>
+
+const pair = (s: number, x: number) => "ok";
+>pair : (s: number, x: number) => string
+>(s: number, x: number) => "ok" : (s: number, x: number) => string
+>s : number
+>x : number
+>"ok" : "ok"
+
+const step = (f: (s: number, x: number, i: number) => string) => f(1, 2, 3);
+>step : (f: (s: number, x: number, i: number) => string) => string
+>(f: (s: number, x: number, i: number) => string) => f(1, 2, 3) : (f: (s: number, x: number, i: number) => string) => string
+>f : (s: number, x: number, i: number) => string
+>s : number
+>x : number
+>i : number
+>f(1, 2, 3) : string
+>f : (s: number, x: number, i: number) => string
+>1 : 1
+>2 : 2
+>3 : 3
+
+function viaForward(f: typeof pair) {
+>viaForward : (f: typeof pair) => void
+>f : (s: number, x: number) => string
+>pair : (s: number, x: number) => string
+
+    step((s, x) => f(s, x));
+>step((s, x) => f(s, x)) : string
+>step : (f: (s: number, x: number, i: number) => string) => string
+>(s, x) => f(s, x) : (s: number, x: number) => string
+>s : number
+>x : number
+>f(s, x) : string
+>f : (s: number, x: number) => string
+>s : number
+>x : number
+
+    step(f);
+>step(f) : string
+>step : (f: (s: number, x: number, i: number) => string) => string
+>f : (s: number, x: number) => string
+}
+viaForward((s, x, tail = "ok") => tail.toUpperCase());
+>viaForward((s, x, tail = "ok") => tail.toUpperCase()) : void
+>viaForward : (f: typeof pair) => void
+>(s, x, tail = "ok") => tail.toUpperCase() : (s: number, x: number, tail?: string) => string
+>s : number
+>x : number
+>tail : string
+>"ok" : "ok"
+>tail.toUpperCase() : string
+>tail.toUpperCase : () => string
+>tail : string
+>toUpperCase : () => string
+
+function viaIterator(xs: Iterable<string>, other: Iterable<string>) {
+>viaIterator : (xs: Iterable<string>, other: Iterable<string>) => { read: () => Iterator<string, any, any>; }
+>xs : Iterable<string>
+>other : Iterable<string>
+
+    const apply = Reflect.apply;
+>apply : { <T, A extends readonly any[], R>(target: (this: T, ...args: A) => R, thisArgument: T, argumentsList: Readonly<A>): R; (target: Function, thisArgument: any, argumentsList: ArrayLike<any>): any; }
+>Reflect.apply : { <T, A extends readonly any[], R>(target: (this: T, ...args: A) => R, thisArgument: T, argumentsList: Readonly<A>): R; (target: Function, thisArgument: any, argumentsList: ArrayLike<any>): any; }
+>Reflect : typeof Reflect
+>apply : { <T, A extends readonly any[], R>(target: (this: T, ...args: A) => R, thisArgument: T, argumentsList: Readonly<A>): R; (target: Function, thisArgument: any, argumentsList: ArrayLike<any>): any; }
+
+    apply(xs[Symbol.iterator], xs, []);
+>apply(xs[Symbol.iterator], xs, []) : Iterator<string, any, any>
+>apply : { <T, A extends readonly any[], R>(target: (this: T, ...args: A) => R, thisArgument: T, argumentsList: Readonly<A>): R; (target: Function, thisArgument: any, argumentsList: ArrayLike<any>): any; }
+>xs[Symbol.iterator] : () => Iterator<string, any, any>
+>xs : Iterable<string>
+>Symbol.iterator : unique symbol
+>Symbol : SymbolConstructor
+>iterator : unique symbol
+>xs : Iterable<string>
+>[] : []
+
+    apply(xs[Symbol.iterator], other, []);
+>apply(xs[Symbol.iterator], other, []) : Iterator<string, any, any>
+>apply : { <T, A extends readonly any[], R>(target: (this: T, ...args: A) => R, thisArgument: T, argumentsList: Readonly<A>): R; (target: Function, thisArgument: any, argumentsList: ArrayLike<any>): any; }
+>xs[Symbol.iterator] : () => Iterator<string, any, any>
+>xs : Iterable<string>
+>Symbol.iterator : unique symbol
+>Symbol : SymbolConstructor
+>iterator : unique symbol
+>other : Iterable<string>
+>[] : []
+
+    return { read: xs[Symbol.iterator] };
+>{ read: xs[Symbol.iterator] } : { read: () => Iterator<string, any, any>; }
+>read : () => Iterator<string, any, any>
+>xs[Symbol.iterator] : () => Iterator<string, any, any>
+>xs : Iterable<string>
+>Symbol.iterator : unique symbol
+>Symbol : SymbolConstructor
+>iterator : unique symbol
+}
+const read = () => "ok";
+>read : () => string
+>() => "ok" : () => string
+>"ok" : "ok"
+
+const serve = (o: { readonly read: (n: number) => string }) => o.read(42);
+>serve : (o: { readonly read: (n: number) => string; }) => string
+>(o: { readonly read: (n: number) => string }) => o.read(42) : (o: { readonly read: (n: number) => string; }) => string
+>o : { readonly read: (n: number) => string; }
+>read : (n: number) => string
+>n : number
+>o.read(42) : string
+>o.read : (n: number) => string
+>o : { readonly read: (n: number) => string; }
+>read : (n: number) => string
+>42 : 42
+
+function viaSpread(key: string, options?: { readonly read?: typeof read }) {
+>viaSpread : (key: string, options?: { readonly read?: typeof read; }) => void
+>key : string
+>options : { readonly read?: typeof read; } | undefined
+>read : (() => string) | undefined
+>read : () => string
+
+    serve({ ...options, read });
+>serve({ ...options, read }) : string
+>serve : (o: { readonly read: (n: number) => string; }) => string
+>{ ...options, read } : { read: () => string; }
+>options : { readonly read?: typeof read; } | undefined
+>read : () => string
+
+    serve({ read, ...options });
+>serve({ read, ...options }) : string
+>serve : (o: { readonly read: (n: number) => string; }) => string
+>{ read, ...options } : { read: () => string; }
+>read : () => string
+>options : { readonly read?: typeof read; } | undefined
+
+    serve({ read: (n: number) => "ok", ...options });
+>serve({ read: (n: number) => "ok", ...options }) : string
+>serve : (o: { readonly read: (n: number) => string; }) => string
+>{ read: (n: number) => "ok", ...options } : { read: (n: number) => string; }
+>read : (n: number) => string
+>(n: number) => "ok" : (n: number) => string
+>n : number
+>"ok" : "ok"
+>options : { readonly read?: typeof read; } | undefined
+
+    ({ read: (n: number) => "ok", ...options }).read(42);
+>({ read: (n: number) => "ok", ...options }).read(42) : string
+>({ read: (n: number) => "ok", ...options }).read : (n: number) => string
+>({ read: (n: number) => "ok", ...options }) : { read: (n: number) => string; }
+>{ read: (n: number) => "ok", ...options } : { read: (n: number) => string; }
+>read : (n: number) => string
+>(n: number) => "ok" : (n: number) => string
+>n : number
+>"ok" : "ok"
+>options : { readonly read?: typeof read; } | undefined
+>read : (n: number) => string
+>42 : 42
+
+    serve({ read: () => "ok", [key]: options?.read ?? read });
+>serve({ read: () => "ok", [key]: options?.read ?? read }) : string
+>serve : (o: { readonly read: (n: number) => string; }) => string
+>{ read: () => "ok", [key]: options?.read ?? read } : { [key]: () => string; read: () => string; }
+>read : () => string
+>() => "ok" : () => string
+>"ok" : "ok"
+>[key] : () => string
+>key : string
+>options?.read ?? read : () => string
+>options?.read : (() => string) | undefined
+>options : { readonly read?: typeof read; } | undefined
+>read : (() => string) | undefined
+>read : () => string
+}
+viaSpread("read", { read: (tail = "ok") => tail.toUpperCase() });
+>viaSpread("read", { read: (tail = "ok") => tail.toUpperCase() }) : void
+>viaSpread : (key: string, options?: { readonly read?: typeof read; }) => void
+>"read" : "read"
+>{ read: (tail = "ok") => tail.toUpperCase() } : { read: (tail?: string) => string; }
+>read : (tail?: string) => string
+>(tail = "ok") => tail.toUpperCase() : (tail?: string) => string
+>tail : string
+>"ok" : "ok"
+>tail.toUpperCase() : string
+>tail.toUpperCase : () => string
+>tail : string
+>toUpperCase : () => string
+
+interface Dict { [name: string]: unknown }
+>name : string
+
+const held = { pattern: "ok" };
+>held : { pattern: string; }
+>{ pattern: "ok" } : { pattern: string; }
+>pattern : string
+>"ok" : "ok"
+
+const exportSchema = (make: (n: number) => Dict) => make(1);
+>exportSchema : (make: (n: number) => Dict) => Dict
+>(make: (n: number) => Dict) => make(1) : (make: (n: number) => Dict) => Dict
+>make : (n: number) => Dict
+>n : number
+>make(1) : Dict
+>make : (n: number) => Dict
+>1 : 1
+
+exportSchema(() => ({ pattern: held.pattern }));
+>exportSchema(() => ({ pattern: held.pattern })) : Dict
+>exportSchema : (make: (n: number) => Dict) => Dict
+>() => ({ pattern: held.pattern }) : () => { pattern: string; }
+>({ pattern: held.pattern }) : { pattern: string; }
+>{ pattern: held.pattern } : { pattern: string; }
+>pattern : string
+>held.pattern : string
+>held : { pattern: string; }
+>pattern : string
+
+exportSchema(() => ({ ...held }));
+>exportSchema(() => ({ ...held })) : Dict
+>exportSchema : (make: (n: number) => Dict) => Dict
+>() => ({ ...held }) : () => { pattern: string; }
+>({ ...held }) : { pattern: string; }
+>{ ...held } : { pattern: string; }
+>held : { pattern: string; }
+
+exportSchema(() => held).pattern = 42;
+>exportSchema(() => held).pattern = 42 : 42
+>exportSchema(() => held).pattern : unknown
+>exportSchema(() => held) : Dict
+>exportSchema : (make: (n: number) => Dict) => Dict
+>() => held : () => { pattern: string; }
+>held : { pattern: string; }
+>pattern : unknown
+>42 : 42
+
+held.pattern.toUpperCase();
+>held.pattern.toUpperCase() : string
+>held.pattern.toUpperCase : () => string
+>held.pattern : string
+>held : { pattern: string; }
+>pattern : string
+>toUpperCase : () => string
+
+function viaDictionary(d: Dict, k: string) {
+>viaDictionary : (d: Dict, k: string) => void
+>d : Dict
+>k : string
+
+    d[k] = 42;
+>d[k] = 42 : 42
+>d[k] : unknown
+>d : Dict
+>k : string
+>42 : 42
+
+    d.toString();
+>d.toString() : string
+>d.toString : () => string
+>d : Dict
+>toString : () => string
+}
+viaDictionary({}, "toString");
+>viaDictionary({}, "toString") : void
+>viaDictionary : (d: Dict, k: string) => void
+>{} : {}
+>"toString" : "toString"
+
+function viaOwn(key: string) {
+>viaOwn : (key: string) => void
+>key : string
+
+    const values: Record<string, string> = { x: "ok" };
+>values : Record<string, string>
+>{ x: "ok" } : { x: string; }
+>x : string
+>"ok" : "ok"
+
+    const alias = values;
+>alias : Record<string, string>
+>values : Record<string, string>
+
+    if (Object.hasOwn(values, key)) {
+>Object.hasOwn(values, key) : boolean
+>Object.hasOwn : (o: object, v: PropertyKey) => boolean
+>Object : ObjectConstructor
+>hasOwn : (o: object, v: PropertyKey) => boolean
+>values : Record<string, string>
+>key : string
+
+        const saved = values[key];
+>saved : string
+>values[key] : string
+>values : Record<string, string>
+>key : string
+
+        delete alias[key];
+>delete alias[key] : boolean
+>alias[key] : string
+>alias : Record<string, string>
+>key : string
+
+        saved.toUpperCase();
+>saved.toUpperCase() : string
+>saved.toUpperCase : () => string
+>saved : string
+>toUpperCase : () => string
+
+        values[key].toUpperCase();
+>values[key].toUpperCase() : string
+>values[key].toUpperCase : () => string
+>values[key] : string
+>values : Record<string, string>
+>key : string
+>toUpperCase : () => string
+    }
+}
+viaOwn("x");
+>viaOwn("x") : void
+>viaOwn : (key: string) => void
+>"x" : "x"
+
+interface Checks<T> { readonly values: readonly [T, ...Array<T>] }
+>values : readonly [T, ...T[]]
+
+interface Batch<T> { readonly values: Array<T> }
+>values : T[]
+
+function viaBatch(checks: Checks<string>, batch: Batch<string>) {
+>viaBatch : (checks: Checks<string>, batch: Batch<string>) => unknown
+>checks : Checks<string>
+>batch : Batch<string>
+
+    const readable: Checks<unknown> = checks;
+>readable : Checks<unknown>
+>checks : Checks<string>
+
+    const writable: Batch<unknown> = batch;
+>writable : Batch<unknown>
+>batch : Batch<string>
+
+    writable.values[0] = 42;
+>writable.values[0] = 42 : 42
+>writable.values[0] : unknown
+>writable.values : unknown[]
+>writable : Batch<unknown>
+>values : unknown[]
+>0 : 0
+>42 : 42
+
+    batch.values[0]?.toUpperCase();
+>batch.values[0]?.toUpperCase() : string
+>batch.values[0]?.toUpperCase : () => string
+>batch.values[0] : string
+>batch.values : string[]
+>batch : Batch<string>
+>values : string[]
+>0 : 0
+>toUpperCase : () => string
+
+    return readable.values[0];
+>readable.values[0] : unknown
+>readable.values : readonly [unknown, ...unknown[]]
+>readable : Checks<unknown>
+>values : readonly [unknown, ...unknown[]]
+>0 : 0
+}
+viaBatch({ values: ["ok"] }, { values: ["ok"] });
+>viaBatch({ values: ["ok"] }, { values: ["ok"] }) : unknown
+>viaBatch : (checks: Checks<string>, batch: Batch<string>) => unknown
+>{ values: ["ok"] } : { values: [string]; }
+>values : [string]
+>["ok"] : [string]
+>"ok" : "ok"
+>{ values: ["ok"] } : { values: string[]; }
+>values : string[]
+>["ok"] : string[]
+>"ok" : "ok"
+
+function viaChoice(flag: boolean) {
+>viaChoice : (flag: boolean) => string[]
+>flag : boolean
+
+    const short = () => "ok";
+>short : () => string
+>() => "ok" : () => string
+>"ok" : "ok"
+
+    const hidden: typeof short = (s = "ok") => s.toUpperCase();
+>hidden : () => string
+>short : () => string
+>(s = "ok") => s.toUpperCase() : (s?: string) => string
+>s : string
+>"ok" : "ok"
+>s.toUpperCase() : string
+>s.toUpperCase : () => string
+>s : string
+>toUpperCase : () => string
+
+    const long = (n: number) => String(n);
+>long : (n: number) => string
+>(n: number) => String(n) : (n: number) => string
+>n : number
+>String(n) : string
+>String : StringConstructor
+>n : number
+
+    const safe = flag ? short : long;
+>safe : (n: number) => string
+>flag ? short : long : (n: number) => string
+>flag : boolean
+>short : () => string
+>long : (n: number) => string
+
+    const unsafe = flag ? hidden : long;
+>unsafe : (n: number) => string
+>flag ? hidden : long : (n: number) => string
+>flag : boolean
+>hidden : () => string
+>long : (n: number) => string
+
+    return [safe(42), unsafe(42)];
+>[safe(42), unsafe(42)] : string[]
+>safe(42) : string
+>safe : (n: number) => string
+>42 : 42
+>unsafe(42) : string
+>unsafe : (n: number) => string
+>42 : 42
+}
+viaChoice(true);
+>viaChoice(true) : string[]
+>viaChoice : (flag: boolean) => string[]
+>true : true
+
+function viaFallback(options?: { readonly f?: (n: number) => string }) {
+>viaFallback : (options?: { readonly f?: (n: number) => string; }) => string[]
+>options : { readonly f?: (n: number) => string; } | undefined
+>f : ((n: number) => string) | undefined
+>n : number
+
+    const hidden: () => string = (s = "ok") => s.toUpperCase();
+>hidden : () => string
+>(s = "ok") => s.toUpperCase() : (s?: string) => string
+>s : string
+>"ok" : "ok"
+>s.toUpperCase() : string
+>s.toUpperCase : () => string
+>s : string
+>toUpperCase : () => string
+
+    const { f = () => "ok" } = options ?? {};
+>f : (n: number) => string
+>() => "ok" : () => string
+>"ok" : "ok"
+>options ?? {} : { readonly f?: (n: number) => string; }
+>options : { readonly f?: (n: number) => string; } | undefined
+>{} : {}
+
+    const unsafe = options?.f ?? hidden;
+>unsafe : (n: number) => string
+>options?.f ?? hidden : (n: number) => string
+>options?.f : ((n: number) => string) | undefined
+>options : { readonly f?: (n: number) => string; } | undefined
+>f : ((n: number) => string) | undefined
+>hidden : () => string
+
+    return [f(42), unsafe(42)];
+>[f(42), unsafe(42)] : string[]
+>f(42) : string
+>f : (n: number) => string
+>42 : 42
+>unsafe(42) : string
+>unsafe : (n: number) => string
+>42 : 42
+}
+viaFallback();
+>viaFallback() : string[]
+>viaFallback : (options?: { readonly f?: (n: number) => string; }) => string[]
+
+function viaIndirect() {
+>viaIndirect : () => string[]
+
+    function read(): string { return text; }
+>read : () => string
+>text : "ready"
+
+    function run(f: () => string = read) { return f(); }
+>run : (f?: () => string) => string
+>f : () => string
+>read : () => string
+>f() : string
+>f : () => string
+
+    const bound = run.bind(undefined);
+>bound : (f?: () => string) => string
+>run.bind(undefined) : (f?: () => string) => string
+>run.bind : { <T>(this: T, thisArg: ThisParameterType<T>): OmitThisParameter<T>; <T, A extends any[], B extends any[], R>(this: (this: T, ...args: [...A, ...B]) => R, thisArg: T, ...args: A): (...args: B) => R; }
+>run : (f?: () => string) => string
+>bind : { <T>(this: T, thisArg: ThisParameterType<T>): OmitThisParameter<T>; <T, A extends any[], B extends any[], R>(this: (this: T, ...args: [...A, ...B]) => R, thisArg: T, ...args: A): (...args: B) => R; }
+>undefined : undefined
+
+    const early = bound();
+>early : string
+>bound() : string
+>bound : (f?: () => string) => string
+
+    const text = "ready";
+>text : "ready"
+>"ready" : "ready"
+
+    return [early, bound()];
+>[early, bound()] : string[]
+>early : string
+>bound() : string
+>bound : (f?: () => string) => string
+}
+viaIndirect();
+>viaIndirect() : string[]
+>viaIndirect : () => string[]
+
+function viaProperty() {
+>viaProperty : () => string[]
+
+    function run({ x = text }: { x?: string }) { return x; }
+>run : ({ x }: { x?: string; }) => string
+>x : string
+>text : "ready"
+>x : string | undefined
+>x : string
+
+    const supplied = run({ x: "ok" });
+>supplied : string
+>run({ x: "ok" }) : string
+>run : ({ x }: { x?: string; }) => string
+>{ x: "ok" } : { x: string; }
+>x : string
+>"ok" : "ok"
+
+    const early = run({});
+>early : string
+>run({}) : string
+>run : ({ x }: { x?: string; }) => string
+>{} : {}
+
+    const text = "ready";
+>text : "ready"
+>"ready" : "ready"
+
+    return [supplied, early, run({})];
+>[supplied, early, run({})] : string[]
+>supplied : string
+>early : string
+>run({}) : string
+>run : ({ x }: { x?: string; }) => string
+>{} : {}
+}
+viaProperty();
+>viaProperty() : string[]
+>viaProperty : () => string[]
+

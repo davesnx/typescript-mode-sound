@@ -79,6 +79,7 @@ type ProjectResult = {
     exitCode: number;
     stderrHead: string;
     unstable: boolean;
+    incomplete: boolean;
     diagnostics: string[];
 };
 
@@ -165,7 +166,7 @@ async function runOnce(
         const file = m[1]!.startsWith("/") ? relative(cwd, m[1]!) : m[1]!;
         diags.push(`${keyPrefix}${file}(${m[2]},${m[3]}): ${m[4]}`);
     }
-    const grepCount = r.stdout.split("\n").filter(l => l.includes("error TS")).length;
+    const grepCount = [r.stdout, r.stderr].reduce((n, text) => n + text.split("\n").filter(l => l.includes("error TS")).length, 0);
 
     return {
         wall,
@@ -213,6 +214,7 @@ async function measureProject(
     const rsss: number[] = [];
     let first: string[] = [];
     let unstable = false;
+    let incomplete = false;
     let crash = false;
     let timedOut = false;
     let exitCode = 0;
@@ -226,6 +228,12 @@ async function measureProject(
         let grep = 0;
         for (const u of units) {
             const r = await runOnce(bin, u.cwd, u.config, sound, u.keyPrefix, `${u.tag}-r${i}`);
+            if (
+                r.grepCount !== r.diags.length || ![0, 1, 2].includes(r.exitCode)
+                || (r.exitCode === 0) !== (r.diags.length === 0) || !(r.wall > 0 && r.rssMb > 0)
+            ) {
+                incomplete = true;
+            }
             wall += r.wall;
             rss = Math.max(rss, r.rssMb);
             diags.push(...r.diags);
@@ -268,6 +276,7 @@ async function measureProject(
         exitCode,
         stderrHead,
         unstable,
+        incomplete,
         diagnostics: first,
     };
 }
@@ -294,8 +303,8 @@ async function main(): Promise<void> {
         else die(`unknown argument: ${a}`);
     }
     if (label === "") die("--label is required");
-    if (!Number.isFinite(runs) || runs < 1) die("--runs must be a positive number");
-    if (!Number.isFinite(parallel) || parallel < 1) die("--parallel must be a positive number");
+    if (!Number.isSafeInteger(runs) || runs < 1) die("--runs must be a positive integer");
+    if (!Number.isSafeInteger(parallel) || parallel < 1) die("--parallel must be a positive integer");
 
     const corpus = JSON.parse(readFileSync(join(HERE, "corpus.json"), "utf8")) as { projects: Project[]; };
     // optIn projects are slow or known to blow up; they run only when named.
@@ -361,6 +370,7 @@ async function main(): Promise<void> {
         const notes: string[] = [];
         if (r.timeout) notes.push(`TIMEOUT at ${TIMEOUT_S}s, count is not a result`);
         if (r.unstable) notes.push("UNSTABLE ACROSS RUNS");
+        if (r.incomplete) notes.push("INCOMPLETE");
         console.log(
             w(r.project, 24) + w(String(r.diagCount), 8) + w(String(r.capacityCount), 10)
                 + w(r.crash ? "CRASH" : "no", 7) + w(`${r.wall.toFixed(2)}s`, 9) + `${r.rssMb} MB`

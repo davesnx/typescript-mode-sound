@@ -26,9 +26,6 @@ interface DogKennel extends Kennel {
 //// [main.ts]
 declare const dogs: Dog[];
 
-// Accepted, and for two independent reasons. The signature is declared in a `.d.ts`, so the
-// call asks the ordinary relation; and both element types are declared there too, so the
-// array is not a value this program can write through in the first place.
 libTake(dogs);
 
 declare class Crate {
@@ -54,8 +51,5 @@ ownTake(crates);
 
 //// [main.js]
 "use strict";
-// Accepted, and for two independent reasons. The signature is declared in a `.d.ts`, so the
-// call asks the ordinary relation; and both element types are declared there too, so the
-// array is not a value this program can write through in the first place.
 libTake(dogs);
 ownTake(crates);

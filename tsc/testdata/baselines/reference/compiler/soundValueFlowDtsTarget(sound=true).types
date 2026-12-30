@@ -40,7 +40,7 @@ declare const dogs: Dog[];
 >dogs : Dog[]
 
 libTake(dogs);
->libTake(dogs) : void
+>libTake(dogs) : unknown
 >libTake : (animals: Animal[]) => void
 >dogs : Dog[]
 

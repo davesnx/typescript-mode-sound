@@ -15,7 +15,7 @@ try {
 >console.log : (...data: any[]) => void
 >console : Console
 >log : (...data: any[]) => void
->e : any
+>e : unknown
 }
 
 // `unknown` is the sound, recommended replacement, and stays accepted.

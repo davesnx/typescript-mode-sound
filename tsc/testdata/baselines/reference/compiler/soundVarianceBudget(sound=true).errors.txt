@@ -1,5 +1,6 @@
 main.ts(2,7): error TS2322: Type 'Wide<Dog>' is not assignable to type 'Wide<Animal>'.
-  Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+  Types of property 'm0' are incompatible.
+    Sound mode: property 'm0' is writable, so its type '{ a0: { b0: { c0: Dog; }; }; }' must be identical to '{ a0: { b0: { c0: Animal; }; }; }'; a wider or narrower type would let a write through one alias be read through the other.
 
 
 ==== lib.d.ts (0 errors) ====
@@ -317,5 +318,6 @@ main.ts(2,7): error TS2322: Type 'Wide<Dog>' is not assignable to type 'Wide<Ani
     const wide: Wide<Animal> = narrow;
           ~~~~
 !!! error TS2322: Type 'Wide<Dog>' is not assignable to type 'Wide<Animal>'.
-!!! error TS2322:   Property 'bark' is missing in type 'Animal' but required in type 'Dog'.
+!!! error TS2322:   Types of property 'm0' are incompatible.
+!!! error TS2322:     Sound mode: property 'm0' is writable, so its type '{ a0: { b0: { c0: Dog; }; }; }' must be identical to '{ a0: { b0: { c0: Animal; }; }; }'; a wider or narrower type would let a write through one alias be read through the other.
     

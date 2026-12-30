@@ -54,55 +54,52 @@ declare const dogs: Dog[];
 >dogs : Symbol(dogs, Decl(main.ts, 0, 13))
 >Dog : Symbol(Dog, Decl(lib.d.ts, --, --))
 
-// Accepted, and for two independent reasons. The signature is declared in a `.d.ts`, so the
-// call asks the ordinary relation; and both element types are declared there too, so the
-// array is not a value this program can write through in the first place.
 libTake(dogs);
 >libTake : Symbol(libTake, Decl(lib.d.ts, --, --))
 >dogs : Symbol(dogs, Decl(main.ts, 0, 13))
 
 declare class Crate {
->Crate : Symbol(Crate, Decl(main.ts, 5, 14))
+>Crate : Symbol(Crate, Decl(main.ts, 2, 14))
 
     private brandCrate: void;
->brandCrate : Symbol(Crate.brandCrate, Decl(main.ts, 7, 21))
+>brandCrate : Symbol(Crate.brandCrate, Decl(main.ts, 4, 21))
 }
 declare class DogCrate extends Crate {
->DogCrate : Symbol(DogCrate, Decl(main.ts, 9, 1))
->Crate : Symbol(Crate, Decl(main.ts, 5, 14))
+>DogCrate : Symbol(DogCrate, Decl(main.ts, 6, 1))
+>Crate : Symbol(Crate, Decl(main.ts, 2, 14))
 
     bark(): void;
->bark : Symbol(DogCrate.bark, Decl(main.ts, 10, 38))
+>bark : Symbol(DogCrate.bark, Decl(main.ts, 7, 38))
 }
 interface Store {
->Store : Symbol(Store, Decl(main.ts, 12, 1))
+>Store : Symbol(Store, Decl(main.ts, 9, 1))
 
     pets: Crate[];
->pets : Symbol(Store.pets, Decl(main.ts, 13, 17))
->Crate : Symbol(Crate, Decl(main.ts, 5, 14))
+>pets : Symbol(Store.pets, Decl(main.ts, 10, 17))
+>Crate : Symbol(Crate, Decl(main.ts, 2, 14))
 }
 // Accepted: extending an interface is declaration conformance, not a value flow, even though
 // both element types are declared here.
 interface DogStore extends Store {
->DogStore : Symbol(DogStore, Decl(main.ts, 15, 1))
->Store : Symbol(Store, Decl(main.ts, 12, 1))
+>DogStore : Symbol(DogStore, Decl(main.ts, 12, 1))
+>Store : Symbol(Store, Decl(main.ts, 9, 1))
 
     pets: DogCrate[];
->pets : Symbol(DogStore.pets, Decl(main.ts, 18, 34))
->DogCrate : Symbol(DogCrate, Decl(main.ts, 9, 1))
+>pets : Symbol(DogStore.pets, Decl(main.ts, 15, 34))
+>DogCrate : Symbol(DogCrate, Decl(main.ts, 6, 1))
 }
 
 // Rejected: a write into a target this program declared, with an element type it declared.
 declare const crates: DogCrate[];
->crates : Symbol(crates, Decl(main.ts, 23, 13))
->DogCrate : Symbol(DogCrate, Decl(main.ts, 9, 1))
+>crates : Symbol(crates, Decl(main.ts, 20, 13))
+>DogCrate : Symbol(DogCrate, Decl(main.ts, 6, 1))
 
 declare function ownTake(crates: Crate[]): void;
->ownTake : Symbol(ownTake, Decl(main.ts, 23, 33))
->crates : Symbol(crates, Decl(main.ts, 24, 25))
->Crate : Symbol(Crate, Decl(main.ts, 5, 14))
+>ownTake : Symbol(ownTake, Decl(main.ts, 20, 33))
+>crates : Symbol(crates, Decl(main.ts, 21, 25))
+>Crate : Symbol(Crate, Decl(main.ts, 2, 14))
 
 ownTake(crates);
->ownTake : Symbol(ownTake, Decl(main.ts, 23, 33))
->crates : Symbol(crates, Decl(main.ts, 23, 13))
+>ownTake : Symbol(ownTake, Decl(main.ts, 20, 33))
+>crates : Symbol(crates, Decl(main.ts, 20, 13))
 

@@ -1894,6 +1894,11 @@ func (b *NodeBuilderImpl) signatureToSignatureDeclarationHelper(signature *Signa
 		thisParameter = nil
 	} else {
 		thisParameter = b.tryGetThisParameterDeclaration(signature)
+		if thisParameter == nil && b.ch.sound && (kind == ast.KindFunctionType || kind == ast.KindCallSignature) {
+			if receiver := b.ch.soundImplicitReceiver(signature); receiver != nil {
+				thisParameter = b.symbolToParameterDeclaration(b.ch.newParameter("this", receiver), false)
+			}
+		}
 	}
 	if thisParameter != nil {
 		parameters = append([]*ast.Node{thisParameter}, parameters...)

@@ -253,7 +253,7 @@ func checkExpression(c *lab.Context, fn, statement, expr *ast.Node, overload *ch
 		c.Review(statement, "cannot determine overload return type")
 		return
 	}
-	if c.Checker.IsTypeAssignableTo(source, promised) {
+	if c.Checker.IsTypeAssignableToAt(source, promised, expr) {
 		return
 	}
 	if state.certain && (ast.IsStringLiteral(expr) || ast.IsNumericLiteral(expr) || expr.Kind == ast.KindTrueKeyword || expr.Kind == ast.KindFalseKeyword || expr.Kind == ast.KindNullKeyword) {
